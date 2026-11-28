@@ -150,6 +150,7 @@ function createIssue(reportId: string, photoUrl: string, location: GeoPoint, a: 
     title: CATEGORY_TR[a.category],
     description: a.description,
     coverPhotoUrl: photoUrl,
+    statusHistory: [{ from: null, to: 'open', at: now, by: null }],
     reportIds: [reportId],
     createdAt: now,
     updatedAt: now,

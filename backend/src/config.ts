@@ -76,6 +76,13 @@ export const config = {
     disableStaffAuth: bool('DISABLE_STAFF_AUTH', false),
   },
 
+  push: {
+    /** Log push messages instead of sending them to Expo (tests, demos without a phone). */
+    dryRun: bool('PUSH_DRY_RUN', false),
+    /** Only needed if "enhanced push security" is on in the Expo project. */
+    expoAccessToken: env('EXPO_ACCESS_TOKEN', ''),
+  },
+
   maxUploadBytes: num('MAX_UPLOAD_MB', 12) * 1024 * 1024,
   dataDir: path.resolve(backendRoot, env('DATA_DIR', 'data')),
   backendRoot,

@@ -101,10 +101,19 @@ export interface Issue {
   description: string;
   coverPhotoUrl: string;
   fixPreviewUrl?: string;
+  /** Oldest first. First entry: the AI pipeline opened it (by: null). Then staff status changes. */
+  statusHistory: StatusChange[];
   reportIds: string[];
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
+}
+
+export interface StatusChange {
+  from: IssueStatus | null; // null for the creation entry
+  to: IssueStatus;
+  at: string;
+  by: { id: string; displayName: string } | null; // null = system (AI pipeline)
 }
 
 export interface SubmitReportResponse {
@@ -164,6 +173,13 @@ export interface AuthResponse {
   token: string; // send as `Authorization: Bearer <token>`
   expiresAt: string;
   user: User;
+}
+
+// ---- Push notifications (Expo). Additive, see contract "Push notifications".
+
+export interface PushRegistration {
+  expoPushToken: string; // "ExponentPushToken[…]"
+  reporterId: string; // user id when logged in, otherwise the device reporterId
 }
 
 // ---- Analytics (GET /api/analytics, staff only)

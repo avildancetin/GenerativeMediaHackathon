@@ -10,9 +10,11 @@ process.env.MOCK_LATENCY_MS ??= '50';
 process.env.ADMIN_EMAIL = 'admin@smoke.test';
 process.env.ADMIN_PASSWORD = 'admin-pass-1';
 process.env.DISABLE_STAFF_AUTH = 'false';
+process.env.PUSH_DRY_RUN = 'true';
 
 const { app } = await import('../src/index.ts');
 const { config } = await import('../src/config.ts');
+const { outbox } = await import('../src/push.ts');
 
 let failures = 0;
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -169,8 +171,34 @@ const staffList = await json('/api/admin/users?role=staff', 'GET', undefined, ad
 check('admin lists staff', staffList.body.users?.length === 1);
 const staffToken: string = (await json('/api/auth/login', 'POST', { email: 'staff@smoke.test', password: 'staff-pass-1' })).body.token;
 
+// ---- push registration (the first issue was reported by dev_a and dev_b)
+check('push register bad token → 400', (await json('/api/push/register', 'POST', { expoPushToken: 'nope', reporterId: 'dev_a' })).status === 400);
+check('push register without reporterId → 400', (await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[aaa]' })).status === 400);
+const regA = await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[aaa]', reporterId: 'dev_a' });
+check('push register (device id)', regA.status === 200 && regA.body.reporterId === 'dev_a', regA.body);
+await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[bbb]', reporterId: 'dev_b' });
+await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[ccc]', reporterId: 'someone_else' });
+const regUser = await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[uuu]', reporterId: 'ignored' }, reg.body.token);
+check('push register while logged in → account id', regUser.body.reporterId === reg.body.user.id, regUser.body);
+
+const progress = await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'in_progress' }, staffToken);
+check('PATCH as staff → in_progress', progress.status === 200 && progress.body.status === 'in_progress', progress.body);
+check('  push to both reporters only (dry run)', outbox.length === 2 && outbox.map((m) => m.to).sort().join() === 'ExponentPushToken[aaa],ExponentPushToken[bbb]', outbox);
+check('  push text Turkish + data', outbox[0]?.title.includes('işleme') && outbox[0]?.data.issueId === first.body.issue.id && outbox[0]?.data.status === 'in_progress', outbox[0]);
+const again = await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'in_progress' }, staffToken);
+check('  same status again → no new history, no push', again.status === 200 && again.body.statusHistory.length === 2 && outbox.length === 2, again.body.statusHistory);
 const patch = await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'resolved' }, staffToken);
-check('PATCH as staff → resolved', patch.status === 200 && patch.body.status === 'resolved' && !!patch.body.resolvedAt, patch.body);
+const hist = patch.body.statusHistory ?? [];
+check('statusHistory: open → in_progress → resolved', JSON.stringify(hist.map((h: any) => [h.from, h.to])) === JSON.stringify([[null, 'open'], ['open', 'in_progress'], ['in_progress', 'resolved']]), hist);
+check('  creation by system, changes by staff', hist[0]?.by === null && hist[2]?.by?.displayName === 'Roads' && !('email' in (hist[2]?.by ?? {})), hist);
+check('  resolved push sent', outbox.length === 4 && outbox[3]!.title.includes('çözüldü'), outbox.slice(2));
+await json('/api/push/unregister', 'POST', { expoPushToken: 'ExponentPushToken[bbb]' });
+await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'open' }, staffToken);
+check('reopen → no push', outbox.length === 4);
+await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'resolved' }, staffToken);
+check('after unregister only dev_a is notified', outbox.length === 5 && outbox[4]!.to === 'ExponentPushToken[aaa]', outbox.slice(4));
+const patchFinal = patch;
+check('PATCH as staff → resolved', patchFinal.status === 200 && patchFinal.body.status === 'resolved' && !!patchFinal.body.resolvedAt, patchFinal.body);
 check('PATCH invalid status → 400', (await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'done' }, staffToken)).status === 400);
 
 // ---- analytics + export (staff only)
@@ -214,8 +242,8 @@ check('SSE dashboard: report.created for every report (incl. rejected)', kinds(d
 const fullAnalysis = kinds(d, 'report.created')[0]?.data.report;
 check('SSE carries full fal analysis + stages', !!fullAnalysis?.analysis?.severityRationale && fullAnalysis?.pipeline?.stages?.length >= 3);
 const changes = kinds(d, 'issue.updated').map((x) => x.data.change);
-check('SSE dashboard: issue.updated created/merged/created/status', JSON.stringify(changes) === JSON.stringify(['created', 'merged', 'created', 'created', 'status']), changes);
-check('SSE dashboard: stats.updated after each change', kinds(d, 'stats.updated').length === 6, kinds(d, 'stats.updated').length);
+check('SSE dashboard: issue.updated created/merged/created/status', JSON.stringify(changes) === JSON.stringify(['created', 'merged', 'created', 'created', 'status', 'status', 'status', 'status']), changes);
+check('SSE dashboard: stats.updated after each change', kinds(d, 'stats.updated').length === 9, kinds(d, 'stats.updated').length);
 check('SSE event ids increase', d.filter((x) => x.id).every((x, i, a) => i === 0 || Number(x.id) > Number(a[i - 1]!.id)));
 const p = phoneFeed.got;
 check('SSE phone: only own report.created', kinds(p, 'report.created').length === 3 &&

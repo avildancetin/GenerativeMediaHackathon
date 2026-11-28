@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.ts';
-import type { Issue, PipelineStage, Report, User } from './types.ts';
+import type { Issue, PipelineStage, PushRegistration, Report, User } from './types.ts';
 
 /** Never leaves the backend: routes return publicUser() instead. */
 export interface StoredUser extends User {
@@ -23,15 +23,26 @@ interface Db {
   issues: Issue[];
   users: StoredUser[];
   sessions: Session[];
+  pushTokens: (PushRegistration & { updatedAt: string })[];
 }
 
 const DB_FILE = path.join(config.dataDir, 'db.json');
-const empty = (): Db => ({ version: 1, reports: [], issues: [], users: [], sessions: [] });
+const empty = (): Db => ({ version: 1, reports: [], issues: [], users: [], sessions: [], pushTokens: [] });
+
+/** Issues saved before statusHistory existed get a best-effort history, so the type always holds. */
+function upgradeIssue(i: Issue): Issue {
+  if (Array.isArray(i.statusHistory)) return i;
+  const history: Issue['statusHistory'] = [{ from: null, to: 'open', at: i.createdAt, by: null }];
+  if (i.status !== 'open') history.push({ from: 'open', to: i.status, at: i.resolvedAt ?? i.updatedAt, by: null });
+  return { ...i, statusHistory: history };
+}
 
 function load(): Db {
   try {
     const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) as Db;
-    return { ...empty(), ...parsed };
+    const db = { ...empty(), ...parsed };
+    db.issues = db.issues.map(upgradeIssue);
+    return db;
   } catch {
     return empty();
   }
@@ -129,6 +140,19 @@ export const store = {
     persist();
   },
 
+  // ---- push tokens (one row per token; a token moves to whoever registered it last)
+  pushTokensFor: (reporterIds: string[]) => db.pushTokens.filter((t) => reporterIds.includes(t.reporterId)),
+  upsertPushToken(reg: PushRegistration) {
+    db.pushTokens = db.pushTokens.filter((t) => t.expoPushToken !== reg.expoPushToken);
+    db.pushTokens.push({ ...reg, updatedAt: new Date().toISOString() });
+    persist();
+  },
+  deletePushToken(expoPushToken: string) {
+    const before = db.pushTokens.length;
+    db.pushTokens = db.pushTokens.filter((t) => t.expoPushToken !== expoPushToken);
+    if (db.pushTokens.length !== before) persist();
+  },
+
   /** Seed: replaces reports and issues; keeps accounts unless given. */
   replaceAll(next: { reports: Report[]; issues: Issue[]; users?: StoredUser[] }) {
     db = {
@@ -137,6 +161,7 @@ export const store = {
       issues: next.issues,
       users: next.users ?? db.users,
       sessions: next.users ? [] : db.sessions,
+      pushTokens: db.pushTokens,
     };
     persist();
   },

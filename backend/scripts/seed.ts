@@ -94,6 +94,7 @@ const ACCOUNTS: { id: string; email: string; displayName: string; role: StoredUs
     role: 'citizen' as const,
   })),
 ];
+const STAFF = { id: 'usr_demo_staff', displayName: 'Road Maintenance (demo)' };
 const REPORTERS = ACCOUNTS.filter((a) => a.role === 'citizen').map((a) => a.id);
 
 function svg(category: CategoryId, variant: number): string {
@@ -171,6 +172,13 @@ async function main() {
       title: CATEGORY_TR[category],
       description: sample.d,
       coverPhotoUrl,
+      statusHistory: [
+        { from: null, to: 'open' as const, at: createdAt, by: null },
+        ...(status === 'in_progress' || closed
+          ? [{ from: 'open' as const, to: 'in_progress' as const, at: new Date(Math.min(now, createdMs + 6 * 3_600_000)).toISOString(), by: STAFF }]
+          : []),
+        ...(closed ? [{ from: 'in_progress' as const, to: status, at: resolvedAt!, by: STAFF }] : []),
+      ],
       reportIds,
       createdAt,
       updatedAt: resolvedAt ?? updatedAt,

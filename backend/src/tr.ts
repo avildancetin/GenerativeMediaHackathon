@@ -77,6 +77,22 @@ export const NOTE_TR = {
 
 export const ANALYSIS_FAILED_DESCRIPTION = 'Fotoğraf analiz edilemedi.';
 
+// ---- push notifications to reporters when staff change an issue's status
+
+export function pushTextTr(category: CategoryId, status: IssueStatus): { title: string; body: string } {
+  const what = CATEGORY_TR[category].toLocaleLowerCase('tr-TR');
+  switch (status) {
+    case 'in_progress':
+      return { title: 'Sorununuz işleme alındı 🚧', body: `Belediye, bildirdiğiniz sorun (${what}) üzerinde çalışmaya başladı.` };
+    case 'resolved':
+      return { title: 'Sorun çözüldü ✅', body: `Bildirdiğiniz sorun (${what}) çözüldü. Teşekkürler, +20 puan kazandınız!` };
+    case 'dismissed':
+      return { title: 'Bildiriminiz geçersiz sayıldı', body: `Belediye, bildirdiğiniz sorunu (${what}) inceledi ve geçersiz saydı.` };
+    default:
+      return { title: 'Bildiriminiz güncellendi', body: `Bildirdiğiniz sorunun (${what}) durumu: ${STATUS_TR[status]}.` };
+  }
+}
+
 // ---- badges (ReporterProfile.badges)
 
 export const BADGES_TR = {
@@ -119,4 +135,6 @@ export const ERR = {
   cannotDemoteSelf: 'Kendi yönetici rolünüzü kaldıramazsınız.',
   notFoundRoute: (m: string, p: string) => `Böyle bir uç nokta yok: ${m} ${p}`,
   internal: 'Sunucu hatası.',
+  badPushToken: 'expoPushToken geçerli bir Expo push token olmalıdır (ExponentPushToken[…]).',
+  reporterIdRequired: 'Giriş yapılmadıysa reporterId zorunludur.',
 };

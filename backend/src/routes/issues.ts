@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { ERR } from '../tr.ts';
 import { requireRole, type AuthVars } from '../auth.ts';
 import { publish } from '../events.ts';
+import { notifyStatusChange } from '../push.ts';
 import { distanceM, withFreshPriority } from '../rules.ts';
 import { computeStats } from '../stats.ts';
 import { store } from '../store.ts';
@@ -60,18 +61,26 @@ issues.patch('/:id', requireRole('staff', 'admin'), async (c) => {
   if (typeof status !== 'string' || !(ISSUE_STATUSES as readonly string[]).includes(status)) {
     return c.json({ error: ERR.badStatusBody(ISSUE_STATUSES) }, 400);
   }
+  // Same status again (double click, retry): no history entry, no notification, no event.
+  if (status === issue.status) return c.json(withFreshPriority(issue));
+
   const now = new Date().toISOString();
   const closed = status === 'resolved' || status === 'dismissed';
-  const { resolvedAt, ...rest } = issue;
+  const user = c.get('user'); // null only when DISABLE_STAFF_AUTH=true
+  const { resolvedAt: _old, ...rest } = issue;
   const next: Issue = withFreshPriority({
     ...rest,
     status: status as IssueStatus,
     updatedAt: now,
-    // Keep the original close time when re-sending the same closed status; clear it on reopen.
-    ...(closed ? { resolvedAt: resolvedAt && issue.status === status ? resolvedAt : now } : {}),
+    ...(closed ? { resolvedAt: now } : {}), // cleared again on reopen
+    statusHistory: [
+      ...issue.statusHistory,
+      { from: issue.status, to: status as IssueStatus, at: now, by: user ? { id: user.id, displayName: user.displayName } : null },
+    ],
   });
   store.upsertIssue(next);
   publish({ type: 'issue.updated', change: 'status', issue: next });
   publish({ type: 'stats.updated', stats: computeStats() });
+  notifyStatusChange(next, next.status);
   return c.json(next);
 });

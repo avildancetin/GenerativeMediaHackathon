@@ -60,6 +60,13 @@ First admin: `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`. Demo accounts from `npm
 `admin@demo.city`, `staff@demo.city`, `ayse@demo.city` … all with password `demo12345`.
 `DISABLE_STAFF_AUTH=true` lets the dashboard change statuses before its login screen exists.
 
+## Status history and push notifications
+
+Staff move an issue between `open` → `in_progress` (İşlemde) → `resolved` (Çözüldü) or `dismissed`
+(Geçersiz). Each real change appends to `issue.statusHistory` (who, when) and, for the last three,
+sends an Expo push to every reporter of that issue whose app registered a token via
+`POST /api/push/register`. Texts are in `src/tr.ts` (`pushTextTr`). `PUSH_DRY_RUN=true` logs instead.
+
 ## Realtime
 
 `GET /api/events` is a Server-Sent Events stream (see "Realtime events" in `docs/API_CONTRACT.md`).
@@ -92,7 +99,8 @@ backend/
     auth.ts           # password hashing, sessions, attachUser / requireRole middleware
     analytics.ts      # staff analytics + CSV export
     tr.ts             # ALL user-facing Turkish text (labels, messages, errors, badges)
-    routes/           # reports, issues, stats, reporters, events (SSE), auth, admin, analytics
+    push.ts           # Expo push sender (status changes → reporters)
+    routes/           # reports, issues, stats, reporters, events (SSE), auth, admin, analytics, push
     pipeline/
       index.ts        # orchestrator, records per-stage ms + cost
       fal.ts          # the only file importing @fal-ai/client (timeouts, cost extraction)
