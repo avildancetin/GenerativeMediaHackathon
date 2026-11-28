@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { ERR } from '../tr.ts';
-import { citizenNeedsName, type AuthVars } from '../auth.ts';
+import { requireCitizen, type AuthVars } from '../auth.ts';
 import { config } from '../config.ts';
 import { ACCEPTED_MIME, submitReport } from '../pipeline/index.ts';
 import { store } from '../store.ts';
@@ -10,7 +10,8 @@ export const reports = new Hono<AuthVars>();
 
 const tooLarge = () => ERR.photoTooLarge(config.maxUploadBytes / 1024 / 1024);
 
-reports.post('/', async (c) => {
+// Creating a report needs a logged-in citizen with a name (viewing stays public).
+reports.post('/', requireCitizen({ needsName: true }), async (c) => {
   const len = Number(c.req.header('content-length') ?? 0);
   if (len > config.maxUploadBytes + 64 * 1024) return c.json({ error: tooLarge() }, 413);
 
@@ -48,9 +49,8 @@ reports.post('/', async (c) => {
 
   // Logged in ⇒ the account id is the reporter (points follow the person across devices).
   // Anonymous reports still work with a device id, so the app is usable before login exists.
-  const user = c.get('user');
-  if (citizenNeedsName(user)) return c.json({ error: ERR.nameRequired }, 403);
-  const reporterId = user?.id ?? (String(form.get('reporterId') ?? '').trim().slice(0, 100) || 'anonymous');
+  // The report belongs to the logged-in citizen; a reporterId form field is ignored.
+  const reporterId = c.get('user')!.id;
   const noteRaw = form.get('note');
   const note = typeof noteRaw === 'string' && noteRaw.trim() ? noteRaw.trim().slice(0, 1000) : undefined;
 

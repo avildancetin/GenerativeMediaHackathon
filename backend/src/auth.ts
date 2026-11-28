@@ -50,6 +50,21 @@ export async function createSession(user: StoredUser): Promise<AuthResponse> {
   return { token, expiresAt, user: publicUser(user), ...(citizenNeedsName(user) ? { needsName: true as const } : {}) };
 }
 
+/**
+ * Reporting, "Ben de gördüm" and push need a logged-in citizen (viewing is public). 401 without
+ * login, 403 for staff/admin accounts (they use the dashboard), and with `needsName` also 403 until
+ * the citizen has set a name. On success c.get('user') is the citizen.
+ */
+export function requireCitizen({ needsName }: { needsName: boolean }): MiddlewareHandler<AuthVars> {
+  return async (c, next) => {
+    const user = c.get('user');
+    if (!user) return c.json({ error: ERR.loginToAct }, 401);
+    if (user.role !== 'citizen') return c.json({ error: ERR.citizensOnly }, 403);
+    if (needsName && citizenNeedsName(user)) return c.json({ error: ERR.nameRequired }, 403);
+    await next();
+  };
+}
+
 /** Citizens must give a name after the phone code (number → code → name → in). */
 export const citizenNeedsName = (user: StoredUser | null | undefined) => !!user && user.role === 'citizen' && user.displayName.trim().length < 2;
 

@@ -132,6 +132,8 @@ export const ERR = {
   tooManyAttempts: 'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.',
   emptyDisplayName: 'Adınızı girin (en az 2 karakter).',
   nameRequired: 'Devam etmek için önce adınızı girin.',
+  loginToAct: 'Bunun için telefon numaranızla giriş yapın.',
+  citizensOnly: 'Personel hesapları bildirim yapamaz; mobil uygulamada vatandaş olarak giriş yapın.',
   wrongCurrentPassword: 'Mevcut şifre hatalı.',
   cannotDemoteSelf: 'Kendi yönetici rolünüzü kaldıramazsınız.',
   notFoundRoute: (m: string, p: string) => `Böyle bir uç nokta yok: ${m} ${p}`,

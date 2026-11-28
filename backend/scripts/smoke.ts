@@ -37,11 +37,12 @@ const photoBytes = process.env.SMOKE_PHOTO
   ? new Uint8Array(fs.readFileSync(process.env.SMOKE_PHOTO))
   : new Uint8Array(Array.from({ length: 4096 }, (_, i) => (i * 31 + 7) % 256));
 
-async function submit(fields: Record<string, string>, bytes = photoBytes) {
+/** Reporting needs a logged-in citizen: pass their token (none = anonymous, which must fail). */
+async function submit(fields: Record<string, string>, token?: string, bytes = photoBytes) {
   const form = new FormData();
   form.set('photo', new File([bytes], 'photo.jpg', { type: 'image/jpeg' }));
   for (const [k, v] of Object.entries(fields)) form.set(k, v);
-  const res = await app.request('/api/reports', { method: 'POST', body: form });
+  const res = await app.request('/api/reports', { method: 'POST', body: form, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) });
   return { status: res.status, body: (await res.json()) as any };
 }
 const get = async (p: string) => {
@@ -54,7 +55,22 @@ console.log(`mode: ${config.mode}, data: ${config.dataDir}\n`);
 const health = await get('/api/health');
 check('GET /api/health', health.status === 200 && health.body.ok === true, health.body);
 
-// Two live listeners, like the apps: dashboard (everything) and a phone (only dev_a's reports).
+// Three citizens logged in by phone (number → code → name), like the app does.
+async function citizen(phone: string, name: string) {
+  const post = async (p: string, body: unknown): Promise<any> => {
+    const res = await app.request(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    return res.json();
+  };
+  const { devCode } = await post('/api/auth/phone/start', { phone });
+  const auth = await post('/api/auth/phone/verify', { phone, code: devCode, displayName: name });
+  return { id: auth.user.id as string, token: auth.token as string };
+}
+const A = await citizen('+905550001001', 'Ahmet Kaya');
+const B = await citizen('+905550001002', 'Büşra Demir');
+const C = await citizen('+905550001003', 'Cem Öztürk');
+check('test citizens logged in by phone', !!A.token && !!B.token && !!C.token);
+
+// Two live listeners, like the apps: dashboard (everything) and a phone (only A's reports).
 type Got = { event: string; id?: string; data: any };
 function listen(url: string) {
   const got: Got[] = [];
@@ -84,34 +100,36 @@ function listen(url: string) {
   return { got, close: () => ctrl.abort() };
 }
 const dashboardFeed = listen('/api/events');
-const phoneFeed = listen('/api/events?reporterId=dev_a&types=report.created,issue.updated');
+const phoneFeed = listen(`/api/events?reporterId=${A.id}&types=report.created,issue.updated`);
 await new Promise((r) => setTimeout(r, 50));
 
-const first = await submit({ lat: '41.0662', lng: '29.0098', reporterId: 'dev_a', note: 'büyük çukur' });
+const anon = await submit({ lat: '41.0662', lng: '29.0098', note: 'büyük çukur' });
+check('report without login → 401 (Turkish message)', anon.status === 401 && typeof anon.body.error === 'string', anon.body);
+const first = await submit({ lat: '41.0662', lng: '29.0098', note: 'büyük çukur' }, A.token);
 check('POST /api/reports → accepted', first.status === 200 && first.body.verdict === 'accepted', first.body);
 check('  points +10', first.body.pointsEarned === 10);
 check('  stages recorded', first.body.report?.pipeline?.stages?.length >= 3, first.body.report?.pipeline);
 check('  issue reportCount 1', first.body.issue?.reportCount === 1);
 
 // ~10 m north of the first one.
-const second = await submit({ lat: '41.06629', lng: '29.0098', reporterId: 'dev_b', note: 'pothole again' });
+const second = await submit({ lat: '41.06629', lng: '29.0098', note: 'pothole again' }, B.token);
 check('same pothole 10 m away → merged', second.body.verdict === 'merged', second.body);
 check('  merged into the same issue', second.body.issue?.id === first.body.issue?.id);
 check('  reportCount 2', second.body.issue?.reportCount === 2);
 check('  points +5', second.body.pointsEarned === 5);
 
-const far = await submit({ lat: '41.07', lng: '29.02', reporterId: 'dev_a', note: 'pothole' });
+const far = await submit({ lat: '41.07', lng: '29.02', note: 'pothole' }, A.token);
 check('pothole 1 km away → new issue', far.body.verdict === 'accepted' && far.body.issue?.id !== first.body.issue?.id, far.body);
 
-const selfie = await submit({ lat: '41.0662', lng: '29.0098', reporterId: 'dev_a', note: 'selfie' });
+const selfie = await submit({ lat: '41.0662', lng: '29.0098', note: 'selfie' }, A.token);
 if (config.mode === 'mock') {
   check('selfie → rejected with rejectReason', selfie.body.verdict === 'rejected' && !!selfie.body.report?.analysis?.rejectReason, selfie.body);
   check('  issue null, 0 points', selfie.body.issue === null && selfie.body.pointsEarned === 0);
 }
 
-const bad = await submit({ lat: 'abc', lng: '29' });
+const bad = await submit({ lat: 'abc', lng: '29' }, A.token);
 check('invalid lat → 400', bad.status === 400 && typeof bad.body.error === 'string', bad);
-const noPhoto = await app.request('/api/reports', { method: 'POST', body: new FormData() });
+const noPhoto = await app.request('/api/reports', { method: 'POST', body: new FormData(), headers: { authorization: `Bearer ${A.token}` } });
 check('missing photo → 400', noPhoto.status === 400);
 
 const list = await get('/api/issues');
@@ -127,21 +145,25 @@ check('GET /api/issues/:id with reports', detail.status === 200 && detail.body.r
 check('GET /api/reports/:id', (await get(`/api/reports/${first.body.report.id}`)).status === 200);
 check('GET /api/issues/unknown → 404', (await get('/api/issues/iss_nope')).status === 404);
 
-// ---- "Ben de gördüm" (confirm without a photo). The far issue was reported by dev_a.
-const confirm = async (id: string, body: unknown) => {
-  const res = await app.request(`/api/issues/${id}/confirm`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+// ---- "Ben de gördüm" (confirm without a photo, citizen login). The far issue was reported by A.
+const confirm = async (id: string, token?: string) => {
+  const res = await app.request(`/api/issues/${id}/confirm`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: '{}',
+  });
   return { status: res.status, body: (await res.json()) as any };
 };
 const farBefore = far.body.issue;
-const c1 = await confirm(farBefore.id, { reporterId: 'dev_conf' });
+check('confirm without login → 401', (await confirm(farBefore.id)).status === 401);
+const c1 = await confirm(farBefore.id, C.token);
 check('confirm → reportCount +1, confirmCount 1', c1.status === 200 && c1.body.reportCount === farBefore.reportCount + 1 && c1.body.confirmCount === 1, c1.body);
 check('  priority recomputed upwards', c1.body.priorityScore > farBefore.priorityScore, [farBefore.priorityScore, c1.body.priorityScore]);
-const c2 = await confirm(farBefore.id, { reporterId: 'dev_conf' });
-check('confirm again by the same reporterId → no change', c2.status === 200 && c2.body.reportCount === c1.body.reportCount && c2.body.confirmCount === 1, c2.body);
-const c3 = await confirm(farBefore.id, { reporterId: 'dev_a' });
+const c2 = await confirm(farBefore.id, C.token);
+check('confirm again by the same citizen → no change', c2.status === 200 && c2.body.reportCount === c1.body.reportCount && c2.body.confirmCount === 1, c2.body);
+const c3 = await confirm(farBefore.id, A.token);
 check('confirm by its own photo reporter → no change', c3.status === 200 && c3.body.reportCount === c1.body.reportCount, c3.body);
-check('confirm without reporterId → 400', (await confirm(farBefore.id, {})).status === 400);
-check('confirm unknown issue → 404', (await confirm('iss_nope', { reporterId: 'dev_conf' })).status === 404);
+check('confirm unknown issue → 404', (await confirm('iss_nope', C.token)).status === 404);
 const farAfter = await get(`/api/issues/${farBefore.id}`);
 check('confirmation persisted (GET issue)', farAfter.body.issue.reportCount === c1.body.reportCount && farAfter.body.issue.confirmCount === 1, farAfter.body.issue);
 
@@ -229,16 +251,16 @@ check('admin creates staff account', newStaff.status === 201 && newStaff.body.us
 const staffList = await json('/api/admin/users?role=staff', 'GET', undefined, adminToken);
 check('admin lists staff', staffList.body.users?.length === 1);
 const staffToken: string = (await json('/api/auth/login', 'POST', { email: 'staff@smoke.test', password: 'staff-pass-1' })).body.token;
+check('staff account cannot report → 403', (await submit({ lat: '41.1', lng: '29.1', note: 'çukur' }, staffToken)).status === 403);
 
-// ---- push registration (the first issue was reported by dev_a and dev_b)
-check('push register bad token → 400', (await json('/api/push/register', 'POST', { expoPushToken: 'nope', reporterId: 'dev_a' })).status === 400);
-check('push register without reporterId → 400', (await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[aaa]' })).status === 400);
-const regA = await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[aaa]', reporterId: 'dev_a' });
-check('push register (device id)', regA.status === 200 && regA.body.reporterId === 'dev_a', regA.body);
-await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[bbb]', reporterId: 'dev_b' });
-await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[ccc]', reporterId: 'someone_else' });
-const regUser = await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[uuu]', reporterId: 'ignored' }, reg.body.token);
-check('push register while logged in → account id', regUser.body.reporterId === reg.body.user.id, regUser.body);
+// ---- push registration (the first issue was reported by A and B)
+check('push register without login → 401', (await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[aaa]' })).status === 401);
+check('push register bad token → 400', (await json('/api/push/register', 'POST', { expoPushToken: 'nope' }, A.token)).status === 400);
+const regA = await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[aaa]', reporterId: 'ignored' }, A.token);
+check('push register → tied to the account', regA.status === 200 && regA.body.reporterId === A.id, regA.body);
+await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[bbb]' }, B.token);
+await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[ccc]' }, reg.body.token); // not a reporter of it
+check('push register as staff → 403', (await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[sss]' }, staffToken)).status === 403);
 
 const progress = await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'in_progress' }, staffToken);
 check('PATCH as staff → in_progress', progress.status === 200 && progress.body.status === 'in_progress', progress.body);
@@ -260,11 +282,11 @@ await settle(4);
 check('reopen → no push', outbox.length === 4);
 await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'resolved' }, staffToken);
 await settle(5);
-check('after unregister only dev_a is notified', outbox.length === 5 && outbox[4]!.to === 'ExponentPushToken[aaa]', outbox.slice(4));
+check('after unregister only A is notified', outbox.length === 5 && outbox[4]!.to === 'ExponentPushToken[aaa]', outbox.slice(4));
 const patchFinal = patch;
-check('confirm a resolved issue → 409', (await confirm(first.body.issue.id, { reporterId: 'dev_conf' })).status === 409);
+check('confirm a resolved issue → 409', (await confirm(first.body.issue.id, C.token)).status === 409);
 // Confirmers get the status push too.
-await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[conf]', reporterId: 'dev_conf' });
+await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[conf]' }, C.token);
 await json(`/api/issues/${farBefore.id}`, 'PATCH', { status: 'in_progress' }, staffToken);
 await settle(7);
 check('confirmer receives the status push', outbox.slice(5).some((m) => m.to === 'ExponentPushToken[conf]') && outbox.slice(5).some((m) => m.to === 'ExponentPushToken[aaa]'), outbox.slice(5).map((m) => m.to));
@@ -289,17 +311,17 @@ check('logout', (await json('/api/auth/logout', 'POST', undefined, citizenToken)
 check('  revoked token → 401', (await json('/api/auth/me', 'GET', undefined, citizenToken)).status === 401);
 check('  other session still valid', (await json('/api/auth/me', 'GET', undefined, reg.body.token)).status === 200);
 
-const profile = await get('/api/reporters/dev_a');
-// dev_a: accepted (10) + accepted far (10) + rejected (0) + resolved bonus (20) = 40
+const profile = await get(`/api/reporters/${A.id}`);
+// A: accepted (10) + accepted far (10) + rejected (0) + resolved bonus (20) = 40
 check('GET /api/reporters/:id points incl. resolved bonus', profile.body.points === (config.mode === 'mock' ? 40 : profile.body.points), profile.body);
 check('  badges', Array.isArray(profile.body.badges) && profile.body.badges.length > 0, profile.body.badges);
 
 const stats = await get('/api/stats');
 check('GET /api/stats', stats.status === 200 && stats.body.reports.total >= 4 && stats.body.pipeline.avgMs > 0, stats.body);
 
-const mine = await get('/api/reports?reporterId=dev_a');
+const mine = await get(`/api/reports?reporterId=${A.id}`);
 check('GET /api/reports?reporterId → own reports, newest first', mine.status === 200 && mine.body.reports.length === 3 &&
-  mine.body.reports.every((r: any) => r.reporterId === 'dev_a') &&
+  mine.body.reports.every((r: any) => r.reporterId === A.id) &&
   mine.body.reports[0].createdAt >= mine.body.reports[2].createdAt, mine.body.reports?.length);
 check('GET /api/reports?verdict=bogus → 400', (await get('/api/reports?verdict=bogus')).status === 400);
 check('GET /api/events?types=bogus → 400', (await app.request('/api/events?types=bogus')).status === 400);
@@ -317,7 +339,7 @@ check('SSE dashboard: stats.updated after each change', kinds(d, 'stats.updated'
 check('SSE event ids increase', d.filter((x) => x.id).every((x, i, a) => i === 0 || Number(x.id) > Number(a[i - 1]!.id)));
 const p = phoneFeed.got;
 check('SSE phone: only own report.created', kinds(p, 'report.created').length === 3 &&
-  kinds(p, 'report.created').every((x) => x.data.report.reporterId === 'dev_a'), kinds(p, 'report.created').length);
+  kinds(p, 'report.created').every((x) => x.data.report.reporterId === A.id), kinds(p, 'report.created').length);
 check('SSE phone: no hello/stats (types filter)', kinds(p, 'stats.updated').length === 0 && kinds(p, 'hello').length === 0);
 check('SSE phone: sees status change of its issue', kinds(p, 'issue.updated').some((x) => x.data.change === 'status'));
 

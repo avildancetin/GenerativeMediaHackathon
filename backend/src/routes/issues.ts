@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { ERR } from '../tr.ts';
-import { citizenNeedsName, requireRole, type AuthVars } from '../auth.ts';
+import { requireCitizen, requireRole, type AuthVars } from '../auth.ts';
 import { publish } from '../events.ts';
 import { notifyStatusChange } from '../push.ts';
 import { computePriority, distanceM, withFreshPriority } from '../rules.ts';
@@ -51,15 +51,11 @@ issues.get('/:id', async (c) => {
 });
 
 /**
- * POST /api/issues/:id/confirm { reporterId } → Issue. "Ben de gördüm": confirm without a photo.
- * No login needed; a logged-in caller is identified by the account id. Idempotent per reporterId.
+ * POST /api/issues/:id/confirm → Issue. "Ben de gördüm": confirm without a photo.
+ * Needs a logged-in citizen with a name; counted once per account.
  */
-issues.post('/:id/confirm', async (c) => {
-  const body = ((await c.req.json().catch(() => null)) ?? {}) as { reporterId?: unknown };
-  const user = c.get('user');
-  if (citizenNeedsName(user)) return c.json({ error: ERR.nameRequired }, 403);
-  const reporterId = user?.id ?? (typeof body.reporterId === 'string' ? body.reporterId.trim().slice(0, 100) : '');
-  if (!reporterId || reporterId === 'anonymous') return c.json({ error: ERR.reporterIdRequired }, 400);
+issues.post('/:id/confirm', requireCitizen({ needsName: true }), async (c) => {
+  const reporterId = c.get('user')!.id;
 
   // Same lock as the dedupe stage: a confirmation and a merged photo report must not both
   // read reportCount N and write N + 1.

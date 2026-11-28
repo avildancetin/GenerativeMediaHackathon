@@ -75,13 +75,18 @@ Three roles, two ways to log in (contract "Accounts"):
   Citizens can never pass it. Admins create staff/admin accounts in `/api/admin/users`; the first
   admin comes from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 
+**Viewing is public, acting needs a citizen login** (`requireCitizen` in `src/auth.ts`): reports,
+"Ben de gördüm" and push registration answer 401 without login, 403 for staff/admin accounts and
+403 until the citizen's name is set. There are no anonymous reports; a `reporterId` in requests is
+ignored.
+
 Tokens are opaque, 30 days, stored only as SHA-256. `src/auth.ts` has `attachUser` (every `/api/*`
 request) and `requireRole(...)`.
 
 | Who | Can |
 | --- | --- |
-| anyone | read issues/stats/events, submit reports anonymously (device `reporterId`), "Ben de gördüm" |
-| citizen | the above; reports and confirmations are credited to the account (`user.id`) |
+| anyone (no login) | read issues, issue details, map, stats, live events, reporter profiles |
+| citizen (name set) | the above + report, "Ben de gördüm", push registration; all credited to `user.id` |
 | staff | `PATCH /api/issues/:id`, `/api/analytics`, `/api/export/issues.csv` |
 | admin | staff rights + `/api/admin/users` |
 
