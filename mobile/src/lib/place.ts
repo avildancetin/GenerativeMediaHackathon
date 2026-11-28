@@ -3,6 +3,9 @@ import { useSyncExternalStore } from 'react';
 
 import type { GeoPoint } from '@/api/types';
 
+import { distanceMeters } from './format';
+import { PROVINCES } from './locations';
+
 /**
  * The neighbourhood Home is about: the citizen's own position (default) or one picked by hand in the
  * neighbourhood sheet. Shared so any screen can read it.
@@ -19,17 +22,21 @@ export const placeStore = {
     return () => listeners.delete(l);
   },
   async choose(province: string, district: string, neighbourhood: string) {
-    chosen = { province, district, neighbourhood, point: null };
+    // Start at the district's centre right away, then refine to the neighbourhood with the geocoder.
+    const fallback = PROVINCES.find((p) => p.name === province)?.districts.find((d) => d.name === district)?.center ?? null;
+    chosen = { province, district, neighbourhood, point: fallback };
     listeners.forEach((l) => l());
-    // Resolve with the phone's geocoder; no stored coordinates are invented.
     try {
       const [hit] = await Location.geocodeAsync(`${neighbourhood}, ${district}, ${province}, Türkiye`);
-      if (hit && chosen?.neighbourhood === neighbourhood) {
-        chosen = { ...chosen, point: { lat: hit.latitude, lng: hit.longitude } };
+      const point = hit ? { lat: hit.latitude, lng: hit.longitude } : null;
+      // Common names ("Cumhuriyet") can resolve to another city: only accept hits inside the district's area.
+      const plausible = point && (!fallback || distanceMeters(fallback, point) < 15_000);
+      if (point && plausible && chosen?.neighbourhood === neighbourhood) {
+        chosen = { ...chosen, point };
         listeners.forEach((l) => l());
       }
     } catch {
-      /* stays without a point: Home keeps the citizen's position for the map */
+      /* keeps the district centre */
     }
   },
   useCurrentLocation() {

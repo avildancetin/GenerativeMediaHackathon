@@ -23,6 +23,16 @@ const ICONS = {
   retry: { ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' },
   people: { ios: 'person.2', android: 'group', web: 'group' },
   plus: { ios: 'plus', android: 'add', web: 'add' },
+  home: { ios: 'house', android: 'home', web: 'home' },
+  homeOn: { ios: 'house.fill', android: 'home', web: 'home' },
+  map: { ios: 'map', android: 'map', web: 'map' },
+  mapOn: { ios: 'map.fill', android: 'map', web: 'map' },
+  list: { ios: 'list.bullet.rectangle', android: 'receipt_long', web: 'receipt_long' },
+  listOn: { ios: 'list.bullet.rectangle.fill', android: 'receipt_long', web: 'receipt_long' },
+  person: { ios: 'person', android: 'person', web: 'person' },
+  personOn: { ios: 'person.fill', android: 'person', web: 'person' },
+  shield: { ios: 'lock.shield', android: 'shield', web: 'shield' },
+  info: { ios: 'info.circle', android: 'info', web: 'info' },
 } satisfies Record<string, SymbolName>;
 
 const CATEGORY_ICONS: Record<CategoryId, SymbolName> = {

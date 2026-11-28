@@ -1,6 +1,6 @@
 import AppTabs from '@/components/app-tabs';
 
-// Native tab bar on iOS/Android (app-tabs.tsx), simple fallback on web (app-tabs.web.tsx).
+// One custom bar on every platform (app-tabs.tsx): four tabs and the camera button in the middle.
 export default function TabsLayout() {
   return <AppTabs />;
 }

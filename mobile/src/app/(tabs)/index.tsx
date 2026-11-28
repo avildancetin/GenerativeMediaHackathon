@@ -11,7 +11,7 @@ import { Icon } from '@/components/icon';
 import { IssueRow } from '@/components/issue-row';
 import { HeroMap } from '@/components/map/hero-map';
 import { PlacePicker } from '@/components/place-picker';
-import { ReportButton } from '@/components/report-button';
+import { useTabBarSpace } from '@/components/app-tabs';
 import { Section } from '@/components/section';
 import { SeverityDashes } from '@/components/severity-dashes';
 import { Colors, Gutter, Radius, Space } from '@/constants/theme';
@@ -64,6 +64,7 @@ export default function HomeScreen() {
 
   const openCount = issues.data?.length ?? 0;
   const mapHeight = insets.top + MAP_VISIBLE + 120;
+  const barSpace = useTabBarSpace();
 
   return (
     <View style={styles.root}>
@@ -71,7 +72,7 @@ export default function HomeScreen() {
 
       <ScrollView
         style={StyleSheet.absoluteFill}
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={{ paddingBottom: barSpace + Space[2] }}
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustContentInsets={false}
         showsVerticalScrollIndicator={false}>
@@ -124,7 +125,6 @@ export default function HomeScreen() {
             <Icon name="chevronDown" size={12} color={Colors.muted} />
           </Glass>
         </Pressable>
-        <ReportButton />
       </View>
 
       <PlacePicker
@@ -140,11 +140,10 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.ground },
   map: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: '#E4E7E2' },
-  scroll: { paddingBottom: Space[6] * 2 },
   fade: { height: 64 },
   page: { backgroundColor: Colors.ground, paddingHorizontal: Gutter, gap: Space[4], minHeight: 600 },
   headline: { gap: Space[1] },
-  top: { position: 'absolute', left: Gutter, right: Gutter, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Space[1.5] },
+  top: { position: 'absolute', left: Gutter, right: Gutter, flexDirection: 'row', alignItems: 'center', gap: Space[1.5] },
   placeHit: { flexShrink: 1 },
   place: { flexDirection: 'row', alignItems: 'center', gap: Space[1], height: 48, paddingHorizontal: Space[2], borderRadius: Radius.pill, overflow: 'hidden' },
   placeText: { flexShrink: 1 },

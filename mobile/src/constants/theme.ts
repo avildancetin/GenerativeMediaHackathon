@@ -99,9 +99,3 @@ export const Type = {
 
 export type TypeVariant = keyof typeof Type;
 
-/**
- * Extra space to keep clear of the tab bar on full-bleed screens, on top of the safe-area bottom inset.
- * Native tabs already add the tab bar to the safe-area inset, so this is 0
- * on device; the web preview's tab bar is an ordinary view and also needs none.
- */
-export const TabBarOverlap = Platform.select({ default: 0 });

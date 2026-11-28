@@ -4,10 +4,10 @@ import type { GeoPoint, Issue } from '@/api/types';
 
 export interface IssueMapHandle {
   /**
-   * Fly the camera to a point. `liftFor` (pt) keeps the point visible above a bottom sheet of that
-   * height by aiming the camera slightly south of it.
+   * Move the camera to a point, keeping the current zoom unless `zoom` is given. `liftFor` (pt) keeps
+   * the point visible above a bottom sheet of that height by aiming the camera slightly south of it.
    */
-  focus(point: GeoPoint, liftFor?: number): void;
+  focus(point: GeoPoint, liftFor?: number, zoom?: number): void;
 }
 
 /** The visible part of the map, in degrees. */

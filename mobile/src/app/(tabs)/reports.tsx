@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { MyReportRow } from '@/components/my-report-row';
-import { ReportButton } from '@/components/report-button';
+import { useTabBarSpace } from '@/components/app-tabs';
 import { FilterTabs } from '@/components/filter-tabs';
 import { Colors, Gutter, Radius, Space } from '@/constants/theme';
 import { useMyReports } from '@/hooks/use-my-reports';
@@ -16,6 +16,7 @@ type Filter = 'all' | 'open' | 'resolved';
 /** Bildirimlerim: everything this device has reported, and its status. */
 export default function ReportsScreen() {
   const { data, loading, error } = useMyReports();
+  const barSpace = useTabBarSpace();
   const [filter, setFilter] = useState<Filter>('all');
 
   const groups = useMemo(() => {
@@ -32,12 +33,11 @@ export default function ReportsScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: barSpace + Space[2] }]}>
         <View style={styles.header}>
-          <AppText variant="display" style={styles.headerTitle}>
+          <AppText variant="display">
             {tr.reports.title}
           </AppText>
-          <ReportButton />
         </View>
 
         {none ? (
@@ -110,8 +110,7 @@ const styles = StyleSheet.create({
   ghostLineThin: { height: 8 },
   ghostDot: { width: 44, height: 8, borderRadius: 4, backgroundColor: Colors.sunken },
   emptyText: { gap: Space[0.5] },
-  headerTitle: { flex: 1 },
   root: { flex: 1, backgroundColor: Colors.ground },
-  content: { paddingHorizontal: Gutter, paddingTop: Space[2], paddingBottom: Space[6] * 2, gap: Space[3] },
+  content: { paddingHorizontal: Gutter, paddingTop: Space[2], gap: Space[3] },
   header: { flexDirection: 'row', alignItems: 'center', gap: Space[2], marginBottom: -Space[1.5] },
 });

@@ -7,7 +7,7 @@ import type { CategoryId, IssueStatus, RejectReason, ReportVerdict, Severity } f
 export const tr = {
   appName: 'CivicLens',
 
-  tabs: { home: 'Ana sayfa', map: 'Harita', reports: 'Bildirimlerim' },
+  tabs: { home: 'Ana sayfa', map: 'Harita', reports: 'Bildirimlerim', profile: 'Profil' },
 
   home: {
     fallbackPlace: 'Mahallen',
@@ -173,7 +173,7 @@ export const tr = {
     title: 'Bildirimlerim',
     filters: { all: 'Tümü', open: 'Açık', resolved: 'Çözülen' },
     emptyTitle: 'İlk bildirimin burada görünecek',
-    emptyBody: 'Sağ üstteki Bildir ile bir sorunu çektiğinde, takip numarası ve durumuyla bu listeye eklenir.',
+    emptyBody: 'Alttaki kamera düğmesiyle bir sorunu çektiğinde, takip numarası ve durumuyla bu listeye eklenir.',
     emptyFilter: 'Bu filtrede bildirimin yok.',
     rejected: 'Kabul edilmedi',
     joinedOn: (date: string) => `${date} tarihinde katıldın`,
@@ -220,6 +220,29 @@ export const tr = {
     not_a_real_photo: 'Ekran görüntüsü veya çizim kabul edilmiyor. Sorunun yerinde çekilmiş bir fotoğrafını gönder.',
     low_confidence: 'Fotoğraftan emin olamadık. Farklı bir açıdan tekrar dene.',
   } satisfies Record<RejectReason, string>,
+
+  profile: {
+    title: 'Profil',
+    anonymous: 'Anonim vatandaş',
+    idLine: (id: string) => `Kimlik ${id} · bu cihaz`,
+    anonymousBody: 'Hesap açmadan bildirim yaparsın. Bildirimlerin bu cihaza bağlı anonim bir kimlikle gönderilir; adın ve telefon numaran istenmez.',
+    stats: { reported: 'Bildirdiğin', joined: 'Katıldığın', resolved: 'Çözülen' },
+    place: 'Mahallen',
+    placeAuto: 'Konumuna göre',
+    permissions: 'İzinler',
+    camera: 'Kamera',
+    location: 'Konum',
+    granted: 'Açık',
+    deniedState: 'Kapalı',
+    ask: 'İzin ver',
+    about: 'Nasıl çalışır?',
+    aboutSteps: [
+      'Fotoğrafın yapay zekâ ile kontrol edilir ve sorunun türü belirlenir.',
+      'Aynı yerden gelen bildirimler tek bir sorunda birleştirilir; her yeni bildirim önceliği artırır.',
+      'Belediye, sorunları öncelik sırasıyla ekiplere yönlendirir; durumu Bildirimlerim\'de görürsün.',
+    ],
+    version: (v: string) => `Sürüm ${v}`,
+  },
 
   common: {
     loading: 'Yükleniyor…',

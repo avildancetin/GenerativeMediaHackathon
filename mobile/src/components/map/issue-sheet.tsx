@@ -10,7 +10,6 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { GeoPoint, Issue } from '@/api/types';
 import { AppText } from '@/components/app-text';
@@ -33,6 +32,8 @@ type Props = {
   issues: Issue[];
   selectedId: string;
   userLocation: GeoPoint | null;
+  /** Height of the floating tab bar area the sheet's content must stay above. */
+  bottomSpace: number;
   onChange(id: string): void;
   onDetails(id: string): void;
   onClose(): void;
@@ -42,10 +43,9 @@ type Props = {
  * Bottom sheet for the issue a pin points at: rises from the bottom edge to the middle of the screen.
  * Swipe sideways for the next issue (the map follows), drag down to close.
  */
-export function IssueSheet({ issues, selectedId, userLocation, onChange, onDetails, onClose }: Props) {
+export function IssueSheet({ issues, selectedId, userLocation, bottomSpace, onChange, onDetails, onClose }: Props) {
   const { width, height: screenH } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const height = Math.max(Math.round(screenH * SHEET_SHARE), MIN_CONTENT + insets.bottom);
+  const height = Math.max(Math.round(screenH * SHEET_SHARE), MIN_CONTENT + bottomSpace);
   const listRef = useRef<FlatList<Issue>>(null);
   const y = useRef(new Animated.Value(height)).current;
   const index = Math.max(0, issues.findIndex((i) => i.id === selectedId));
@@ -89,7 +89,7 @@ export function IssueSheet({ issues, selectedId, userLocation, onChange, onDetai
   };
 
   return (
-    <Animated.View style={[styles.sheet, { height, paddingBottom: insets.bottom, transform: [{ translateY: y }] }]} {...pan.panHandlers}>
+    <Animated.View style={[styles.sheet, { height, paddingBottom: bottomSpace, transform: [{ translateY: y }] }]} {...pan.panHandlers}>
       <View style={styles.grabberZone}>
         <View style={styles.grabber} />
       </View>

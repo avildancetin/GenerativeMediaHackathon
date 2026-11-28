@@ -23,12 +23,18 @@ The app should feel like a **trustworthy public service**, not a game.
   Report flow, three steps with a `FlowSteps` lane: photo (shoot + confirm on the camera screen) →
   location (map moves under a fixed pin; pin more than `MAX_PIN_DISTANCE_M` = 100 m from the phone's
   GPS cannot be confirmed) → note + "Belediyeye bildir".
+- Tab bar (`components/app-tabs.tsx`, expo-router/ui headless tabs, same on every platform): floating
+  white bar with Ana sayfa, Harita, [emerald camera button set into the bar], Bildirimlerim, Profil.
+  The camera button is the only report entry. Scrolling screens pad their end with `useTabBarSpace()`.
 - Map: flat camera, pins only; a pin opens `components/map/issue-sheet.tsx`, an in-screen bottom sheet
-  (half height, drag down to close, swipe sideways to page; the map follows). Native formSheet was
+  (half height, drag down to close, swipe sideways to page; the map pans to follow but never changes
+  the citizen's zoom). The sheet pages only through the issues on screen when it opened, so the count
+  chip and the number of cards agree. Native formSheet was
   tried and rendered blank in Expo Go: do not switch back without testing on device.
 - Home: the hero map (`components/map/hero-map.tsx`) is fixed behind the scroll view and runs under the
   status bar; the page scrolls up over it. The glass place chip opens `components/place-picker.tsx`
-  (İl | İlçe fields, search, neighbourhood list; demo data in `lib/locations.ts`, choice in `lib/place.ts`).
+  (İl | İlçe fields, search, neighbourhood list; demo data in `lib/locations.ts`, choice in `lib/place.ts`;
+  each district has an approximate centre used until/unless the geocoder resolves the neighbourhood).
   The list below is "<mahalle> çevresinde" (open issues within 1.5 km of the chosen place). "Haritada gör"
   opens the map on that place; the map's count chip counts only the issues on screen.
 - "Ben de gördüm" joins without a photo (`hooks/use-join-issue.ts`, proposed confirm endpoint). Joined
@@ -37,8 +43,7 @@ The app should feel like a **trustworthy public service**, not a game.
 - Bottom sheets that must cover the tab bar use `components/sheet-modal.tsx` (RN Modal + drag to close).
 
 - Ground `#F3F2EF`, ink `#141414`, hairline-separated lists, no card grids, no nested boxes.
-- **Report entry**: emerald-tinted liquid-glass "Bildir" capsule top-right of Home, Map and Bildirimlerim
-  (`components/report-button.tsx`) → our own camera screen `app/report/camera.tsx` (expo-camera; no system
+- **Report entry**: the camera button in the middle of the tab bar (`lib/start-report.ts`) → our own camera screen `app/report/camera.tsx` (expo-camera; no system
   "Retake / Use Photo", no gallery) → location → details.
 - **Glass** (`components/glass.tsx`, expo-glass-effect) only for controls floating over imagery (map, Home hero).
 - **Emerald `#0F7B54`** marks send / join actions ("Gönder", "Ben de gördüm", "Tekrar çek"). Every other primary action is a **black pill**; secondary is `quiet`.
@@ -56,6 +61,7 @@ The app should feel like a **trustworthy public service**, not a game.
 | ----- | ---- | ------ |
 | `/` (tab) | `src/app/(tabs)/index.tsx` | Ana sayfa: hero map under the status bar, place picker, open count, issues around the chosen place |
 | `/map` (tab) | `src/app/(tabs)/map.tsx` | Harita: public map; a pin opens the issue bottom sheet |
+| `/profile` (tab) | `src/app/(tabs)/profile.tsx` | Profil: anonymous device id, own counts, neighbourhood, camera/location permissions, how it works |
 | `/reports` (tab) | `src/app/(tabs)/reports.tsx` | Bildirimlerim: my reports and joined issues, filter tabs with counts, mini process line per row |
 | `/report/camera` | `src/app/report/camera.tsx` | Step 1: our camera, then confirm the still ("Yeniden çek" / "Fotoğrafı kullan") |
 | `/report/location` | `src/app/report/location.tsx` | Step 2: fixed pin over a movable map, address, distance check |
@@ -110,7 +116,7 @@ values are bundled into the app: never put a key there. Restart `expo start` aft
 
 ## Stack (verified 2026-11-28)
 
-- Expo SDK 58 (`expo@58.1.0`), Expo Router (`NativeTabs`), React Native 0.88, React 19.3, TS 6.
+- Expo SDK 58 (`expo@58.1.0`), Expo Router (headless `expo-router/ui` tabs), React Native 0.88, React 19.3, TS 6.
 - Installed, all work in Expo Go: `expo-image-picker`, `expo-location`, `react-native-maps`,
   `expo-image-manipulator`, `@react-native-async-storage/async-storage`.
 - Add packages only with `npx expo install <pkg>` (SDK-compatible versions), never plain `npm install`.

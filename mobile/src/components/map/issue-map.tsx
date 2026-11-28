@@ -9,7 +9,7 @@ import type { IssueMapProps } from './types';
 
 /** Straight down: flat, calm, every pin readable. */
 const CAMERA = { pitch: 0, heading: 0, zoom: 16, altitude: 1100 } as const;
-/** Latitude span of the screen at CAMERA zoom, used to lift a point above a bottom sheet. */
+/** Latitude span of the screen at CAMERA zoom, until the map reports its real region. */
 const SCREEN_LAT_SPAN = 0.0062;
 
 /**
@@ -22,13 +22,15 @@ export function IssueMap({ ref, issues, selectedId, onSelect, onMapPress, initia
   const first = issues.find((i) => i.id === selectedId) ?? issues[0];
   const start = initialCenter ?? first?.location ?? { lat: 41.1068, lng: 28.9896 };
 
+  const latSpan = useRef(SCREEN_LAT_SPAN);
+
   useImperativeHandle(ref, () => ({
-    focus(point, liftFor = 0) {
-      const lift = (liftFor / 2 / Dimensions.get('window').height) * SCREEN_LAT_SPAN;
-      mapRef.current?.animateCamera(
-        { ...CAMERA, center: { latitude: point.lat - lift, longitude: point.lng } },
-        { duration: 450 },
-      );
+    focus(point, liftFor = 0, zoom) {
+      // Pan only: the citizen's zoom is theirs (a partial camera keeps zoom, pitch and heading).
+      const span = zoom ? SCREEN_LAT_SPAN * 2 ** (CAMERA.zoom - zoom) : latSpan.current;
+      const lift = (liftFor / 2 / Dimensions.get('window').height) * span;
+      const center = { latitude: point.lat - lift, longitude: point.lng };
+      mapRef.current?.animateCamera(zoom ? { center, zoom, altitude: CAMERA.altitude * 2 ** (CAMERA.zoom - zoom) } : { center }, { duration: 450 });
     },
   }));
 
@@ -40,14 +42,15 @@ export function IssueMap({ ref, issues, selectedId, onSelect, onMapPress, initia
         ...CAMERA,
         center: { latitude: start.lat, longitude: start.lng },
       }}
-      onRegionChangeComplete={(r) =>
+      onRegionChangeComplete={(r) => {
+        latSpan.current = r.latitudeDelta;
         onBoundsChange?.({
           north: r.latitude + r.latitudeDelta / 2,
           south: r.latitude - r.latitudeDelta / 2,
           east: r.longitude + r.longitudeDelta / 2,
           west: r.longitude - r.longitudeDelta / 2,
-        })
-      }
+        });
+      }}
       mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
       customMapStyle={Platform.OS === 'android' ? ANDROID_LIGHT_STYLE : undefined}
       userInterfaceStyle="light"

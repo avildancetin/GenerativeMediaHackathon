@@ -45,6 +45,9 @@ Pinned look (user's reference, quoted: "soft off-white, thin geometric type, bla
   with a 100 m on-the-spot check, note + "Belediyeye bildir"); camera controls in one glass tray with
   an aiming frame; no scan band on analyzing; Home drops the severity line and "Son bildirimlerin",
   list follows the chosen neighbourhood; map count = issues on screen; map sheet tracker titled "Süreç".
+- Round 9: custom tab bar (four tabs + emerald camera button set into the bar, per the user's
+  reference) replaces the per-screen "Bildir" capsules; Profil tab; the map sheet pages only through
+  the issues on screen and panning no longer resets zoom; "Haritada gör" opens the chosen neighbourhood.
 
 ## Direction contract
 

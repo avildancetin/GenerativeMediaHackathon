@@ -10,8 +10,8 @@ import { Icon } from '@/components/icon';
 import { IssueMap } from '@/components/map/issue-map';
 import { IssueSheet, SHEET_SHARE } from '@/components/map/issue-sheet';
 import { inBounds, type IssueMapHandle, type MapBounds } from '@/components/map/types';
-import { ReportButton } from '@/components/report-button';
-import { Colors, Gutter, Radius, Space, TabBarOverlap } from '@/constants/theme';
+import { useTabBarSpace } from '@/components/app-tabs';
+import { Colors, Gutter, Radius, Space } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { tr } from '@/i18n/tr';
@@ -29,6 +29,10 @@ export default function MapScreen() {
   const { location, refresh } = useUserLocation();
   const { data, reload } = useAsync(() => api.getIssues({ status: 'open' }));
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The issues the sheet pages through: those on screen when it opened (frozen while it is open, so
+  // the map following the sheet does not change the list under the citizen's thumb).
+  const [sheetIds, setSheetIds] = useState<string[]>([]);
+  const barSpace = useTabBarSpace();
   const [bounds, setBounds] = useState<MapBounds | null>(null);
   const chosen = useChosenPlace();
 
@@ -47,27 +51,38 @@ export default function MapScreen() {
 
   // Follow the sheet: keep the selected issue in the visible top half of the map.
   useEffect(() => {
-    const issue = ordered.find((i) => i.id === selectedId);
+    const issue = sheetIssues.find((i) => i.id === selectedId);
     if (issue) mapRef.current?.focus(issue.location, height * SHEET_SHARE);
   }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Start where Home is looking: the neighbourhood chosen there, else the citizen, else the nearest
   // issue. Coming back after a different neighbourhood was chosen flies there again.
   const centredOn = useRef<string | null>(null);
-  const target = chosen?.point ?? location ?? ordered[0]?.location ?? null;
-  const targetKey = chosen ? `place:${chosen.province}/${chosen.district}/${chosen.neighbourhood}` : location ? 'me' : target ? 'issue' : null;
+  const target = chosen ? chosen.point : (location ?? ordered[0]?.location ?? null);
+  const targetKey = !target ? null : chosen ? `place:${target.lat.toFixed(4)},${target.lng.toFixed(4)}` : location ? 'me' : 'issue';
   const centre = useCallback(() => {
     if (!target || !targetKey || centredOn.current === targetKey) return;
     // Upgrade from a fallback (first issue) to the real position, but never override a place choice with GPS.
     if (centredOn.current?.startsWith('place:') && targetKey === 'me') return;
     centredOn.current = targetKey;
-    mapRef.current?.focus(target);
-  }, [target, targetKey]);
+    setSelectedId(null);
+    mapRef.current?.focus(target, 0, chosen ? PLACE_ZOOM : undefined);
+  }, [target, targetKey, chosen]);
   useEffect(centre, [centre]);
   useFocusEffect(centre);
 
   // The count is what is on screen: zoom out to the whole city and it grows.
-  const visibleCount = bounds ? (data ?? []).filter((i) => inBounds(bounds, i.location)).length : (data?.length ?? 0);
+  const visible = useMemo(() => (bounds ? ordered.filter((i) => inBounds(bounds, i.location)) : ordered), [ordered, bounds]);
+  const sheetIssues = useMemo(() => ordered.filter((i) => sheetIds.includes(i.id)), [ordered, sheetIds]);
+
+  const openSheet = (id: string) => {
+    // A pin tapped while the sheet is open stays in the same set unless it was not part of it.
+    if (!selectedId || !sheetIds.includes(id)) {
+      const ids = visible.map((i) => i.id);
+      setSheetIds(ids.includes(id) ? ids : [id, ...ids]);
+    }
+    setSelectedId(id);
+  };
 
   const onLocate = async () => {
     const p = location ?? (await refresh());
@@ -80,7 +95,7 @@ export default function MapScreen() {
         ref={mapRef}
         issues={ordered}
         selectedId={selectedId}
-        onSelect={setSelectedId}
+        onSelect={openSheet}
         onMapPress={() => setSelectedId(null)}
         initialCenter={target}
         onBoundsChange={setBounds}
@@ -90,9 +105,8 @@ export default function MapScreen() {
       <View style={[styles.top, { top: insets.top + Space[1] }]} pointerEvents="box-none">
         <Glass style={styles.chip}>
           <View style={styles.chipDot} />
-          <AppText variant="label">{data ? tr.map.openCount(visibleCount) : tr.common.loading}</AppText>
+          <AppText variant="label">{data ? tr.map.openCount(selectedId ? sheetIssues.length : visible.length) : tr.common.loading}</AppText>
         </Glass>
-        <ReportButton />
       </View>
 
       {selectedId ? null : (
@@ -100,7 +114,7 @@ export default function MapScreen() {
           onPress={onLocate}
           accessibilityRole="button"
           accessibilityLabel={tr.map.locate}
-          style={[styles.locate, { bottom: insets.bottom + TabBarOverlap + Space[2] }]}>
+          style={[styles.locate, { bottom: barSpace + RISE_CLEAR }]}>
           <Glass interactive style={styles.round}>
             <Icon name="locate" size={20} />
           </Glass>
@@ -109,8 +123,9 @@ export default function MapScreen() {
 
       {selectedId ? (
         <IssueSheet
-          issues={ordered}
+          issues={sheetIssues}
           selectedId={selectedId}
+          bottomSpace={barSpace}
           userLocation={location}
           onChange={setSelectedId}
           onDetails={(id) => router.push({ pathname: '/issue/[id]', params: { id } })}
@@ -121,9 +136,14 @@ export default function MapScreen() {
   );
 }
 
+/** Neighbourhood scale when opening on a place chosen on Home. */
+const PLACE_ZOOM = 15;
+/** Keeps the locate button clear of the camera button rising out of the tab bar. */
+const RISE_CLEAR = Space[3];
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.sunken },
-  top: { position: 'absolute', left: Gutter, right: Gutter, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  top: { position: 'absolute', left: Gutter, right: Gutter, flexDirection: 'row', alignItems: 'center' },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
