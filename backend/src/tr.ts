@@ -137,4 +137,5 @@ export const ERR = {
   internal: 'Sunucu hatası.',
   badPushToken: 'expoPushToken geçerli bir Expo push token olmalıdır (ExponentPushToken[…]).',
   reporterIdRequired: 'Giriş yapılmadıysa reporterId zorunludur.',
+  cannotConfirmClosed: 'Bu sorun kapatılmış; artık teyit edilemez.',
 };

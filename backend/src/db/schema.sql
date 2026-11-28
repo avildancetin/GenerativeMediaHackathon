@@ -57,6 +57,15 @@ create table if not exists push_tokens (
 );
 create index if not exists push_tokens_reporter_idx on push_tokens (reporter_id);
 
+-- "Ben de gördüm": a citizen confirms an issue without a photo. One row per issue and reporter.
+create table if not exists confirmations (
+  issue_id    text not null references issues (id) on delete cascade,
+  reporter_id text not null,
+  created_at  timestamptz not null default now(),
+  primary key (issue_id, reporter_id)
+);
+create index if not exists confirmations_reporter_idx on confirmations (reporter_id);
+
 -- Supabase exposes every table in `public` through its auto-generated REST API. RLS with no policies
 -- closes that door; the backend connects as the table owner, which bypasses RLS.
 alter table issues      enable row level security;
@@ -64,6 +73,7 @@ alter table reports     enable row level security;
 alter table users       enable row level security;
 alter table sessions    enable row level security;
 alter table push_tokens enable row level security;
+alter table confirmations enable row level security;
 
 -- Data migration: the `graffiti` category was removed; graffiti now counts as damaged municipal
 -- property. Idempotent (matches nothing once done).

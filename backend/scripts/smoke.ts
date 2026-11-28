@@ -125,6 +125,24 @@ check('GET /api/issues/:id with reports', detail.status === 200 && detail.body.r
 check('GET /api/reports/:id', (await get(`/api/reports/${first.body.report.id}`)).status === 200);
 check('GET /api/issues/unknown → 404', (await get('/api/issues/iss_nope')).status === 404);
 
+// ---- "Ben de gördüm" (confirm without a photo). The far issue was reported by dev_a.
+const confirm = async (id: string, body: unknown) => {
+  const res = await app.request(`/api/issues/${id}/confirm`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  return { status: res.status, body: (await res.json()) as any };
+};
+const farBefore = far.body.issue;
+const c1 = await confirm(farBefore.id, { reporterId: 'dev_conf' });
+check('confirm → reportCount +1, confirmCount 1', c1.status === 200 && c1.body.reportCount === farBefore.reportCount + 1 && c1.body.confirmCount === 1, c1.body);
+check('  priority recomputed upwards', c1.body.priorityScore > farBefore.priorityScore, [farBefore.priorityScore, c1.body.priorityScore]);
+const c2 = await confirm(farBefore.id, { reporterId: 'dev_conf' });
+check('confirm again by the same reporterId → no change', c2.status === 200 && c2.body.reportCount === c1.body.reportCount && c2.body.confirmCount === 1, c2.body);
+const c3 = await confirm(farBefore.id, { reporterId: 'dev_a' });
+check('confirm by its own photo reporter → no change', c3.status === 200 && c3.body.reportCount === c1.body.reportCount, c3.body);
+check('confirm without reporterId → 400', (await confirm(farBefore.id, {})).status === 400);
+check('confirm unknown issue → 404', (await confirm('iss_nope', { reporterId: 'dev_conf' })).status === 404);
+const farAfter = await get(`/api/issues/${farBefore.id}`);
+check('confirmation persisted (GET issue)', farAfter.body.issue.reportCount === c1.body.reportCount && farAfter.body.issue.confirmCount === 1, farAfter.body.issue);
+
 // ---- accounts
 const json = async (path: string, method: string, body?: unknown, token?: string) => {
   const res = await app.request(path, {
@@ -211,6 +229,12 @@ await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'resolved' }
 await settle(5);
 check('after unregister only dev_a is notified', outbox.length === 5 && outbox[4]!.to === 'ExponentPushToken[aaa]', outbox.slice(4));
 const patchFinal = patch;
+check('confirm a resolved issue → 409', (await confirm(first.body.issue.id, { reporterId: 'dev_conf' })).status === 409);
+// Confirmers get the status push too.
+await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[conf]', reporterId: 'dev_conf' });
+await json(`/api/issues/${farBefore.id}`, 'PATCH', { status: 'in_progress' }, staffToken);
+await settle(7);
+check('confirmer receives the status push', outbox.slice(5).some((m) => m.to === 'ExponentPushToken[conf]') && outbox.slice(5).some((m) => m.to === 'ExponentPushToken[aaa]'), outbox.slice(5).map((m) => m.to));
 check('PATCH as staff → resolved', patchFinal.status === 200 && patchFinal.body.status === 'resolved' && !!patchFinal.body.resolvedAt, patchFinal.body);
 check('PATCH invalid status → 400', (await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'done' }, staffToken)).status === 400);
 
@@ -222,7 +246,7 @@ check('  today counted in timeline', an.body.timeline.at(-1).reports >= 5, an.bo
 check('  reject reasons counted', an.body.rejectReasons?.not_infrastructure === 1, an.body.rejectReasons);
 check('  hotspots for open issues', an.body.hotspots.length >= 1 && an.body.hotspots.every((h: any) => h.openIssues > 0), an.body.hotspots);
 check('analytics bad date → 400', (await json('/api/analytics?from=yesterday', 'GET', undefined, staffToken)).status === 400);
-const csv = await json('/api/export/issues.csv?status=open', 'GET', undefined, staffToken);
+const csv = await json('/api/export/issues.csv?status=open,in_progress', 'GET', undefined, staffToken);
 const csvLines = String(csv.body).trim().split('\r\n');
 check('GET /api/export/issues.csv', csv.status === 200 && csv.headers.get('content-type')?.startsWith('text/csv') === true &&
   csvLines[0]!.replace('﻿', '').startsWith('sorun_no,baslik,kategori,kategori_kodu,durum') && csvLines.length >= 3, csvLines.slice(0, 2));
@@ -255,8 +279,8 @@ check('SSE dashboard: report.created for every report (incl. rejected)', kinds(d
 const fullAnalysis = kinds(d, 'report.created')[0]?.data.report;
 check('SSE carries full fal analysis + stages', !!fullAnalysis?.analysis?.severityRationale && fullAnalysis?.pipeline?.stages?.length >= 3);
 const changes = kinds(d, 'issue.updated').map((x) => x.data.change);
-check('SSE dashboard: issue.updated created/merged/created/status', JSON.stringify(changes) === JSON.stringify(['created', 'merged', 'created', 'created', 'status', 'status', 'status', 'status']), changes);
-check('SSE dashboard: stats.updated after each change', kinds(d, 'stats.updated').length === 9, kinds(d, 'stats.updated').length);
+check('SSE dashboard: issue.updated created/merged/created/status', JSON.stringify(changes) === JSON.stringify(['created', 'merged', 'created', 'confirmed', 'created', 'status', 'status', 'status', 'status', 'status']), changes);
+check('SSE dashboard: stats.updated after each change', kinds(d, 'stats.updated').length === 10, kinds(d, 'stats.updated').length);
 check('SSE event ids increase', d.filter((x) => x.id).every((x, i, a) => i === 0 || Number(x.id) > Number(a[i - 1]!.id)));
 const p = phoneFeed.got;
 check('SSE phone: only own report.created', kinds(p, 'report.created').length === 3 &&

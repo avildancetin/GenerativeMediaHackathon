@@ -201,6 +201,18 @@ export function createPgStore(opts: PgOptions): Store {
       });
     },
 
+    async addConfirmation(issueId, reporterId) {
+      const { rowCount } = await q(
+        'insert into confirmations (issue_id, reporter_id) values ($1, $2) on conflict do nothing',
+        [issueId, reporterId],
+      );
+      return rowCount === 1;
+    },
+    async confirmersOf(issueId) {
+      const { rows } = await q<{ reporter_id: string }>('select reporter_id from confirmations where issue_id = $1', [issueId]);
+      return rows.map((r) => r.reporter_id);
+    },
+
     async listUsers() {
       const { rows } = await q<UserRow>('select * from users order by created_at');
       return rows.map(toUser);

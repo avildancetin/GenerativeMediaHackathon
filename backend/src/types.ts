@@ -95,7 +95,10 @@ export interface Issue {
   status: IssueStatus;
   location: GeoPoint;
   severity: Severity;
+  /** Photo reports + "Ben de gördüm" confirmations. */
   reportCount: number;
+  /** Of which confirmations without a photo (absent = 0). */
+  confirmCount?: number;
   priorityScore: number;
   priorityBreakdown: PriorityBreakdown;
   title: string;
@@ -215,7 +218,7 @@ export interface Analytics {
 
 // ---- Realtime (GET /api/events, Server-Sent Events). Additive, see contract "Realtime events".
 
-export type IssueChange = 'created' | 'merged' | 'status' | 'fix_preview';
+export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview';
 
 export type ServerEvent =
   /** First event on every connection. */

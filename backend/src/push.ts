@@ -28,8 +28,9 @@ const NOTIFY: IssueStatus[] = ['in_progress', 'resolved', 'dismissed'];
 
 export async function notifyStatusChange(issue: Issue, status: IssueStatus) {
   if (!NOTIFY.includes(status)) return;
-  const reports = await store.listReports({ issueId: issue.id });
-  const reporterIds = [...new Set(reports.map((r) => r.reporterId))].filter((id) => id !== 'anonymous');
+  // Everyone who reported it with a photo, plus everyone who confirmed it ("Ben de gördüm").
+  const [reports, confirmers] = await Promise.all([store.listReports({ issueId: issue.id }), store.confirmersOf(issue.id)]);
+  const reporterIds = [...new Set([...reports.map((r) => r.reporterId), ...confirmers])].filter((id) => id !== 'anonymous');
   const tokens = [...new Set((await store.pushTokensFor(reporterIds)).map((t) => t.expoPushToken))];
   if (!tokens.length) return;
   const { title, body } = pushTextTr(issue.category, status);

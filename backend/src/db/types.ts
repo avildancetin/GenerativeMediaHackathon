@@ -54,6 +54,11 @@ export interface Store {
    */
   withDedupeLock<T>(fn: () => Promise<T>): Promise<T>;
 
+  // "Ben de gördüm" confirmations (one per issue + reporterId)
+  /** Records the confirmation; false when this reporterId had already confirmed the issue. */
+  addConfirmation(issueId: string, reporterId: string): Promise<boolean>;
+  confirmersOf(issueId: string): Promise<string[]>;
+
   // accounts
   listUsers(): Promise<StoredUser[]>;
   getUser(id: string): Promise<StoredUser | undefined>;

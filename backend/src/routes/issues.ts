@@ -3,7 +3,7 @@ import { ERR } from '../tr.ts';
 import { requireRole, type AuthVars } from '../auth.ts';
 import { publish } from '../events.ts';
 import { notifyStatusChange } from '../push.ts';
-import { distanceM, withFreshPriority } from '../rules.ts';
+import { computePriority, distanceM, withFreshPriority } from '../rules.ts';
 import { computeStats } from '../stats.ts';
 import { store } from '../store.ts';
 import { CATEGORY_IDS, ISSUE_STATUSES, type CategoryId, type Issue, type IssueStatus } from '../types.ts';
@@ -48,6 +48,47 @@ issues.get('/:id', async (c) => {
   if (!issue) return c.json({ error: ERR.issueNotFound }, 404);
   const reports = await store.listReports({ issueId: issue.id }); // newest first
   return c.json({ issue: withFreshPriority(issue), reports });
+});
+
+/**
+ * POST /api/issues/:id/confirm { reporterId } → Issue. "Ben de gördüm": confirm without a photo.
+ * No login needed; a logged-in caller is identified by the account id. Idempotent per reporterId.
+ */
+issues.post('/:id/confirm', async (c) => {
+  const body = ((await c.req.json().catch(() => null)) ?? {}) as { reporterId?: unknown };
+  const user = c.get('user');
+  const reporterId = user?.id ?? (typeof body.reporterId === 'string' ? body.reporterId.trim().slice(0, 100) : '');
+  if (!reporterId || reporterId === 'anonymous') return c.json({ error: ERR.reporterIdRequired }, 400);
+
+  // Same lock as the dedupe stage: a confirmation and a merged photo report must not both
+  // read reportCount N and write N + 1.
+  const result = await store.withDedupeLock(async () => {
+    const issue = await store.getIssue(c.req.param('id'));
+    if (!issue) return { status: 404 as const };
+    if (issue.status === 'resolved' || issue.status === 'dismissed') return { status: 409 as const };
+
+    // Someone who already reported it with a photo is already counted.
+    const ownReports = await store.listReports({ issueId: issue.id, reporterId, limit: 1 });
+    if (ownReports.length || !(await store.addConfirmation(issue.id, reporterId))) {
+      return { status: 200 as const, issue: withFreshPriority(issue), changed: false };
+    }
+
+    const reportCount = issue.reportCount + 1;
+    const next: Issue = {
+      ...issue,
+      reportCount,
+      confirmCount: (issue.confirmCount ?? 0) + 1,
+      updatedAt: new Date().toISOString(),
+      ...computePriority({ severity: issue.severity, reportCount, category: issue.category, createdAt: issue.createdAt }),
+    };
+    await store.upsertIssue(next);
+    return { status: 200 as const, issue: next, changed: true };
+  });
+
+  if (result.status === 404) return c.json({ error: ERR.issueNotFound }, 404);
+  if (result.status === 409) return c.json({ error: ERR.cannotConfirmClosed }, 409);
+  if (result.changed) publish({ type: 'issue.updated', change: 'confirmed', issue: result.issue });
+  return c.json(result.issue);
 });
 
 issues.patch('/:id', requireRole('staff', 'admin'), async (c) => {

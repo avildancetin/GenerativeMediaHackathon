@@ -11,9 +11,10 @@ interface Db {
   users: StoredUser[];
   sessions: Session[];
   pushTokens: (PushRegistration & { updatedAt: string })[];
+  confirmations: { issueId: string; reporterId: string; createdAt: string }[];
 }
 
-const empty = (): Db => ({ version: 1, reports: [], issues: [], users: [], sessions: [], pushTokens: [] });
+const empty = (): Db => ({ version: 1, reports: [], issues: [], users: [], sessions: [], pushTokens: [], confirmations: [] });
 const clone = <T>(x: T): T => structuredClone(x); // callers must not mutate the in-memory db
 
 export function createJsonStore(dataDir: string): Store {
@@ -96,6 +97,16 @@ export function createJsonStore(dataDir: string): Store {
       persist();
     },
 
+    async addConfirmation(issueId, reporterId) {
+      if (db.confirmations.some((c) => c.issueId === issueId && c.reporterId === reporterId)) return false;
+      db.confirmations.push({ issueId, reporterId, createdAt: new Date().toISOString() });
+      persist();
+      return true;
+    },
+    async confirmersOf(issueId) {
+      return db.confirmations.filter((c) => c.issueId === issueId).map((c) => c.reporterId);
+    },
+
     async listUsers() {
       return clone(db.users);
     },
@@ -161,6 +172,7 @@ export function createJsonStore(dataDir: string): Store {
         users: next.users ? clone(next.users) : db.users,
         sessions: next.users ? [] : db.sessions,
         pushTokens: db.pushTokens,
+        confirmations: [], // they belong to the replaced issues
       };
       persist();
     },
