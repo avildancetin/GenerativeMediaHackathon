@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
 import { AppText } from '@/components/app-text';
-import { TurkeyHero } from '@/components/turkey-hero';
+import { AuthHero, authHeroHeight } from '@/components/auth-hero';
 import { PillButton } from '@/components/pill-button';
 import { Colors, Fonts, Gutter, Radius, Space } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
@@ -17,7 +17,7 @@ import { authErrorText, closeAuth, formatTyping, toE164 } from '@/lib/auth-flow'
  */
 export default function SignInScreen() {
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
@@ -27,7 +27,7 @@ export default function SignInScreen() {
   const e164 = toE164(phone);
   const nameOk = name.trim().length >= 3;
   const canSend = nameOk && !!e164 && !busy;
-  const mapH = Math.round(height * 0.46);
+  const heroH = authHeroHeight(width);
 
   const send = async () => {
     if (!canSend || !e164) return;
@@ -49,11 +49,11 @@ export default function SignInScreen() {
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.map}>
-        <TurkeyHero width={width} height={mapH} />
+        <AuthHero width={width} />
       </View>
 
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: mapH - Space[4], paddingBottom: insets.bottom + Space[3] }]}
+        contentContainerStyle={[styles.content, { paddingTop: heroH - Space[1], paddingBottom: insets.bottom + Space[3] }]}
         keyboardShouldPersistTaps="handled">
         <View style={styles.intro}>
           <AppText variant="display">{tr.auth.title}</AppText>

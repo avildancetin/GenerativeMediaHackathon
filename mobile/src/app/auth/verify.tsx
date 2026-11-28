@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
 import { AppText } from '@/components/app-text';
-import { TurkeyHero } from '@/components/turkey-hero';
+import { AuthHero, authHeroHeight } from '@/components/auth-hero';
 import { Icon } from '@/components/icon';
 import { Colors, Fonts, Gutter, Radius, Space } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
@@ -21,14 +21,14 @@ const LENGTH = 6;
 export default function VerifyScreen() {
   const params = useLocalSearchParams<{ phone: string; name: string; resendIn?: string; devCode?: string }>();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [devCode, setDevCode] = useState(params.devCode);
   const [wait, setWait] = useState(Number(params.resendIn ?? 60) || 60);
-  const mapH = Math.round(height * 0.36);
+  const heroH = authHeroHeight(width);
 
   // Resend countdown.
   useEffect(() => {
@@ -74,10 +74,10 @@ export default function VerifyScreen() {
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.map}>
-        <TurkeyHero width={width} height={mapH} variant="code" smsCode={devCode} />
+        <AuthHero width={width} variant="code" smsCode={devCode} />
       </View>
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: mapH - Space[2], paddingBottom: insets.bottom + Space[3] }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: heroH + Space[3], paddingBottom: insets.bottom + Space[3] }]} keyboardShouldPersistTaps="handled">
         <View style={styles.intro}>
           <AppText variant="display">{tr.auth.codeTitle}</AppText>
           <AppText variant="sub" muted>
