@@ -20,6 +20,10 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | POST   | `/api/issues/:id/confirm`    | mobile (**citizen login**) | – (empty body)          | `Issue` (current); 401 not logged in. See **"Ben de gördüm"** |
 | POST   | `/api/transcribe`            | mobile (**citizen login**) | multipart: `audio` file (m4a / aac / mp3 / wav / webm, ≤ 10 MB, ≤ 2 min) | `TranscribeResponse`; 401 not logged in, 413 too large, 415 not audio, 502 transcription failed. See **Voice note** |
 | PATCH  | `/api/issues/:id`            | dashboard (**staff+**) | `{ "status": IssueStatus }`      | `Issue`; 401 without login, 403 for citizens |
+| PATCH  | `/api/issues/:id` (added fields) | dashboard (**staff+**, not department accounts) | `PatchIssueRequest`: any of `status`, `dismissReason`, `severity` (coordinator+), `assignedTo` (coordinator+) | `Issue`; 403 for department accounts. See **Departments** |
+| POST   | `/api/issues/:id/department-action` | dashboard (**department accounts**) | `{ action, note? }` | `Issue`; 403 not a department account, 409 not assigned to your department, 400 `cannot_repair` without `note`. See **Departments** |
+| GET    | `/api/notifications`         | dashboard (**staff+**) | –                          | `NotificationsResponse` for the caller |
+| POST   | `/api/notifications/read`    | dashboard (**staff+**) | `{ ids?: string[] }` (omit = all) | `{ ok: true }` |
 | GET    | `/api/stats`                 | dashboard        | –                                | `Stats`                |
 | GET    | `/api/reporters/:reporterId` | mobile           | –                                | `ReporterProfile`      |
 | POST   | `/api/auth/phone/start`      | mobile           | `{ phone }` (E.164, e.g. `+905321234567`; `0532…` also accepted) | `PhoneStartResponse`; 400 bad number, 429 asked again too soon |
@@ -31,8 +35,8 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | POST   | `/api/push/register`         | mobile (**citizen login**) | `{ expoPushToken }`     | `{ ok: true, reporterId }` (= the account id); 401 not logged in |
 | POST   | `/api/push/unregister`       | mobile           | `{ expoPushToken }`              | `{ ok: true }`         |
 | GET    | `/api/admin/users`           | dashboard (**admin, coordinator**) | query: `role`  | `{ users: User[] }`: admin sees all dashboard accounts, a coordinator only `staff` |
-| POST   | `/api/admin/users`           | dashboard (**admin, coordinator**) | `{ email, password, displayName, role }` | `{ user }` (201). Admin: role `coordinator` or `staff`; coordinator: only `staff`. Never `admin` |
-| PATCH  | `/api/admin/users/:id`       | dashboard (**admin, coordinator**) | `{ role?, displayName? }` | `{ user }`. Admin: role `coordinator` ↔ `staff`; coordinator: only a staff member's name. A role change logs that user out |
+| POST   | `/api/admin/users`           | dashboard (**admin, coordinator**) | `{ email, password, displayName, role, department? }` | `{ user }` (201). Admin: role `coordinator` or `staff`; coordinator: only `staff`. Never `admin` |
+| PATCH  | `/api/admin/users/:id`       | dashboard (**admin, coordinator**) | `{ role?, displayName?, department? }` (`department: null` = plain staff) | `{ user }`. Admin: role `coordinator` ↔ `staff`; coordinator: only a staff member's name. A role change logs that user out |
 | POST   | `/api/admin/users/:id/password` | dashboard (**admin, coordinator**) | `{ newPassword }` (≥ 8) | `{ ok: true }`; logs that user out everywhere. Admin: any coordinator/staff; coordinator: only staff |
 | GET    | `/api/analytics`             | dashboard (**staff+**) | query: `from`, `to` (YYYY-MM-DD, default last 30 days), `cellM` (hotspot grid, default 300) | `Analytics` |
 | GET    | `/api/export/issues.csv`     | dashboard (**staff+**) | query: `status`, `category` | `text/csv` download, sorted by priority |
@@ -153,6 +157,13 @@ interface Issue {
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
+  // added with departments (see "Departments"):
+  assignedTo?: DepartmentId;   // "fen_isleri" | "iski" | "destek_hizmetleri" | "trafik" | "park_bahce" | "temizlik"
+  assignedAt?: string;
+  returned?: { department: DepartmentId; reason: 'other_department' | 'cannot_repair'; note?: string; at: string };
+  dismissReason?: 'private_property' | 'already_fixed' | 'not_municipal' | 'invalid_report';
+  aiSeverity?: Severity;       // the AI's value when staff overrode `severity`
+  activity?: IssueActivity[];  // staff and department actions, oldest first (shared/: IssueActivity)
 }
 
 interface StatusChange {
@@ -188,7 +199,8 @@ interface ReporterProfile {
   badges: { id: string; label: string; emoji: string; description: string }[];
 }
 
-interface Health { ok: true; pipelineMode: 'fal' | 'mock'; models: Record<string, string> }
+interface Health { ok: true; pipelineMode: 'fal' | 'mock'; models: Record<string, string>;
+                  features?: string[] }   // added: e.g. ["departments"]
 
 type UserRole = 'citizen' | 'staff' | 'admin'
   | 'coordinator';               // added: "Koordinatör", manages staff accounts
@@ -200,6 +212,7 @@ interface User {
   displayName: string;
   role: UserRole;
   createdAt: string;
+  department?: DepartmentId;   // added: staff only, a department account
 }
 
 interface AuthResponse {
@@ -336,6 +349,39 @@ with `Notifications.getExpoPushTokenAsync({ projectId })` and send it to `POST /
 after login (only logged-in citizens report, so only they get notifications), and call
 `POST /api/push/unregister` on logout. Push only works on a real device.
 
+## Departments
+
+Added. A municipality routes each issue to one **department** ("birim"): Fen İşleri, İSKİ, Destek
+Hizmetleri, Trafik, Park ve Bahçeler, Temizlik İşleri (`DEPARTMENTS` in `shared/`). Every field below
+is optional on `Issue`, so older clients keep working; `GET /api/health` lists `"departments"` in
+`features` when the backend supports this section.
+
+- **Department accounts** are `staff` users with `user.department` set (admin or coordinator creates
+  them with `POST /api/admin/users { …, role: "staff", department }`). Staff without a department
+  keep today's rights.
+- **Assign** (coordinator, admin, staff without a department): `PATCH /api/issues/:id
+  { assignedTo }`. An `open` issue moves to `in_progress` (with a `statusHistory` entry and the usual
+  citizen push). `assignedTo: null` unassigns. The suggested department is
+  `CATEGORY_DEPARTMENT[issue.category]`, computed by the client.
+- **Department actions** (`POST /api/issues/:id/department-action`, only on issues assigned to the
+  caller's department): `resolve` (status → `resolved`), `other_department` ("Başka bir birimin
+  sorumluluk alanı", `note` optional) or `cannot_repair` ("Onarılamadı", `note` required). Both
+  send-backs unassign the issue, set it back to `open` and store `issue.returned`. Department
+  accounts cannot `PATCH` issues (no severity change, no dismiss, no reassigning).
+- **Overrides** (coordinator+): `PATCH { severity }` stores the AI's value in `aiSeverity` and
+  recomputes the priority; `severity: null` goes back to it. `PATCH { status: "dismissed",
+  dismissReason }` records why.
+- **Activity**: every action above is appended to `issue.activity` (`IssueActivity`, oldest first,
+  with who did it). Together with the reports and `statusHistory` it is the issue's timeline.
+- **Notifications** are built from `issue.activity` for the caller: a department gets `assigned` /
+  `unassigned` for its own department; everyone else gets `resolved`, `other_department` and
+  `cannot_repair` done by departments. Read state is per user (`POST /api/notifications/read`).
+- **Realtime**: assignment and department actions publish `issue.updated` with change
+  `assignment` (status changes they cause publish `status` too); severity overrides publish
+  `severity`. Clients refetch notifications on these events.
+- Reads stay public (contract "Accounts"): the dashboard filters a department's worklist on the
+  client; the backend enforces who may act.
+
 ## Realtime events
 
 The fal pipeline result reaches both apps **live**, without polling. `GET /api/events` is a
@@ -346,7 +392,9 @@ works for both.
 
 ```ts
 type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview'
-                 | 'photo_ready';   // added: the blurred cover photo was published
+                 | 'photo_ready'    // added: the blurred cover photo was published
+                 | 'assignment'     // added: assigned, unassigned, or a department action
+                 | 'severity';      // added: staff overrode the severity
 
 type ServerEvent =
   | { type: 'hello'; pipelineMode: 'fal' | 'mock'; serverTime: string }      // first message
