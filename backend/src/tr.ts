@@ -73,7 +73,12 @@ export const NOTE_TR = {
   matched: (id: string, m: number, conf: number) => `${id} ile eşleşti (${m} m, güven ${conf.toFixed(2)})`,
   noneSame: (n: number, best?: number) =>
     `yakında ${n} sorun var, hiçbiri aynı değil${best !== undefined ? ` (en yüksek güven ${best.toFixed(2)})` : ''}`,
-  dedupeFailed: (n: number) => `karşılaştırma başarısız, yeni sorun olarak kaydedildi (yakında ${n} sorun)`,
+  otherCategory: (id: string) => `${id} ile benziyor ama kategori farklı, birleştirilmedi`,
+  privacyPublic: (blurred: number) =>
+    blurred > 0 ? `${blurred} yüz/plaka bulanıklaştırıldı, fotoğraf yayında` : 'yüz/plaka yok, fotoğraf yayında',
+  privacyNsfw: (p: number) => `uygunsuz içerik olasılığı ${p.toFixed(2)}, fotoğraf yayınlanmadı`,
+  privacyFailed: (why: string) => `gizlilik kontrolü başarısız, fotoğraf yayınlanmadı: ${why}`,
+  privacyRejected: 'reddedilen bildirimin fotoğrafı yayınlanmaz',
   fixPreview: 'arka planda, yanıttan sonra',
 };
 
@@ -109,6 +114,10 @@ export const BADGES_TR = {
 // ---- API errors ({ error }) shown to users
 
 export const ERR = {
+  audioTooLarge: (mb: number) => `Ses kaydı çok büyük (en fazla ${mb} MB).`,
+  audioRequired: '"audio" alanı (ses dosyası) zorunludur.',
+  unsupportedAudio: (t: string) => `Desteklenmeyen ses türü "${t}". m4a, aac, mp3, wav veya webm kullanın.`,
+  transcribeFailed: 'Ses kaydı şu anda yazıya dökülemedi. Notu yazarak ekleyebilirsiniz.',
   photoTooLarge: (mb: number) => `Fotoğraf çok büyük (en fazla ${mb} MB). Lütfen cihazda küçültün.`,
   expectedMultipart: '"photo" dosyası içeren multipart/form-data bekleniyor.',
   photoRequired: '"photo" alanı (dosya) zorunludur.',
