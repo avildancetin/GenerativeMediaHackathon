@@ -149,6 +149,34 @@ export interface Health {
   models: Record<string, string>;
 }
 
+export type UserRole = 'citizen' | 'staff' | 'admin';
+
+export interface User {
+  id: string;
+  /** Empty for accounts created with a phone number. */
+  email: string;
+  /** PROPOSED (phone login): E.164, e.g. "+905321234567". */
+  phone?: string;
+  displayName: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  expiresAt: string;
+  user: User;
+}
+
+/** PROPOSED: answer of POST /api/auth/phone/start. */
+export interface PhoneStartResponse {
+  ok: true;
+  /** Seconds until another code may be requested. */
+  resendInSec: number;
+  /** Only when the backend runs without an SMS provider (demo): the code, so the flow can be shown. */
+  devCode?: string;
+}
+
 /** Query params of GET /api/issues. */
 export interface IssueQuery {
   status?: IssueStatus;
@@ -185,4 +213,20 @@ export interface Api {
    * not yet in docs/API_CONTRACT.md, needs a contract/* PR with Vildan.
    */
   confirmIssue(issueId: string, reporterId: string): Promise<Issue>;
+
+  /**
+   * Phone + SMS login for citizens. PROPOSED contract addition (needs Vildan):
+   * POST /api/auth/phone/start { phone } -> PhoneStartResponse, then
+   * POST /api/auth/phone/verify { phone, code, displayName } -> AuthResponse (creates the citizen
+   * on first login, logs in afterwards).
+   */
+  startPhoneLogin(phone: string): Promise<PhoneStartResponse>;
+  verifyPhoneLogin(input: { phone: string; code: string; displayName: string }): Promise<AuthResponse>;
+  /** GET /api/auth/me */
+  me(): Promise<{ user: User }>;
+  /** POST /api/auth/logout */
+  logout(): Promise<void>;
+  /** POST /api/push/register, POST /api/push/unregister */
+  registerPush(expoPushToken: string, reporterId: string): Promise<void>;
+  unregisterPush(expoPushToken: string): Promise<void>;
 }

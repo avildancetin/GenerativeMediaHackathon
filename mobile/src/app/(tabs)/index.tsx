@@ -20,6 +20,7 @@ import { usePlaceName } from '@/hooks/use-place-name';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { categoryLabel, tr } from '@/i18n/tr';
 import { distanceMeters, formatAge, formatDistance } from '@/lib/format';
+import { useLiveRefresh } from '@/lib/live';
 import { useChosenPlace } from '@/lib/place';
 
 /** Visible map height below the status bar before the page starts. */
@@ -38,6 +39,7 @@ export default function HomeScreen() {
   const chosen = useChosenPlace();
   const [pickerOpen, setPickerOpen] = useState(false);
   const issues = useAsync(() => api.getIssues({ status: 'open' }));
+  useLiveRefresh(issues.reload, (e) => e.type === 'issue.updated');
 
   useFocusEffect(
     useCallback(() => {

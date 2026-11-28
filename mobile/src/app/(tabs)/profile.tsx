@@ -4,6 +4,7 @@ import * as Location from 'expo-location';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 
 import { useTabBarSpace } from '@/components/app-tabs';
 import { AppText } from '@/components/app-text';
@@ -15,7 +16,11 @@ import { useMyReports } from '@/hooks/use-my-reports';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { usePlaceName } from '@/hooks/use-place-name';
 import { tr } from '@/i18n/tr';
+import { api } from '@/api';
+import { PillButton } from '@/components/pill-button';
+import { authStore, formatPhone, useSession } from '@/lib/auth';
 import { useChosenPlace } from '@/lib/place';
+import { registerForPush, unregisterPush } from '@/lib/push';
 import { getReporterId } from '@/lib/reporter-id';
 
 /**
@@ -32,6 +37,15 @@ export default function ProfileScreen() {
   const [camera, requestCamera] = useCameraPermissions();
   const [locationPerm, requestLocation] = Location.useForegroundPermissions();
   const [reporterId, setReporterId] = useState<string | null>(null);
+  const session = useSession();
+  const user = session?.user ?? null;
+
+  const signOut = async () => {
+    await api.logout().catch(() => {});
+    await unregisterPush();
+    await authStore.signOut();
+    void registerForPush({ ask: false }); // back to the device id
+  };
 
   useEffect(() => {
     void getReporterId().then(setReporterId);
@@ -51,22 +65,46 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: barSpace + Space[2] }]}>
         <AppText variant="display">{tr.profile.title}</AppText>
 
-        <View style={styles.identity}>
-          <View style={styles.avatar}>
-            <Icon name="person" size={26} color={Colors.muted} />
-          </View>
-          <View style={styles.identityText}>
-            <AppText variant="headline">{tr.profile.anonymous}</AppText>
-            {reporterId ? (
-              <AppText variant="meta" muted style={styles.mono}>
-                {tr.profile.idLine(shortId(reporterId))}
+        {user ? (
+          <View style={styles.identity}>
+            <View style={[styles.avatar, styles.avatarSigned]}>
+              <AppText variant="headline" color={Colors.action}>
+                {initials(user.displayName)}
               </AppText>
-            ) : null}
+            </View>
+            <View style={styles.identityText}>
+              <AppText variant="headline">{user.displayName}</AppText>
+              {user.phone ? (
+                <AppText variant="meta" muted style={styles.mono}>
+                  {tr.profile.accountLine(formatPhone(user.phone))}
+                </AppText>
+              ) : null}
+            </View>
           </View>
-        </View>
-        <AppText variant="sub" muted style={styles.identityBody}>
-          {tr.profile.anonymousBody}
-        </AppText>
+        ) : (
+          <>
+            <View style={styles.identity}>
+              <View style={styles.avatar}>
+                <Icon name="person" size={26} color={Colors.muted} />
+              </View>
+              <View style={styles.identityText}>
+                <AppText variant="headline">{tr.profile.anonymous}</AppText>
+                {reporterId ? (
+                  <AppText variant="meta" muted style={styles.mono}>
+                    {tr.profile.idLine(shortId(reporterId))}
+                  </AppText>
+                ) : null}
+              </View>
+            </View>
+            <View style={styles.signIn}>
+              <AppText variant="bodyMedium">{tr.profile.signInTitle}</AppText>
+              <AppText variant="sub" muted>
+                {tr.profile.signInBody}
+              </AppText>
+              <PillButton label={tr.profile.signIn} variant="ink" size="small" onPress={() => router.push('/auth')} style={styles.signInButton} />
+            </View>
+          </>
+        )}
 
         <View style={styles.stats}>
           {stats.map((s, i) => (
@@ -120,6 +158,14 @@ export default function ProfileScreen() {
           </View>
         </Section>
 
+        {user ? (
+          <Pressable onPress={signOut} accessibilityRole="button" style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}>
+            <AppText variant="label" color={Colors.red}>
+              {tr.profile.signOut}
+            </AppText>
+          </Pressable>
+        ) : null}
+
         {Constants.expoConfig?.version ? (
           <AppText variant="meta" muted style={styles.version}>
             {tr.profile.version(Constants.expoConfig.version)}
@@ -130,6 +176,16 @@ export default function ProfileScreen() {
       <PlacePicker visible={pickerOpen} onClose={() => setPickerOpen(false)} current={chosen} detected={[gpsPlace?.secondary, gpsPlace?.primary]} />
     </SafeAreaView>
   );
+}
+
+/** "Ayşe Yılmaz" → "AY" (first letters as typed, no case mapping: Turkish İ/ı stay correct). */
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('');
 }
 
 /** "dev_k3j9x2ab" → "K3J9-X2AB": short enough to read out to the municipality's support line. */
@@ -200,7 +256,10 @@ const styles = StyleSheet.create({
   avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.sunken, alignItems: 'center', justifyContent: 'center' },
   identityText: { flex: 1, gap: 2 },
   mono: { fontVariant: ['tabular-nums'], letterSpacing: 0.6 },
-  identityBody: { marginTop: -Space[1.5] },
+  avatarSigned: { backgroundColor: Colors.actionSoft },
+  signIn: { gap: Space[1], marginTop: -Space[1] },
+  signInButton: { alignSelf: 'flex-start', marginTop: Space[1] },
+  signOut: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 
   stats: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: Colors.hairline, paddingVertical: Space[2] },
   stat: { flex: 1, gap: 2, paddingHorizontal: Space[1.5] },

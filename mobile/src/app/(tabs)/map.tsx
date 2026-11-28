@@ -16,6 +16,7 @@ import { useAsync } from '@/hooks/use-async';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { tr } from '@/i18n/tr';
 import { distanceMeters } from '@/lib/format';
+import { useLiveRefresh } from '@/lib/live';
 import { useChosenPlace } from '@/lib/place';
 
 /**
@@ -28,6 +29,7 @@ export default function MapScreen() {
   const mapRef = useRef<IssueMapHandle>(null);
   const { location, refresh } = useUserLocation();
   const { data, reload } = useAsync(() => api.getIssues({ status: 'open' }));
+  useLiveRefresh(reload, (e) => e.type === 'issue.updated');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // The issues the sheet pages through: those on screen when it opened (frozen while it is open, so
   // the map following the sheet does not change the list under the citizen's thumb).

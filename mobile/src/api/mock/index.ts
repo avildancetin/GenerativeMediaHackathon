@@ -13,6 +13,7 @@
 import { categoryLabel, tr } from '@/i18n/tr';
 
 import type {
+  User,
   Analysis,
   Api,
   Badge,
@@ -26,6 +27,8 @@ import type {
   Severity,
   SubmitReportResponse,
 } from '../types';
+import { emitLive } from '@/lib/live';
+
 import { seedIssues } from './fixtures';
 import { computePriority } from './priority';
 
@@ -287,6 +290,37 @@ export const mockApi: Api = {
     if (!issue) throw new Error(`Issue ${issueId} not found`);
     const updated = refreshPriority({ ...issue, reportCount: issue.reportCount + 1, updatedAt: new Date().toISOString() });
     issues.set(issueId, updated);
+    emitLive({ type: 'issue.updated', change: 'merged', issue: updated });
     return updated;
   },
+
+  // Phone login without SMS: the code is always MOCK_SMS_CODE and is handed back as devCode,
+  // the same way the backend does when it has no SMS provider.
+  async startPhoneLogin(phone) {
+    await sleep(500);
+    if (!/^\+905\d{9}$/.test(phone)) throw new Error('Geçerli bir cep telefonu numarası girin.');
+    return { ok: true, resendInSec: 60, devCode: MOCK_SMS_CODE };
+  },
+
+  async verifyPhoneLogin({ phone, code, displayName }) {
+    await sleep(600);
+    if (code !== MOCK_SMS_CODE) throw new Error('Kod hatalı. Tekrar dene.');
+    const existing = mockUsers.get(phone);
+    const user: User = existing ?? { id: newId('usr'), email: '', phone, displayName: displayName.trim(), role: 'citizen', createdAt: new Date().toISOString() };
+    mockUsers.set(phone, user);
+    return { token: newId('tok'), expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), user };
+  },
+
+  async me() {
+    throw new Error('mock: no server session');
+  },
+
+  async logout() {},
+
+  async registerPush() {},
+
+  async unregisterPush() {},
 };
+
+const MOCK_SMS_CODE = '123456';
+const mockUsers = new Map<string, User>();

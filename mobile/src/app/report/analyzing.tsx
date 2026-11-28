@@ -12,7 +12,7 @@ import { Colors, Gutter, Radius, Space } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
 import { rememberReport } from '@/lib/my-reports';
 import { reportSession } from '@/lib/report-session';
-import { getReporterId } from '@/lib/reporter-id';
+import { getActiveReporterId } from '@/lib/auth';
 
 const STEP_MS = 650;
 
@@ -43,7 +43,7 @@ export default function AnalyzingScreen() {
 
     (async () => {
       try {
-        const req = reportSession.toRequest(await getReporterId());
+        const req = reportSession.toRequest(await getActiveReporterId());
         if (!req) return;
         const res = await api.submitReport(req);
         // Let the lane reach its last stage so the answer never feels skipped.

@@ -20,6 +20,7 @@ import { usePlaceName } from '@/hooks/use-place-name';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { categoryLabel, tr } from '@/i18n/tr';
 import { distanceMeters, formatAge, formatDistance } from '@/lib/format';
+import { useLiveRefresh } from '@/lib/live';
 
 /** How far the page reaches up over the hero. */
 const OVERLAP = 28;
@@ -34,7 +35,8 @@ export default function IssueScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { location } = useUserLocation();
-  const { data, error } = useAsync(() => api.getIssue(id), [id]);
+  const { data, error, reload } = useAsync(() => api.getIssue(id), [id]);
+  useLiveRefresh(reload, (e) => e.type === 'issue.updated' && e.issue.id === id);
   const { state: joinState, join, added } = useJoinIssue(data?.issue ?? null);
   const place = usePlaceName(data?.issue.location ?? null);
   const scrollY = useRef(new Animated.Value(0)).current;

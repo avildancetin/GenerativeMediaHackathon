@@ -57,6 +57,8 @@ Pinned look (user's reference, quoted: "soft off-white, thin geometric type, bla
 - Round 12: step label in ink; analyzing drops the pill on the photo (the checklist says it);
   issue detail keeps "Geri" and the status as two equal fixed capsules with a ground bar fading in
   behind them on scroll; all maps use a stable initial camera (street level, pin can move again).
+- Round 13 (backend): phone + SMS sign-in screens on a dotted-city background fading into the page;
+  live updates over SSE; push after the first report or sign-in; Profil shows the account.
 
 ## Direction contract
 

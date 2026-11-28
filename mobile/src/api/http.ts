@@ -3,9 +3,10 @@
  */
 import { Platform } from 'react-native';
 
+import { authStore } from '@/lib/auth';
 import { config } from '@/lib/config';
 
-import type { Api, IssueQuery, NewReport, Report } from './types';
+import type { Api, AuthResponse, IssueQuery, NewReport, PhoneStartResponse, Report, User } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -17,7 +18,11 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${config.apiUrl}${path}`, init);
+  // Signed in: every request carries the bearer token (reports are then credited to the account).
+  const token = authStore.token();
+  const headers = new Headers(init?.headers);
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const res = await fetch(`${config.apiUrl}${path}`, { ...init, headers });
   if (!res.ok) {
     let message = `HTTP ${res.status}`;
     try {
@@ -29,6 +34,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(message, res.status);
   }
   return (await res.json()) as T;
+}
+
+function post<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
 
 function issueQueryString(q: IssueQuery = {}): string {
@@ -73,6 +82,24 @@ export const httpApi: Api = {
   getIssue: (id) => request(`/api/issues/${encodeURIComponent(id)}`),
 
   getReporter: (reporterId) => request(`/api/reporters/${encodeURIComponent(reporterId)}`),
+
+  startPhoneLogin: (phone) => post<PhoneStartResponse>('/api/auth/phone/start', { phone }),
+
+  verifyPhoneLogin: (input) => post<AuthResponse>('/api/auth/phone/verify', input),
+
+  me: () => request<{ user: User }>('/api/auth/me'),
+
+  logout: async () => {
+    await post('/api/auth/logout', {});
+  },
+
+  registerPush: async (expoPushToken, reporterId) => {
+    await post('/api/push/register', { expoPushToken, reporterId });
+  },
+
+  unregisterPush: async (expoPushToken) => {
+    await post('/api/push/unregister', { expoPushToken });
+  },
 
   // Proposed endpoint, see Api.confirmIssue.
   confirmIssue: (issueId, reporterId) =>

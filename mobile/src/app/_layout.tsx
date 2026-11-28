@@ -7,10 +7,13 @@ import { useFonts } from 'expo-font';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Colors, Fonts } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
+import { authStore } from '@/lib/auth';
+import { useLiveConnection } from '@/lib/live';
+import { usePushNotifications } from '@/lib/push';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -35,7 +38,14 @@ export default function RootLayout() {
     Urbanist_600SemiBold,
     Urbanist_700Bold,
   });
-  const ready = loaded || error !== null;
+  // The session must be read before the first screen asks who the reporter is.
+  const [sessionLoaded, setSessionLoaded] = useState(authStore.isLoaded());
+  useEffect(() => {
+    void authStore.load().then(() => setSessionLoaded(true));
+  }, []);
+  const ready = (loaded || error !== null) && sessionLoaded;
+  useLiveConnection();
+  usePushNotifications(ready);
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
@@ -58,6 +68,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="issue/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="report" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="auth" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
       </Stack>
     </ThemeProvider>
   );

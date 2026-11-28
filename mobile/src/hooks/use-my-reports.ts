@@ -5,6 +5,8 @@ import { api } from '@/api';
 import type { CategoryId, Issue, Report } from '@/api/types';
 import { categoryLabel } from '@/i18n/tr';
 import { getConfirmations, getMyReportIds } from '@/lib/my-reports';
+import { authStore } from '@/lib/auth';
+import { useLiveRefresh } from '@/lib/live';
 import { getReporterId } from '@/lib/reporter-id';
 
 import { useAsync } from './use-async';
@@ -27,12 +29,17 @@ export type MyItem = {
 /** My reports and joined issues, newest first, with their issue's current status. Reloads on focus. */
 export function useMyReports() {
   const state = useAsync(async () => {
-    const reporterId = await getReporterId();
+    // Reports sent anonymously from this device and, once signed in, those credited to the account.
+    const deviceId = await getReporterId();
+    const accountId = authStore.get()?.user.id;
     const [ids, confirmations] = await Promise.all([getMyReportIds(), getConfirmations()]);
 
     // The server's list for this device id is the source of truth; ids remembered on the device fill
     // in anything it does not return (an older id, or the list endpoint being unavailable).
-    const listed = await api.listReports(reporterId).catch(() => [] as Report[]);
+    const lists = await Promise.all(
+      [deviceId, accountId].filter((x): x is string => !!x).map((id) => api.listReports(id).catch(() => [] as Report[])),
+    );
+    const listed = [...new Map(lists.flat().map((r) => [r.id, r])).values()];
     const known = new Set(listed.map((r) => r.id));
     const extra = await Promise.all(ids.filter((id) => !known.has(id)).map((id) => api.getReport(id).catch(() => null)));
     const allReports = [...listed, ...extra.filter((r): r is Report => r !== null)];
@@ -67,6 +74,9 @@ export function useMyReports() {
     const items = [...reported, ...joined].filter((x): x is MyItem => x !== null).sort((a, b) => b.date.localeCompare(a.date));
     return { items };
   });
+
+  // A status change on one of my issues, or my report finishing the pipeline, refreshes the list.
+  useLiveRefresh(state.reload);
 
   useFocusEffect(
     useCallback(() => {

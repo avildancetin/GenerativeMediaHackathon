@@ -1,4 +1,6 @@
+import { router } from 'expo-router';
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from 'expo-router/ui';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,6 +9,7 @@ import { tr } from '@/i18n/tr';
 
 import { AppText } from './app-text';
 import { Icon, type IconName } from './icon';
+import { markSignInOffered, shouldOfferSignIn } from '@/lib/auth';
 import { startReport } from '@/lib/start-report';
 
 const BAR_HEIGHT = 64;
@@ -38,6 +41,16 @@ const CRADLE_EXTRA = 8;
  */
 export default function AppTabs() {
   const insets = useSafeAreaInsets();
+
+  // First launch only: offer phone sign-in once ("Şimdi değil" closes it for good; Profil has it later).
+  useEffect(() => {
+    void shouldOfferSignIn().then((offer) => {
+      if (!offer) return;
+      void markSignInOffered();
+      setTimeout(() => router.push('/auth'), 400);
+    });
+  }, []);
+
   return (
     <Tabs>
       <TabSlot style={styles.slot} />

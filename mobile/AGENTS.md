@@ -43,6 +43,15 @@ The app should feel like a **trustworthy public service**, not a game.
   issues are stored with a timestamp (`lib/my-reports.ts`) and listed in Bildirimlerim like own reports.
 - Result screen has a single "Tamam" (plus "Ayrıntıları gör"): following is automatic, no "Takip et".
 - Bottom sheets that must cover the tab bar use `components/sheet-modal.tsx` (RN Modal + drag to close).
+- **Sign-in** (`app/auth/`): optional, phone + SMS code, name and number on one screen, 6-box code
+  screen with SMS autofill; offered once on first launch ("Şimdi değil" closes it), later from Profil.
+  Background `components/dotted-map.tsx` (the city as dots, streets left blank, fading into the page).
+  Session in SecureStore (`lib/auth.ts`); signed in, reports are credited to `user.id`.
+- **Live**: one SSE connection (`lib/live.ts`, react-native-sse) to `/api/events`; screens call
+  `useLiveRefresh(reload)`. Mock mode emits the same events locally.
+- **Push** (`lib/push.ts`): permission asked after the first accepted report or after sign-in, never
+  on launch; a tap opens the issue. Needs an EAS project id (`npx eas init`); skipped without one and
+  in Expo Go on Android (no remote push there).
 
 - Ground `#F3F2EF`, ink `#141414`, hairline-separated lists, no card grids, no nested boxes.
 - **Report entry**: the camera button in the middle of the tab bar (`lib/start-report.ts`) → our own camera screen `app/report/camera.tsx` (expo-camera; no system
@@ -64,8 +73,10 @@ The app should feel like a **trustworthy public service**, not a game.
 | ----- | ---- | ------ |
 | `/` (tab) | `src/app/(tabs)/index.tsx` | Ana sayfa: hero map under the status bar, place picker, open count, issues around the chosen place |
 | `/map` (tab) | `src/app/(tabs)/map.tsx` | Harita: public map; a pin opens the issue bottom sheet |
-| `/profile` (tab) | `src/app/(tabs)/profile.tsx` | Profil: anonymous device id, own counts, neighbourhood, camera/location permissions, how it works |
+| `/profile` (tab) | `src/app/(tabs)/profile.tsx` | Profil: account (or anonymous id + sign-in), own counts, neighbourhood, permissions, how it works, sign out |
 | `/reports` (tab) | `src/app/(tabs)/reports.tsx` | Bildirimlerim: my reports and joined issues, filter tabs with counts, mini process line per row |
+| `/auth` | `src/app/auth/index.tsx` | Sign-in: name + mobile number, "Kod gönder" |
+| `/auth/verify` | `src/app/auth/verify.tsx` | 6-digit SMS code, auto-verifies, resend countdown |
 | `/report/camera` | `src/app/report/camera.tsx` | Step 1: our camera, then confirm the still ("Yeniden çek" / "Fotoğrafı kullan") |
 | `/report/location` | `src/app/report/location.tsx` | Step 2: fixed pin over a movable map, address, distance check |
 | `/report/details` | `src/app/report/details.tsx` | Step 3: optional note, photo + place summary, "Belediyeye bildir" |
@@ -116,8 +127,10 @@ EXPO_PUBLIC_USE_MOCK=false
 
 Verified against Vildan's backend (`backend/api-mock-pipeline`, mock pipeline, JSON store): issues,
 issue detail, submit (multipart), `GET /api/reports?reporterId=` for Bildirimlerim, seed photos.
-Still missing on the backend: `POST /api/issues/:id/confirm` ("Ben de gördüm"); until it exists the
-join shows "Kaydedilemedi" against the real backend (works in mock mode).
+Live updates (SSE) verified too: a staff status change shows on an open issue page without reload.
+Still missing on the backend (proposed, see `src/api/types.ts`): `POST /api/issues/:id/confirm`
+("Ben de gördüm") and `POST /api/auth/phone/start` + `/verify` (SMS login). Until they exist, those
+show a friendly error against the real backend; both work in mock mode (SMS code `123456`).
 
 `localhost` on a phone is the phone itself, so always use a LAN IP or tunnel URL. `EXPO_PUBLIC_*`
 values are bundled into the app: never put a key there. Restart `expo start` after editing `.env`.
@@ -126,7 +139,8 @@ values are bundled into the app: never put a key there. Restart `expo start` aft
 
 - Expo SDK 58 (`expo@58.1.0`), Expo Router (headless `expo-router/ui` tabs), React Native 0.88, React 19.3, TS 6.
 - Installed, all work in Expo Go: `expo-image-picker`, `expo-location`, `react-native-maps`,
-  `expo-image-manipulator`, `@react-native-async-storage/async-storage`.
+  `expo-image-manipulator`, `@react-native-async-storage/async-storage`, `react-native-sse`,
+  `expo-secure-store`, `react-native-svg`, `expo-notifications` (remote push: iOS only in Expo Go).
 - Add packages only with `npx expo install <pkg>` (SDK-compatible versions), never plain `npm install`.
 - `ios/` and `android/` are generated (Continuous Native Generation) and gitignored; configure native
   things in `app.json` only. iOS permission texts are already set there, in Turkish.

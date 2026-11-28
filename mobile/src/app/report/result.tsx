@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +12,7 @@ import { SeverityDashes } from '@/components/severity-dashes';
 import { Colors, Gutter, Radius, Space, Type } from '@/constants/theme';
 import { categoryLabel, tr } from '@/i18n/tr';
 import { trackingNumber } from '@/lib/format';
+import { registerForPush } from '@/lib/push';
 import { exitReportFlow, reportSession } from '@/lib/report-session';
 
 /** Bildirim sonucu: the verdict, a ticket for the report, and what to do next. */
@@ -19,6 +21,11 @@ export default function ResultScreen() {
   const res = reportSession.result();
 
   const close = () => exitReportFlow();
+
+  // First accepted report: the moment it makes sense to ask "notify me when this changes".
+  useEffect(() => {
+    if (res && res.verdict !== 'rejected') void registerForPush({ ask: true });
+  }, [res]);
 
   if (!res) {
     return (

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@/api';
 import type { Issue } from '@/api/types';
 import { getConfirmedIssueIds, getMyReportIds, rememberConfirmation } from '@/lib/my-reports';
-import { getReporterId } from '@/lib/reporter-id';
+import { getActiveReporterId } from '@/lib/auth';
 
 export type JoinState = 'unknown' | 'mine' | 'joined' | 'idle' | 'sending' | 'failed';
 
@@ -36,7 +36,7 @@ export function useJoinIssue(issue: Issue | null) {
     if (!issue || state === 'sending') return;
     setState('sending');
     try {
-      await api.confirmIssue(issue.id, await getReporterId());
+      await api.confirmIssue(issue.id, await getActiveReporterId());
       await rememberConfirmation(issue.id);
       setAdded(1);
       setState('joined');
