@@ -116,10 +116,10 @@ auth.post('/logout', async (c) => {
 });
 
 /** GET /api/auth/me → { user }. */
-auth.get('/me', requireRole('citizen', 'staff', 'admin'), (c) => c.json({ user: publicUser(c.get('user')!) }));
+auth.get('/me', requireRole('citizen', 'staff', 'coordinator', 'admin'), (c) => c.json({ user: publicUser(c.get('user')!) }));
 
 /** PATCH /api/auth/me { displayName?, currentPassword?, newPassword? } → { user }. */
-auth.patch('/me', requireRole('citizen', 'staff', 'admin'), async (c) => {
+auth.patch('/me', requireRole('citizen', 'staff', 'coordinator', 'admin'), async (c) => {
   const body = await readBody(c);
   const user = { ...c.get('user')! };
   if (body.displayName !== undefined) {

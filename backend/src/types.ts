@@ -162,7 +162,8 @@ export interface Health {
 
 // ---- Accounts (/api/auth/*, /api/admin/users). Additive, see contract "Accounts".
 
-export const USER_ROLES = ['citizen', 'staff', 'admin'] as const;
+// 'coordinator' ("Koordinatör") added later: manages staff. Exactly one admin (the software owner).
+export const USER_ROLES = ['citizen', 'staff', 'admin', 'coordinator'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export interface User {

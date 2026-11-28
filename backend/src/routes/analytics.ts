@@ -9,7 +9,7 @@ import { CATEGORY_IDS, ISSUE_STATUSES, type CategoryId, type IssueStatus } from 
 export const analytics = new Hono<AuthVars>();
 // Mounted at /api, so the staff check goes on each route: a use('*') here would also catch every
 // unknown /api/... path and answer 401 instead of 404.
-const staffOnly = requireRole('staff', 'admin');
+const staffOnly = requireRole('staff', 'coordinator', 'admin');
 
 const parseDate = (s: string | undefined, endOfDay = false): Date | undefined | 'invalid' => {
   if (!s) return undefined;

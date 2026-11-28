@@ -88,7 +88,7 @@ issues.post('/:id/confirm', requireCitizen({ needsName: true }), async (c) => {
   return c.json(result.issue);
 });
 
-issues.patch('/:id', requireRole('staff', 'admin'), async (c) => {
+issues.patch('/:id', requireRole('staff', 'coordinator', 'admin'), async (c) => {
   const issue = await store.getIssue(c.req.param('id'));
   if (!issue) return c.json({ error: ERR.issueNotFound }, 404);
   const body = (await c.req.json().catch(() => null)) as { status?: unknown } | null;

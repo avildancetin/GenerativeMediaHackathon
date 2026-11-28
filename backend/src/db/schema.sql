@@ -101,3 +101,7 @@ update issues
    set title = 'Drenaj / su birikintisi',
        data = jsonb_set(data, '{title}', '"Drenaj / su birikintisi"')
  where title = 'Tıkalı rögar / su birikintisi';
+
+-- Roles: 'coordinator' ("Koordinatör") added. Recreate the check so older databases accept it.
+alter table users drop constraint if exists users_role_check;
+alter table users add constraint users_role_check check (role in ('citizen', 'staff', 'coordinator', 'admin'));
