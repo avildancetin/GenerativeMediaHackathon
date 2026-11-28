@@ -148,7 +148,9 @@ export async function connect(): Promise<{ api: Api; connection: Connection }> {
   if (detected.mode === 'api') return { api: createHttpApi(detected.health!), connection: { mode: 'api', health: detected.health } };
   // Loaded lazily so fixture code never ships in an API-only build path.
   const { fixtureApi, startFixtureSimulation } = await import('../fixtures/store');
-  if (import.meta.env.VITE_FIXTURE_SIMULATION !== 'false') startFixtureSimulation();
+  // Invented reports only when asked for (VITE_FIXTURE_SIMULATION=true): by default test data stays put,
+  // so nobody mistakes simulated reports for real ones.
+  if (import.meta.env.VITE_FIXTURE_SIMULATION === 'true') startFixtureSimulation();
   return { api: fixtureApi, connection: { mode: 'fixtures' } };
 }
 

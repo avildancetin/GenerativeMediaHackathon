@@ -25,7 +25,7 @@ The panel talks only to the backend (`docs/API_CONTRACT.md`), never to fal. Conf
 | `VITE_DATA_SOURCE` | `auto` | `auto`: use the backend if `GET /api/health` answers, else built-in fixtures. `api`: backend only. `fixtures`: never call the backend. |
 | `VITE_API_URL` | `http://localhost:8787` | Backend base URL |
 | `VITE_POLL_MS` | `4000` | How often the list and stats refresh without the live stream (fixtures, or while `/api/events` is down). With the stream connected the panel refetches on every event and polls only every 30 s as a safety net. |
-| `VITE_FIXTURE_SIMULATION` | `true` | In fixture mode, add a simulated report every ~15 s to show the live updates |
+| `VITE_FIXTURE_SIMULATION` | `false` | `true`: in fixture mode, add a simulated report every ~15 s (offline demo of live updates). Off by default so test reports are never mistaken for real ones |
 
 Against the backend the panel listens to `GET /api/events` (Server-Sent Events) and refetches the list, stats, notifications and the open issue whenever an `issue.updated`, `report.created` or `stats.updated` event arrives. "Sistem durumu" in the side rail shows whether the live stream is connected.
 

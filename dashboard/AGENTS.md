@@ -44,8 +44,8 @@ Run: `npm install && npm run dev` (port 5173). Details and env vars: `dashboard/
 ## Working without the backend
 
 `VITE_DATA_SOURCE=auto` (default) uses the backend when `GET /api/health` answers and otherwise falls
-back to the in-memory fixtures in `src/fixtures/` (built around the verbatim contract example, with a
-simulated new report every ~15 s). Force one side with `VITE_DATA_SOURCE=api` or `fixtures`.
+back to the in-memory fixtures in `src/fixtures/` (built around the verbatim contract example; a simulated
+new report every ~15 s only with `VITE_FIXTURE_SIMULATION=true`). Force one side with `VITE_DATA_SOURCE=api` or `fixtures`.
 
 ## Done when
 
