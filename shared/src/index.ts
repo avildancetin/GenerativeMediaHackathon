@@ -71,7 +71,7 @@ export const REJECT_REASON_TR: Record<RejectReason, string> = {
   low_confidence: 'Emin olunamadı',
 };
 
-export const ROLE_TR = { citizen: 'Vatandaş', staff: 'Belediye personeli', admin: 'Yönetici' } as const;
+export const ROLE_TR = { citizen: 'Vatandaş', staff: 'Personel', coordinator: 'Koordinatör', admin: 'Yönetici' } as const;
 
 export const categoryLabelTr = (id: CategoryId) => CATEGORIES.find((c) => c.id === id)!.tr;
 
@@ -190,7 +190,7 @@ export interface Health {
 
 // ---------------------------------------------------------------- accounts
 
-export const USER_ROLES = ['citizen', 'staff', 'admin'] as const;
+export const USER_ROLES = ['citizen', 'staff', 'admin', 'coordinator'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export interface User {
@@ -235,12 +235,16 @@ export interface UpdateMeRequest {
   currentPassword?: string;
   newPassword?: string;
 }
-/** POST /api/admin/users: staff and admin accounts only (citizens come from phone login). */
+/** POST /api/admin/users. Admin: coordinator or staff; coordinator: staff only. Never admin or citizen. */
 export interface CreateUserRequest {
   email: string;
   password: string;
   displayName: string;
-  role: Exclude<UserRole, 'citizen'>;
+  role: 'coordinator' | 'staff';
+}
+/** POST /api/admin/users/:id/password (admin: coordinators and staff; coordinator: staff). */
+export interface ResetPasswordRequest {
+  newPassword: string; // ≥ 8 characters
 }
 
 // ---------------------------------------------------------------- push notifications (Expo)

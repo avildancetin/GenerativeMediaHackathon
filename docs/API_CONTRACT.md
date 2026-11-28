@@ -18,7 +18,7 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | GET    | `/api/issues`                | dashboard, mobile| query: `status`, `category`, `limit`, `near=lat,lng`, `radius` (m) | `{ issues: Issue[] }` sorted by `priorityScore` desc |
 | GET    | `/api/issues/:id`            | dashboard, mobile| –                                | `{ issue: Issue, reports: Report[] }` |
 | POST   | `/api/issues/:id/confirm`    | mobile (**citizen login**) | – (empty body)          | `Issue` (current); 401 not logged in. See **"Ben de gördüm"** |
-| PATCH  | `/api/issues/:id`            | dashboard (**staff**) | `{ "status": IssueStatus }`      | `Issue`; 401 without login, 403 for citizens |
+| PATCH  | `/api/issues/:id`            | dashboard (**staff+**) | `{ "status": IssueStatus }`      | `Issue`; 401 without login, 403 for citizens |
 | GET    | `/api/stats`                 | dashboard        | –                                | `Stats`                |
 | GET    | `/api/reporters/:reporterId` | mobile           | –                                | `ReporterProfile`      |
 | POST   | `/api/auth/phone/start`      | mobile           | `{ phone }` (E.164, e.g. `+905321234567`; `0532…` also accepted) | `PhoneStartResponse`; 400 bad number, 429 asked again too soon |
@@ -29,11 +29,12 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | PATCH  | `/api/auth/me`               | mobile, dashboard| `{ displayName? }` or `{ currentPassword, newPassword }` | `{ user }`; a password change returns a new `AuthResponse` and logs out other devices |
 | POST   | `/api/push/register`         | mobile (**citizen login**) | `{ expoPushToken }`     | `{ ok: true, reporterId }` (= the account id); 401 not logged in |
 | POST   | `/api/push/unregister`       | mobile           | `{ expoPushToken }`              | `{ ok: true }`         |
-| GET    | `/api/admin/users`           | dashboard (**admin**) | query: `role`               | `{ users: User[] }`    |
-| POST   | `/api/admin/users`           | dashboard (**admin**) | `{ email, password, displayName, role }` (role `staff` or `admin`) | `{ user }` (201) |
-| PATCH  | `/api/admin/users/:id`       | dashboard (**admin**) | `{ role?, displayName? }`   | `{ user }`; a role change logs that user out |
-| GET    | `/api/analytics`             | dashboard (**staff**) | query: `from`, `to` (YYYY-MM-DD, default last 30 days), `cellM` (hotspot grid, default 300) | `Analytics` |
-| GET    | `/api/export/issues.csv`     | dashboard (**staff**) | query: `status`, `category` | `text/csv` download, sorted by priority |
+| GET    | `/api/admin/users`           | dashboard (**admin, coordinator**) | query: `role`  | `{ users: User[] }`: admin sees all dashboard accounts, a coordinator only `staff` |
+| POST   | `/api/admin/users`           | dashboard (**admin, coordinator**) | `{ email, password, displayName, role }` | `{ user }` (201). Admin: role `coordinator` or `staff`; coordinator: only `staff`. Never `admin` |
+| PATCH  | `/api/admin/users/:id`       | dashboard (**admin, coordinator**) | `{ role?, displayName? }` | `{ user }`. Admin: role `coordinator` ↔ `staff`; coordinator: only a staff member's name. A role change logs that user out |
+| POST   | `/api/admin/users/:id/password` | dashboard (**admin, coordinator**) | `{ newPassword }` (≥ 8) | `{ ok: true }`; logs that user out everywhere. Admin: any coordinator/staff; coordinator: only staff |
+| GET    | `/api/analytics`             | dashboard (**staff+**) | query: `from`, `to` (YYYY-MM-DD, default last 30 days), `cellM` (hotspot grid, default 300) | `Analytics` |
+| GET    | `/api/export/issues.csv`     | dashboard (**staff+**) | query: `status`, `category` | `text/csv` download, sorted by priority |
 
 ### `POST /api/reports` (multipart/form-data)
 
@@ -175,7 +176,8 @@ interface ReporterProfile {
 
 interface Health { ok: true; pipelineMode: 'fal' | 'mock'; models: Record<string, string> }
 
-type UserRole = 'citizen' | 'staff' | 'admin';
+type UserRole = 'citizen' | 'staff' | 'admin'
+  | 'coordinator';               // added: "Koordinatör", manages staff accounts
 
 interface User {
   id: string;                  // "usr_…"; a logged-in citizen's reports use this as reporterId
@@ -229,9 +231,16 @@ One account system, three roles, **two ways to log in**:
   live events. Creating a report, "Ben de gördüm" and push registration need a logged-in citizen
   whose name is set; there are no anonymous reports (team decision). Staff and admin accounts
   cannot report through the API: they use the dashboard.
-- **Staff and admins (dashboard): email + password** via `POST /api/auth/login`. They never sign
-  up: an admin creates them (`/api/admin/users`, role `staff` or `admin`); the first admin comes from
-  the backend's `.env`. A citizen cannot use email login.
+- **Dashboard accounts: email + password** via `POST /api/auth/login`, three levels:
+  - **Admin** (`admin`, "Yönetici"): exactly **one**, the software owner. Created from the backend's
+    `.env` (only if no admin exists yet); nobody can create a second admin or promote to admin.
+    Manages coordinators and staff, resets their passwords.
+  - **Koordinatör** (`coordinator`, many): municipality managers. Staff rights plus managing staff
+    accounts: create them, rename them, reset their passwords.
+  - **Personel** (`staff`, many): field staff. Change issue status, analytics, CSV export.
+
+  Nobody signs up for a dashboard account; a password reset or role change logs the account out
+  everywhere. A citizen cannot use email login.
 
 > **Removed:** `POST /api/auth/register` (citizen email sign-up). Team decision: citizens use phone login.
 
@@ -246,12 +255,14 @@ send `Authorization: Bearer <token>` on every request. Store it in `SecureStore`
 | --- | --- |
 | anyone (no login) | read issues, issue details, the map, stats, live events, reporter profiles |
 | citizen (name set) | the above + report, "Ben de gördüm", push notifications; everything is credited to `user.id` |
-| staff | change issue status, analytics, CSV export |
-| admin | staff rights + manage users |
+| staff (Personel) | change issue status, analytics, CSV export |
+| coordinator (Koordinatör) | staff rights + create / rename staff accounts, reset their passwords |
+| admin (Yönetici, exactly one) | everything: manage coordinators and staff, reset any of their passwords |
 
 > **Change for the dashboard:** `PATCH /api/issues/:id` now needs a staff or admin token. Until the
 > login screen exists, the backend can run with `DISABLE_STAFF_AUTH=true`. Demo accounts after
-> `npm run seed`: staff `staff@demo.city` and admin `admin@demo.city`, password `demo12345`;
+> `npm run seed`: admin `admin@demo.city`, coordinator `koordinator@demo.city`, staff
+> `staff@demo.city`, password `demo12345`;
 > citizens log in by phone (`+905550000001` … `+905550000006`, code from `devCode`).
 
 The CSV export is a file download, so fetch it with the token and save the blob (a plain link
