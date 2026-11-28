@@ -34,7 +34,7 @@ export function LoginScreen({ onSignedIn, notice }: { onSignedIn: (s: Session) =
 
   const quickAccounts =
     mode === 'api'
-      ? BACKEND_DEMO_ACCOUNTS.map((a) => ({ email: a.email, label: a.label, password: BACKEND_DEMO_PASSWORD }))
+      ? BACKEND_DEMO_ACCOUNTS.map((a) => ({ email: a.email, label: a.label, password: a.password ?? BACKEND_DEMO_PASSWORD }))
       : SEED_ACCOUNTS.map((a) => ({
           email: a.email,
           label: a.department ? DEPARTMENT_SHORT[a.department] : ROLE_TR[a.role],

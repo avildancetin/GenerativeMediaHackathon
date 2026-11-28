@@ -22,8 +22,14 @@ export interface Session {
 
 /** Accounts created by the backend's `npm run seed` (docs/API_CONTRACT.md), for one-click fill. */
 export const BACKEND_DEMO_PASSWORD = 'demo12345';
-export const BACKEND_DEMO_ACCOUNTS: { email: string; label: string }[] = [
-  { email: 'admin@demo.city', label: 'Yönetici' },
+/**
+ * The admin's password is not a demo value (it comes from backend/.env), so it is never in the
+ * code: put it in dashboard/.env.local (gitignored) as VITE_DEMO_ADMIN_PASSWORD for one-click
+ * login on a demo machine. Without it the button only fills the email.
+ */
+const ADMIN_PASSWORD: string = import.meta.env.VITE_DEMO_ADMIN_PASSWORD ?? '';
+export const BACKEND_DEMO_ACCOUNTS: { email: string; label: string; password?: string }[] = [
+  { email: 'admin@demo.city', label: 'Yönetici', password: ADMIN_PASSWORD },
   { email: 'koordinator@demo.city', label: 'Koordinatör' },
   { email: 'iski@demo.city', label: 'İSKİ' },
   { email: 'fen@demo.city', label: 'Fen İşleri' },
