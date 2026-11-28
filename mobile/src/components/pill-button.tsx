@@ -57,3 +57,21 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Space[1] },
   smallLabel: { fontSize: 15 },
 });
+
+/**
+ * The pill's look without its own button, for use inside a larger pressable surface (e.g. the Home
+ * report block) so there is exactly one button for assistive tech and no nested buttons on web.
+ */
+export function PillLabel({ label, variant = 'ink', icon, style }: { label: string; variant?: Variant; icon?: IconName; style?: ViewStyle }) {
+  const fill = FILL[variant];
+  return (
+    <View style={[styles.base, styles.large, { backgroundColor: fill.bg }, style]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <View style={styles.row}>
+        {icon ? <Icon name={icon} size={18} color={fill.fg} /> : null}
+        <AppText variant="label" color={fill.fg}>
+          {label}
+        </AppText>
+      </View>
+    </View>
+  );
+}

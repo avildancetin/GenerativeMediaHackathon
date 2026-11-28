@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Colors, Radius } from '@/constants/theme';
 
@@ -47,7 +47,7 @@ export function Segmented<T extends string>({
 
 const styles = StyleSheet.create({
   track: { flexDirection: 'row', backgroundColor: Colors.sunken, borderRadius: Radius.pill, padding: 4 },
-  option: { flex: 1, height: 40, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  option: { flex: 1, height: Platform.select({ android: 48, default: 44 }), borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   trackFloating: { backgroundColor: Colors.surface },
   activeFloating: { backgroundColor: Colors.ink },
   active: { backgroundColor: Colors.surface, boxShadow: '0 1px 3px rgba(20, 20, 20, 0.10)' },

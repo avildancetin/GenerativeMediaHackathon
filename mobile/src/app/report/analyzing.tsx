@@ -80,6 +80,7 @@ export default function AnalyzingScreen() {
       </View>
 
       <LaneSteps
+        fillMs={STEP_MS}
         steps={tr.analyzing.stages.map((label, i) => ({
           label,
           state: i < step ? 'done' : i === step && !failed ? 'current' : 'todo',

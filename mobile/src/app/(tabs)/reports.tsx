@@ -9,7 +9,7 @@ import { PillButton } from '@/components/pill-button';
 import { Section } from '@/components/section';
 import { Segmented } from '@/components/segmented';
 import { StatusLabel } from '@/components/status-label';
-import { Colors, Gutter, Radius, Space } from '@/constants/theme';
+import { Colors, Gutter, Space } from '@/constants/theme';
 import { useMyReports } from '@/hooks/use-my-reports';
 import { categoryLabel, tr } from '@/i18n/tr';
 import { formatShortDate, trackingNumber } from '@/lib/format';
@@ -80,12 +80,12 @@ export default function ReportsScreen() {
 
         {profile && profile.badges.length > 0 ? (
           <Section title={tr.reports.badges}>
-            <View style={styles.badges}>
-              {profile.badges.map((b) => (
-                <View key={b.id} style={styles.badge}>
-                  <AppText variant="label">{b.label}</AppText>
-                  <AppText variant="meta" muted>
-                    {b.description}
+            <View>
+              {profile.badges.map((b, i) => (
+                <View key={b.id} style={[styles.badge, i < profile.badges.length - 1 && styles.badgeDivider]}>
+                  <AppText variant="bodyMedium">{b.label}</AppText>
+                  <AppText variant="sub" muted>
+                    {tr.reports.badgeText[b.id] ?? b.description}
                   </AppText>
                 </View>
               ))}
@@ -103,6 +103,6 @@ const styles = StyleSheet.create({
   header: { gap: Space[0.5], marginBottom: Space[1] },
   empty: { gap: Space[1.5], paddingTop: Space[4] },
   emptyAction: { alignSelf: 'flex-start', marginTop: Space[1.5] },
-  badges: { gap: Space[1] },
-  badge: { backgroundColor: Colors.surface, borderRadius: Radius.tile, padding: Space[2], gap: 2 },
+  badge: { paddingVertical: Space[1.5], gap: 2 },
+  badgeDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.hairline },
 });

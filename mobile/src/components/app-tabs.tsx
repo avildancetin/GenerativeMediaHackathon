@@ -13,7 +13,7 @@ export default function AppTabs() {
       backgroundColor={Colors.ground}
       tintColor={Colors.ink}
       iconColor={{ default: Colors.faint, selected: Colors.ink }}
-      indicatorColor={Colors.signal}
+      indicatorColor={Colors.sunken}
       labelStyle={{
         default: { color: Colors.faint, fontFamily: Fonts.medium },
         selected: { color: Colors.ink, fontFamily: Fonts.semibold },

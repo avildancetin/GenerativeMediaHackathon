@@ -76,7 +76,7 @@ export default function MapScreen() {
           <Pressable onPress={onLocate} accessibilityRole="button" accessibilityLabel={tr.map.locate} style={[styles.round, Float]}>
             <Icon name="locate" size={20} />
           </Pressable>
-          <PillButton label={tr.map.report} icon="camera" variant="signal" onPress={() => router.push('/report')} style={Float} />
+          <PillButton label={tr.map.report} icon="camera" variant="signal" onPress={() => router.push({ pathname: '/report', params: { camera: '1' } })} style={Float} />
         </View>
 
         <View style={[styles.panel, Float]}>

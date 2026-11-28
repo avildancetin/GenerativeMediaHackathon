@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import type { ReactNode } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -42,7 +43,8 @@ export default function IssueScreen() {
   const { issue, reports } = data;
   const firstAnalysis = reports.find((r) => r.analysis.isValid)?.analysis;
   const states = stepStates(issue.status);
-  const facts: [string, string][] = [
+  const facts: [string, string | ReactNode][] = [
+    [tr.issue.status, <StatusLabel key="s" status={issue.status} />],
     [tr.issue.reports, tr.issue.reportsValue(issue.reportCount)],
     [tr.issue.firstSeen, `${formatShortDate(issue.createdAt)} · ${formatAge(issue.createdAt)}`],
     [tr.issue.priority, tr.issue.priorityValue(issue.priorityScore)],
@@ -61,7 +63,6 @@ export default function IssueScreen() {
         )}
 
         <View style={styles.titleBlock}>
-          <StatusLabel status={issue.status} />
           <AppText variant="title">{categoryLabel(issue.category)}</AppText>
           <AppText variant="body" muted>
             {issue.description}
@@ -83,7 +84,7 @@ export default function IssueScreen() {
               <AppText variant="sub" muted>
                 {label}
               </AppText>
-              <AppText variant="bodyMedium">{value}</AppText>
+              {typeof value === 'string' ? <AppText variant="bodyMedium">{value}</AppText> : value}
             </View>
           ))}
         </View>
@@ -123,7 +124,7 @@ export default function IssueScreen() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + Space[2] }]}>
-        <PillButton label={tr.issue.seenToo} icon="camera" variant="signal" onPress={() => router.push('/report')} />
+        <PillButton label={tr.issue.seenToo} icon="camera" variant="signal" onPress={() => router.push({ pathname: '/report', params: { camera: '1' } })} />
       </View>
     </View>
   );

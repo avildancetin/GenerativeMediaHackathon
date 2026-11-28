@@ -49,10 +49,17 @@ export default function ResultScreen() {
   const retake = () => router.replace('/report');
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + Space[4] }]}>
+    <View style={[styles.root, { paddingTop: insets.top + Space[2] }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={[styles.mark, { backgroundColor: rejected ? Colors.red : Colors.ink }]}>
-          <Icon name={rejected ? 'close' : 'check'} size={26} color={Colors.onInk} />
+        <View style={styles.markRow}>
+          <View style={[styles.mark, { backgroundColor: rejected ? Colors.red : Colors.ink }]}>
+            <Icon name={rejected ? 'close' : 'check'} size={26} color={Colors.onInk} />
+          </View>
+          {!rejected && pointsEarned > 0 ? (
+            <View style={styles.points}>
+              <AppText variant="label">{tr.result.points(pointsEarned)}</AppText>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.text}>
@@ -88,14 +95,13 @@ export default function ResultScreen() {
                 <AppText variant="bodyMedium">{tr.severity[a.severity]}</AppText>
               </View>
             </Row>
-            <Row label={tr.result.tracking}>
-              <AppText style={Type.figure}>{trackingNumber(report.id)}</AppText>
-            </Row>
-            <Row label={tr.result.analysis}>
-              <AppText variant="bodyMedium">{tr.result.analysisValue(report.pipeline.totalMs)}</AppText>
-            </Row>
-            <Row label={tr.result.pointsLabel} last>
-              <AppText variant="headline">{tr.result.points(pointsEarned)}</AppText>
+            <Row label={tr.result.tracking} last>
+              <View style={styles.trackingValue}>
+                <AppText style={[Type.figure, styles.tabular]}>{trackingNumber(report.id)}</AppText>
+                <AppText variant="meta" muted>
+                  {tr.result.analysedIn(report.pipeline.totalMs)}
+                </AppText>
+              </View>
             </Row>
           </View>
         )}
@@ -133,10 +139,14 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.ground },
   center: { alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: Gutter, paddingBottom: Space[4], gap: Space[3] },
+  markRow: { flexDirection: 'row', alignItems: 'center', gap: Space[1.5] },
+  points: { minHeight: 40, paddingHorizontal: Space[2], borderRadius: Radius.pill, backgroundColor: Colors.surface, justifyContent: 'center' },
+  trackingValue: { alignItems: 'flex-end', gap: 2 },
+  tabular: { fontVariant: ['tabular-nums'] },
   mark: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   text: { gap: Space[1] },
   rejectedPhoto: { width: '100%', aspectRatio: 4 / 3, borderRadius: Radius.hero, backgroundColor: Colors.sunken, opacity: 0.85 },
-  ticket: { backgroundColor: Colors.surface, borderRadius: Radius.panel, paddingHorizontal: Space[2.5], paddingVertical: Space[1] },
+  ticket: { backgroundColor: Colors.surface, borderRadius: Radius.panel, paddingHorizontal: Space[2.5], paddingTop: Space[1], paddingBottom: Space[0.5] },
   ticketHead: { flexDirection: 'row', gap: Space[2], alignItems: 'center', paddingVertical: Space[1.5] },
   thumb: { width: 64, height: 64, borderRadius: Radius.tile, backgroundColor: Colors.sunken },
   ticketTitle: { flex: 1, gap: 2 },

@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { Colors, Space } from '@/constants/theme';
 
@@ -6,41 +7,64 @@ import { AppText } from './app-text';
 
 export type StepState = 'done' | 'current' | 'todo';
 
+const DASHES = 4;
+
 /**
- * Signature element: steps strung on a road centre line. Finished stretches are a solid line,
- * the road ahead is dashed. Used for the analysis progress and for an issue's status.
+ * Signature element: steps strung on a road centre line. Travelled stretches are solid paint, the
+ * road ahead is dashed. With `fillMs`, the stretch after the current step paints itself dash by dash
+ * (cut straight to filled when Reduce Motion is on). Used for analysis progress and issue status.
  */
-export function LaneSteps({ steps, accent = Colors.ink }: { steps: { label: string; detail?: string; state: StepState }[]; accent?: string }) {
+export function LaneSteps({ steps, accent = Colors.ink, fillMs }: { steps: { label: string; detail?: string; state: StepState }[]; accent?: string; fillMs?: number }) {
+  const currentIndex = steps.findIndex((s) => s.state === 'current');
+  const [painted, setPainted] = useState(0);
+
+  useEffect(() => {
+    setPainted(0);
+    if (!fillMs || currentIndex < 0) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let cancelled = false;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((reduce) => {
+        if (cancelled) return;
+        if (reduce) return setPainted(DASHES);
+        timer = setInterval(() => setPainted((p) => Math.min(p + 1, DASHES)), fillMs / DASHES);
+      });
+    return () => {
+      cancelled = true;
+      if (timer) clearInterval(timer);
+    };
+  }, [currentIndex, fillMs]);
+
   return (
     <View>
       {steps.map((step, i) => {
         const last = i === steps.length - 1;
-        const nextReached = !last && steps[i + 1].state !== 'todo';
+        const travelled = !last && steps[i + 1].state !== 'todo';
+        const filling = step.state === 'current' && !!fillMs;
         return (
           <View key={step.label} style={styles.step}>
             <View style={styles.rail}>
               <View
                 style={[
                   styles.node,
-                  step.state === 'done' && { backgroundColor: accent, borderColor: accent },
-                  step.state === 'current' && { borderColor: accent },
-                ]}>
-                {step.state === 'current' ? <View style={[styles.core, { backgroundColor: accent }]} /> : null}
-              </View>
+                  step.state === 'todo' ? styles.nodeTodo : { backgroundColor: accent, borderColor: accent },
+                ]}
+              />
               {!last ? (
-                nextReached ? (
+                travelled ? (
                   <View style={[styles.solid, { backgroundColor: accent }]} />
                 ) : (
                   <View style={styles.dashes}>
-                    {[0, 1, 2, 3].map((d) => (
-                      <View key={d} style={styles.dash} />
+                    {Array.from({ length: DASHES }).map((_, d) => (
+                      <View key={d} style={[styles.dash, { backgroundColor: filling && d < painted ? accent : Colors.road }]} />
                     ))}
                   </View>
                 )
               ) : null}
             </View>
             <View style={[styles.text, !last && styles.textGap]}>
-              <AppText variant={step.state === 'todo' ? 'body' : 'bodyMedium'} color={step.state === 'todo' ? Colors.faint : Colors.ink}>
+              <AppText variant={step.state === 'todo' ? 'body' : 'bodyMedium'} color={step.state === 'todo' ? Colors.muted : Colors.ink}>
                 {step.label}
               </AppText>
               {step.detail ? (
@@ -56,26 +80,16 @@ export function LaneSteps({ steps, accent = Colors.ink }: { steps: { label: stri
   );
 }
 
-const NODE = 16;
+const NODE = 12;
 
 const styles = StyleSheet.create({
   step: { flexDirection: 'row', gap: Space[2] },
   rail: { width: NODE, alignItems: 'center' },
-  node: {
-    width: NODE,
-    height: NODE,
-    borderRadius: NODE / 2,
-    borderWidth: 2,
-    borderColor: Colors.hairline,
-    backgroundColor: Colors.ground,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 3,
-  },
-  core: { width: 6, height: 6, borderRadius: 3 },
-  solid: { width: 2, flex: 1, marginVertical: 4, borderRadius: 1 },
-  dashes: { flex: 1, justifyContent: 'space-evenly', marginVertical: 4 },
-  dash: { width: 2, height: 5, borderRadius: 1, backgroundColor: Colors.hairline },
+  node: { width: NODE, height: NODE, borderRadius: 3, borderWidth: 2, marginTop: 5 },
+  nodeTodo: { backgroundColor: Colors.ground, borderColor: Colors.road },
+  solid: { width: 4, flex: 1, marginVertical: 4, borderRadius: 2 },
+  dashes: { flex: 1, justifyContent: 'space-evenly', marginVertical: 4, minHeight: 64 },
+  dash: { width: 4, height: 11, borderRadius: 2 },
   text: { flex: 1, gap: 2 },
-  textGap: { paddingBottom: Space[3] },
+  textGap: { paddingBottom: Space[4] },
 });

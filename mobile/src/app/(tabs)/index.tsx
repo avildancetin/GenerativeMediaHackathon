@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/api';
 import { AppText } from '@/components/app-text';
 import { IssueRow } from '@/components/issue-row';
-import { PillButton } from '@/components/pill-button';
+import { PillLabel } from '@/components/pill-button';
 import { Section } from '@/components/section';
 import { SeverityDashes } from '@/components/severity-dashes';
 import { StatusLabel } from '@/components/status-label';
@@ -62,15 +62,19 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        <View style={styles.hero}>
+        <Pressable
+          onPress={() => router.push({ pathname: '/report', params: { camera: '1' } })}
+          accessibilityRole="button"
+          accessibilityLabel={`${tr.home.heroTitle} ${tr.home.heroAction}`}
+          style={({ pressed }) => [styles.hero, pressed && styles.heroPressed]}>
           <AppText variant="title" color={Colors.onSignal}>
             {tr.home.heroTitle}
           </AppText>
           <AppText variant="body" color={Colors.onSignal} style={styles.heroBody}>
             {tr.home.heroBody}
           </AppText>
-          <PillButton label={tr.home.heroAction} icon="camera" variant="ink" onPress={() => router.push('/report')} style={styles.heroAction} />
-        </View>
+          <PillLabel label={tr.home.heroAction} icon="camera" variant="ink" style={styles.heroAction} />
+        </Pressable>
 
         <Section title={tr.home.nearby} action={tr.home.seeMap} onAction={() => router.navigate('/map')}>
           {nearby.map((issue, i) => (
@@ -132,6 +136,7 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.6 },
   hero: { backgroundColor: Colors.signal, borderRadius: Radius.hero, padding: Space[3], paddingTop: Space[4] },
+  heroPressed: { backgroundColor: Colors.signalPressed },
   heroBody: { marginTop: Space[1], opacity: 0.8, maxWidth: 300 },
   heroAction: { alignSelf: 'flex-start', marginTop: Space[3] },
 });

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -24,6 +24,7 @@ export default function ReportFormScreen() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [cameraDenied, setCameraDenied] = useState(false);
+  const { camera } = useLocalSearchParams<{ camera?: string }>();
 
   const pick = async (source: 'camera' | 'library') => {
     if (source === 'camera') {
@@ -43,6 +44,11 @@ export default function ReportFormScreen() {
       setPhoto(asset.uri); // resizing is an optimisation, not a requirement
     }
   };
+
+  // Opened from a "take photo" action: go straight to the camera; cancel or denial lands on the form.
+  useEffect(() => {
+    if (camera === '1') void pick('camera');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canSend = !!photo && !!location;
 

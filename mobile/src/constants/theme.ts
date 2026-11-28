@@ -19,7 +19,8 @@ export const Colors = {
   ink: '#141414', // text, black pills
   inkPressed: '#2E2E2E',
   muted: '#62605B', // secondary text, 6.1:1 on ground
-  faint: '#8C8A84', // meta only, ≥ 13 px
+  faint: '#6F6D67', // meta and placeholders, 4.8:1 on ground
+  road: '#A9A69F', // untravelled centre-line dashes and step marks, 3:1 on ground
 
   signal: '#FFD21F', // the report action, and nothing else
   signalPressed: '#F2C200',
@@ -46,7 +47,7 @@ export const StatusColors: Record<IssueStatus, string> = {
   dismissed: Colors.faint,
 };
 
-/** One 8 pt grid everywhere. */
+/** One 4 pt spacing grid everywhere (steps of 4 and 8). */
 export const Space = {
   0.5: 4,
   1: 8,

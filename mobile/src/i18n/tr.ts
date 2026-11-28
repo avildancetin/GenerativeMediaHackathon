@@ -73,7 +73,7 @@ export const tr = {
     severity: 'Şiddet',
     tracking: 'Takip no',
     analysis: 'Analiz',
-    analysisValue: (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} sn`,
+    analysedIn: (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} sn'de incelendi`,
     pointsLabel: 'Puan',
     points: (n: number) => `+${n} puan`,
     follow: 'Takip et',
@@ -84,6 +84,7 @@ export const tr = {
 
   issue: {
     title: 'Sorun',
+    status: 'Durum',
     reports: 'Bildiren',
     reportsValue: (n: number) => `${n} kişi`,
     firstSeen: 'İlk bildirim',
@@ -101,7 +102,7 @@ export const tr = {
   },
 
   reports: {
-    title: 'Bildirimlerin',
+    title: 'Bildirimlerim',
     summary: (points: number, badges: number) => `${points} puan · ${badges} rozet`,
     filters: { all: 'Tümü', open: 'Açık', resolved: 'Çözülen' },
     emptyTitle: 'Henüz bildirimin yok',
@@ -110,6 +111,11 @@ export const tr = {
     emptyFilter: 'Bu filtrede bildirimin yok.',
     rejected: 'Kabul edilmedi',
     badges: 'Rozetler',
+    badgeText: {
+      first_report: 'İlk bildirimini yaptın.',
+      watcher: '5 yeni sorun bildirdin.',
+      confirmer: '3 mevcut sorunu teyit ettin.',
+    } as Record<string, string>,
   },
 
   categories: {
