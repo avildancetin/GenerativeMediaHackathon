@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
 import { AppText } from '@/components/app-text';
-import { DottedMap } from '@/components/dotted-map';
+import { TurkeyHero } from '@/components/turkey-hero';
 import { Icon } from '@/components/icon';
 import { Colors, Fonts, Gutter, Radius, Space } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
@@ -28,7 +28,7 @@ export default function VerifyScreen() {
   const [error, setError] = useState<string | null>(null);
   const [devCode, setDevCode] = useState(params.devCode);
   const [wait, setWait] = useState(Number(params.resendIn ?? 60) || 60);
-  const mapH = Math.round(height * 0.3);
+  const mapH = Math.round(height * 0.36);
 
   // Resend countdown.
   useEffect(() => {
@@ -74,10 +74,10 @@ export default function VerifyScreen() {
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.map}>
-        <DottedMap width={width} height={mapH} />
+        <TurkeyHero width={width} height={mapH} variant="code" smsCode={devCode} />
       </View>
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: mapH - Space[4], paddingBottom: insets.bottom + Space[3] }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: mapH - Space[2], paddingBottom: insets.bottom + Space[3] }]} keyboardShouldPersistTaps="handled">
         <View style={styles.intro}>
           <AppText variant="display">{tr.auth.codeTitle}</AppText>
           <AppText variant="sub" muted>
@@ -129,13 +129,6 @@ export default function VerifyScreen() {
             </AppText>
           ) : null}
 
-          {devCode ? (
-            <View style={styles.dev}>
-              <AppText variant="meta" muted>
-                {tr.auth.devCode(devCode)}
-              </AppText>
-            </View>
-          ) : null}
         </View>
 
         <View style={styles.links}>
@@ -189,7 +182,6 @@ const styles = StyleSheet.create({
   hidden: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.011, color: 'transparent' },
   status: { gap: Space[1.5], minHeight: 24 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Space[1] },
-  dev: { alignSelf: 'flex-start', paddingHorizontal: Space[1.5], paddingVertical: Space[1], borderRadius: Radius.pill, backgroundColor: Colors.sunken },
   links: { gap: Space[2], alignItems: 'flex-start' },
   back: {
     position: 'absolute',

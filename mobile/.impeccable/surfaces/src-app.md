@@ -59,6 +59,8 @@ Pinned look (user's reference, quoted: "soft off-white, thin geometric type, bla
   behind them on scroll; all maps use a stable initial camera (street level, pin can move again).
 - Round 13 (backend): phone + SMS sign-in screens on a dotted-city background fading into the page;
   live updates over SSE; push after the first report or sign-in; Profil shows the account.
+- Round 14: the dotted background read as noise; sign-in now shows Turkey with city pins and two
+  example report cards, the code screen an incoming-SMS card over the dimmed map.
 
 ## Direction contract
 

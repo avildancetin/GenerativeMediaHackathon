@@ -45,7 +45,8 @@ The app should feel like a **trustworthy public service**, not a game.
 - Bottom sheets that must cover the tab bar use `components/sheet-modal.tsx` (RN Modal + drag to close).
 - **Sign-in** (`app/auth/`): optional, phone + SMS code, name and number on one screen, 6-box code
   screen with SMS autofill; offered once on first launch ("Şimdi değil" closes it), later from Profil.
-  Background `components/dotted-map.tsx` (the city as dots, streets left blank, fading into the page).
+  Hero `components/turkey-hero.tsx`: Turkey (Natural Earth outline in `turkey-shape.ts`) with issue
+  pins in its cities and two small report cards; the code screen shows an incoming SMS card instead.
   Session in SecureStore (`lib/auth.ts`); signed in, reports are credited to `user.id`.
 - **Live**: one SSE connection (`lib/live.ts`, react-native-sse) to `/api/events`; screens call
   `useLiveRefresh(reload)`. Mock mode emits the same events locally.

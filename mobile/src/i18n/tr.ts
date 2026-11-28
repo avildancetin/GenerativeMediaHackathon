@@ -241,10 +241,16 @@ export const tr = {
     resendIn: (s: number) => `Yeni kod ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} sonra istenebilir`,
     resend: 'Kodu tekrar gönder',
     changeNumber: 'Numarayı değiştir',
-    devCode: (code: string) => `Test modu: SMS gönderilmedi, kod ${code}`,
     welcome: (name: string) => `Hoş geldin, ${name}`,
     errorGeneric: 'Şu an giriş yapılamıyor. Bağlantını kontrol edip tekrar dene.',
     codeA11y: 'Doğrulama kodu',
+    heroCards: [
+      { title: 'Çukur', place: 'Sarıyer, İstanbul', status: 'Ekip sahada' },
+      { title: 'Sokak lambası', place: 'Çankaya, Ankara', status: 'Çözüldü' },
+    ],
+    smsFrom: 'Mesajlar · şimdi',
+    smsTitle: 'CivicLens doğrulama kodun',
+    smsTest: 'Test modu · SMS gönderilmedi',
   },
 
   profile: {
