@@ -8,6 +8,7 @@ import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
 import { IssueRow } from '@/components/issue-row';
 import { AreaPreview } from '@/components/map/area-preview';
+import { ReportButton } from '@/components/report-button';
 import { Section } from '@/components/section';
 import { SeverityDashes } from '@/components/severity-dashes';
 import { StatusLabel } from '@/components/status-label';
@@ -20,8 +21,7 @@ import { categoryLabel, tr } from '@/i18n/tr';
 import { distanceMeters, formatAge, formatDistance } from '@/lib/format';
 
 /**
- * Ana sayfa: where am I and what is broken around me. Reporting itself lives in the tab bar's
- * accessory ("Sorun bildir"), one tap away on every tab.
+ * Ana sayfa: where am I and what is broken around me. "Bildir" (top right) opens the camera.
  */
 export default function HomeScreen() {
   const { location } = useUserLocation();
@@ -51,14 +51,17 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.root} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <AppText variant="display" numberOfLines={1}>
-            {place?.primary ?? tr.home.fallbackPlace}
-          </AppText>
-          {place?.secondary ? (
-            <AppText variant="sub" muted>
-              {place.secondary}
+          <View style={styles.headerText}>
+            <AppText variant="display" numberOfLines={1}>
+              {place?.primary ?? tr.home.fallbackPlace}
             </AppText>
-          ) : null}
+            {place?.secondary ? (
+              <AppText variant="sub" muted>
+                {place.secondary}
+              </AppText>
+            ) : null}
+          </View>
+          <ReportButton />
         </View>
 
         <Pressable
@@ -129,7 +132,8 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.ground },
   content: { paddingHorizontal: Gutter, paddingTop: Space[1.5], paddingBottom: Space[6] * 2, gap: Space[4] },
-  header: { gap: 2 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: Space[2] },
+  headerText: { flex: 1, gap: 2 },
   pressed: { opacity: 0.7 },
   mapCard: { borderRadius: Radius.panel, backgroundColor: Colors.surface, overflow: 'hidden' },
   mapArea: { height: 176, backgroundColor: Colors.sunken },

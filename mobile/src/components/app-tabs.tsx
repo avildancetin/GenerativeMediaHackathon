@@ -1,12 +1,11 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
-import { ReportAccessory } from '@/components/report-accessory';
 import { Colors, Fonts } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
 
 /**
- * Three sections. Reporting is an action, not a section (HIG / Material), so it lives in the tab
- * bar's bottom accessory: always one tap away, on every tab.
+ * Three sections. Reporting is an action, not a section (HIG / Material), so it lives in the
+ * top-right "Bildir" button of each main screen, not in the tab bar.
  */
 export default function AppTabs() {
   return (
@@ -19,9 +18,6 @@ export default function AppTabs() {
         default: { color: Colors.faint, fontFamily: Fonts.medium },
         selected: { color: Colors.ink, fontFamily: Fonts.semibold },
       }}>
-      <NativeTabs.BottomAccessory>
-        <AccessoryContent />
-      </NativeTabs.BottomAccessory>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>{tr.tabs.home}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
@@ -38,8 +34,3 @@ export default function AppTabs() {
   );
 }
 
-// Rendered twice by the system (regular + inline); keeps no state of its own.
-function AccessoryContent() {
-  const placement = NativeTabs.BottomAccessory.usePlacement();
-  return <ReportAccessory placement={placement} />;
-}

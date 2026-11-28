@@ -9,8 +9,6 @@ export const tr = {
 
   tabs: { home: 'Ana sayfa', map: 'Harita', reports: 'Bildirimlerim' },
 
-  accessory: { title: 'Sorun bildir', short: 'Bildir' },
-
   home: {
     fallbackPlace: 'Mahallen',
     openCount: (n: number) => `${n} açık sorun`,
@@ -29,13 +27,19 @@ export const tr = {
     empty: 'Yakında açık sorun yok.',
   },
 
+  sheet: {
+    position: (n: number, total: number) => `${n} / ${total}`,
+    details: 'Ayrıntılar',
+  },
+
   report: {
+    start: 'Sorun bildir: kamerayı aç',
+    startShort: 'Bildir',
     title: 'Yeni bildirim',
     close: 'Kapat',
     photoStep: 'Fotoğraf',
     photoHint: 'Sorunu kadrajın ortasına al. Gün ışığında daha iyi sonuç verir.',
     takePhoto: 'Fotoğraf çek',
-    fromGallery: 'Galeriden seç',
     change: 'Değiştir',
     locationStep: 'Konum',
     locating: 'Konum alınıyor…',
@@ -46,7 +50,7 @@ export const tr = {
     optional: 'isteğe bağlı',
     notePlaceholder: 'Örn. otobüs durağının hemen önünde',
     send: 'Gönder',
-    cameraDenied: 'Kamera izni verilmedi. Galeriden bir fotoğraf seçebilirsin.',
+    cameraDenied: 'Kamera izni verilmedi. Bildirim için yerinde çekilmiş bir fotoğraf gerekiyor; Ayarlar\'dan kamera iznini açabilirsin.',
   },
 
   analyzing: {
@@ -92,8 +96,8 @@ export const tr = {
     seenToo: 'Ben de gördüm',
     seenTooHint: 'Fotoğraf gerekmez. Önceliği yükseltir, süreci sen de takip edersin.',
     joined: 'Sen de bildirdin',
-    joinedHint: 'Durumunu bu sayfadan takip edebilirsin.',
-    joinFailed: 'Kaydedilemedi. Tekrar dene.',
+    reportedByYou: 'Bunu sen bildirdin',
+    joinFailed: 'Kaydedilemedi, tekrar dene',
   },
 
   process: {
@@ -110,13 +114,10 @@ export const tr = {
   reports: {
     title: 'Bildirimlerim',
     filters: { all: 'Tümü', open: 'Açık', resolved: 'Çözülen' },
-    emptyTitle: 'Henüz bildirimin yok',
-    emptyBody: 'Sokakta bozuk bir şey gördüğünde buradan belediyeye iletebilirsin.',
-    emptySteps: [
-      { title: 'Fotoğrafını çek', body: 'Sorunu kadrajın ortasına al.' },
-      { title: 'Konumu onayla', body: 'Yeri otomatik bulunur.' },
-      { title: 'Durumunu takip et', body: 'Çözülene kadar burada görürsün.' },
-    ],
+    emptyTitle: 'Henüz bir şey bildirmedin',
+    emptyBody: 'Bildirdiğin sorunlar burada durumlarıyla birlikte görünür. Yeni bir sorun için sağ üstteki Bildir ile kamerayı aç.',
+    nearbyTitle: 'Yakınında bildirilenler',
+    nearbyHint: 'Sen de gördüysen açıp "Ben de gördüm" diyebilirsin.',
     emptyFilter: 'Bu filtrede bildirimin yok.',
     rejected: 'Kabul edilmedi',
   },

@@ -1,7 +1,6 @@
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router } from 'expo-router';
+import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,42 +12,26 @@ import { Colors, Fonts, Gutter, Radius, Space } from '@/constants/theme';
 import { usePlaceName } from '@/hooks/use-place-name';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { tr } from '@/i18n/tr';
-import { preparePhoto } from '@/lib/photo';
+import { captureIssuePhoto } from '@/lib/capture';
 import { exitReportFlow, reportSession } from '@/lib/report-session';
 
-/** Yeni bildirim: photo, location, optional note on one screen, one yellow send button. */
+/** Yeni bildirim: the photo just taken, location, optional note, one send button. Camera only. */
 export default function ReportFormScreen() {
   const insets = useSafeAreaInsets();
   const { location, denied, refresh } = useUserLocation();
   const place = usePlaceName(location);
-  const [photo, setPhoto] = useState<string | null>(null);
+  // The camera already ran before this screen opened (see startReport); take its photo.
+  const [initial] = useState(() => reportSession.takePending());
+  const [photo, setPhoto] = useState<string | null>(initial?.photoUri ?? null);
   const [note, setNote] = useState('');
-  const [cameraDenied, setCameraDenied] = useState(false);
-  const { camera } = useLocalSearchParams<{ camera?: string }>();
+  const [cameraDenied, setCameraDenied] = useState(initial?.cameraDenied ?? false);
 
-  const pick = async (source: 'camera' | 'library') => {
-    if (source === 'camera') {
-      const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) {
-        setCameraDenied(true);
-        return;
-      }
-    }
-    const options: ImagePicker.ImagePickerOptions = { mediaTypes: 'images', quality: 0.8 };
-    const res = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
-    if (res.canceled || !res.assets?.[0]) return;
-    const asset = res.assets[0];
-    try {
-      setPhoto(await preparePhoto(asset));
-    } catch {
-      setPhoto(asset.uri); // resizing is an optimisation, not a requirement
-    }
+  const retake = async () => {
+    const shot = await captureIssuePhoto();
+    if (!shot) return;
+    if ('denied' in shot) setCameraDenied(true);
+    else setPhoto(shot.uri);
   };
-
-  // Opened from a "take photo" action: go straight to the camera; cancel or denial lands on the form.
-  useEffect(() => {
-    if (camera === '1') void pick('camera');
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canSend = !!photo && !!location;
 
@@ -74,20 +57,14 @@ export default function ReportFormScreen() {
           {photo ? (
             <View>
               <Image source={photo} style={styles.photo} contentFit="cover" transition={150} />
-              <PillButton label={tr.report.change} size="small" variant="quiet" onPress={() => pick('camera')} style={styles.change} />
+              <PillButton label={tr.report.change} size="small" variant="quiet" onPress={retake} style={styles.change} />
             </View>
           ) : (
             <View style={styles.frame}>
               <AppText variant="sub" muted style={styles.frameHint}>
                 {cameraDenied ? tr.report.cameraDenied : tr.report.photoHint}
               </AppText>
-              <PillButton label={tr.report.takePhoto} icon="camera" variant="ink" onPress={() => pick('camera')} />
-              <Pressable onPress={() => pick('library')} hitSlop={8} accessibilityRole="button" style={styles.gallery}>
-                <Icon name="gallery" size={16} color={Colors.muted} />
-                <AppText variant="label" color={Colors.muted}>
-                  {tr.report.fromGallery}
-                </AppText>
-              </Pressable>
+              <PillButton label={tr.report.takePhoto} icon="camera" variant="ink" onPress={retake} />
             </View>
           )}
         </View>
@@ -173,7 +150,6 @@ const styles = StyleSheet.create({
     padding: Space[3],
   },
   frameHint: { textAlign: 'center', maxWidth: 260 },
-  gallery: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   location: { flexDirection: 'row', alignItems: 'center', gap: Space[2] },
   mapBox: { width: 88, height: 88, borderRadius: Radius.tile, overflow: 'hidden', backgroundColor: Colors.sunken },
   locationText: { flex: 1, gap: Space[1] },

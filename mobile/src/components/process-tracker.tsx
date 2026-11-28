@@ -17,19 +17,19 @@ function stageOf(issue: Issue): number {
  * means, and the four stages run as one road line underneath: travelled segments in ink, the current
  * one in emerald, the road ahead pale.
  */
-export function ProcessTracker({ issue }: { issue: Issue }) {
+export function ProcessTracker({ issue, compact = false }: { issue: Issue; compact?: boolean }) {
   const stage = stageOf(issue);
   const resolved = issue.status === 'resolved';
   const dismissed = issue.status === 'dismissed';
   const now = dismissed ? tr.process.dismissed : tr.process.stages[stage];
 
   return (
-    <View style={styles.panel}>
+    <View style={compact ? styles.flat : styles.panel}>
       <View style={styles.now}>
-        <AppText variant="headline" color={resolved ? Colors.action : Colors.ink}>
+        <AppText variant={compact ? 'label' : 'headline'} color={resolved ? Colors.action : Colors.ink}>
           {now.title}
         </AppText>
-        <AppText variant="sub" muted>
+        <AppText variant={compact ? 'meta' : 'sub'} muted numberOfLines={compact ? 1 : undefined}>
           {now.body}
         </AppText>
       </View>
@@ -67,6 +67,8 @@ export function ProcessTracker({ issue }: { issue: Issue }) {
 
 const styles = StyleSheet.create({
   panel: { backgroundColor: Colors.surface, borderRadius: Radius.panel, padding: Space[2.5], gap: Space[2.5] },
+  // Inside a sheet (already a surface): no second box.
+  flat: { gap: Space[1.5] },
   now: { gap: Space[0.5] },
   track: { flexDirection: 'row', gap: Space[0.5] },
   step: { flex: 1, gap: 6 },

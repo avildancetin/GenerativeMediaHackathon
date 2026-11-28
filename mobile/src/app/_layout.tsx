@@ -58,6 +58,20 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="issue/[id]" options={{ title: '', headerTransparent: true }} />
         <Stack.Screen name="report" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
+        <Stack.Screen
+          name="issue-sheet"
+          options={{
+            headerShown: false,
+            presentation: 'formSheet',
+            // Rises to the middle of the screen; the map behind stays bright and touchable.
+            sheetAllowedDetents: [0.5],
+            sheetLargestUndimmedDetentIndex: 'last',
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 28,
+            sheetExpandsWhenScrolledToEdge: false,
+            contentStyle: { backgroundColor: Colors.surface },
+          }}
+        />
       </Stack>
     </ThemeProvider>
   );

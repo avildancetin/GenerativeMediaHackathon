@@ -3,15 +3,20 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { api } from '@/api';
 import { AppText } from '@/components/app-text';
 import { IssueRow } from '@/components/issue-row';
-import { Icon } from '@/components/icon';
+import { ReportButton } from '@/components/report-button';
+import { Section } from '@/components/section';
 import { Segmented } from '@/components/segmented';
+import { SeverityDashes } from '@/components/severity-dashes';
 import { StatusLabel } from '@/components/status-label';
-import { Colors, Gutter, Radius, Space } from '@/constants/theme';
+import { Colors, Gutter, Space } from '@/constants/theme';
+import { useAsync } from '@/hooks/use-async';
 import { useMyReports } from '@/hooks/use-my-reports';
+import { useUserLocation } from '@/hooks/use-user-location';
 import { categoryLabel, tr } from '@/i18n/tr';
-import { formatShortDate, trackingNumber } from '@/lib/format';
+import { distanceMeters, formatDistance, formatShortDate, trackingNumber } from '@/lib/format';
 
 type Filter = 'all' | 'open' | 'resolved';
 
@@ -31,9 +36,12 @@ export default function ReportsScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <ScrollView contentContainerStyle={[styles.content, none && styles.contentEmpty]}>
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <AppText variant="display">{tr.reports.title}</AppText>
+          <AppText variant="display" style={styles.headerTitle}>
+            {tr.reports.title}
+          </AppText>
+          <ReportButton />
         </View>
 
         {none ? (
@@ -70,66 +78,59 @@ export default function ReportsScreen() {
   );
 }
 
-/** First visit: what this tab will hold and how reporting works (the start is the accessory below). */
+/**
+ * First visit: say plainly that nothing is here yet, then show what is already reported nearby, so
+ * the first step can be "I saw that too" rather than a lecture on how reporting works.
+ */
 function EmptyReports() {
+  const { location } = useUserLocation();
+  const nearby = useAsync(() => api.getIssues({ status: 'open' }));
+  const list = useMemo(() => {
+    const all = nearby.data ?? [];
+    const sorted = location ? [...all].sort((a, b) => distanceMeters(location, a.location) - distanceMeters(location, b.location)) : all;
+    return sorted.slice(0, 4);
+  }, [nearby.data, location]);
+
   return (
     <View style={styles.empty}>
-      <View style={styles.lens}>
-        <Icon name="camera" size={30} color={Colors.action} />
-      </View>
       <View style={styles.emptyText}>
-        <AppText variant="headline" style={styles.center}>
-          {tr.reports.emptyTitle}
-        </AppText>
-        <AppText variant="body" muted style={styles.center}>
+        <AppText variant="title">{tr.reports.emptyTitle}</AppText>
+        <AppText variant="body" muted>
           {tr.reports.emptyBody}
         </AppText>
       </View>
 
-      <View style={styles.steps}>
-        {tr.reports.emptySteps.map((step, i) => (
-          <View key={step.title} style={styles.stepRow}>
-            <View style={styles.rail}>
-              <View style={styles.node}>
-                <AppText variant="meta" color={Colors.onAction}>
-                  {i + 1}
-                </AppText>
-              </View>
-              {i < tr.reports.emptySteps.length - 1 ? (
-                <View style={styles.dashes}>
-                  {[0, 1, 2].map((d) => (
-                    <View key={d} style={styles.dash} />
-                  ))}
-                </View>
-              ) : null}
-            </View>
-            <View style={styles.stepText}>
-              <AppText variant="label">{step.title}</AppText>
-              <AppText variant="sub" muted>
-                {step.body}
-              </AppText>
-            </View>
-          </View>
-        ))}
-      </View>
+      {list.length > 0 ? (
+        <Section title={tr.reports.nearbyTitle}>
+          <AppText variant="sub" muted style={styles.nearbyHint}>
+            {tr.reports.nearbyHint}
+          </AppText>
+          {list.map((issue, i) => (
+            <IssueRow
+              key={issue.id}
+              category={issue.category}
+              photoUrl={issue.coverPhotoUrl || undefined}
+              title={categoryLabel(issue.category)}
+              meta={[location ? formatDistance(distanceMeters(location, issue.location)) : null, tr.common.reports(issue.reportCount)]
+                .filter(Boolean)
+                .join(' · ')}
+              trailing={<SeverityDashes severity={issue.severity} />}
+              divider={i < list.length - 1}
+              onPress={() => router.push({ pathname: '/issue/[id]', params: { id: issue.id } })}
+            />
+          ))}
+        </Section>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  contentEmpty: { flexGrow: 1 },
-  empty: { flex: 1, justifyContent: 'center', gap: Space[3], paddingBottom: Space[6] },
-  lens: { alignSelf: 'center', width: 80, height: 80, borderRadius: 40, backgroundColor: Colors.actionSoft, alignItems: 'center', justifyContent: 'center' },
-  emptyText: { gap: Space[1], paddingHorizontal: Space[2] },
-  center: { textAlign: 'center' },
-  steps: { backgroundColor: Colors.surface, borderRadius: Radius.panel, padding: Space[2.5] },
-  stepRow: { flexDirection: 'row', gap: Space[2] },
-  rail: { width: 24, alignItems: 'center' },
-  node: { width: 24, height: 24, borderRadius: 12, backgroundColor: Colors.action, alignItems: 'center', justifyContent: 'center' },
-  dashes: { height: 36, justifyContent: 'space-evenly', marginVertical: 2 },
-  dash: { width: 3, height: 7, borderRadius: 2, backgroundColor: Colors.road },
-  stepText: { flex: 1, gap: 2, paddingTop: 2 },
+  empty: { gap: Space[4], paddingTop: Space[1] },
+  emptyText: { gap: Space[1] },
+  nearbyHint: { marginTop: -Space[0.5], marginBottom: Space[0.5] },
+  headerTitle: { flex: 1 },
   root: { flex: 1, backgroundColor: Colors.ground },
   content: { paddingHorizontal: Gutter, paddingTop: Space[2], paddingBottom: Space[6] * 2, gap: Space[3] },
-  header: { gap: Space[0.5], marginBottom: Space[1] },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Space[2], marginBottom: Space[1] },
 });

@@ -1,23 +1,21 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
 import { AppText } from '@/components/app-text';
-import { CategoryIcon, Icon } from '@/components/icon';
-import { PillButton } from '@/components/pill-button';
+import { CategoryIcon } from '@/components/icon';
+import { JoinAction } from '@/components/join-action';
 import { ProcessTracker } from '@/components/process-tracker';
 import { Section } from '@/components/section';
 import { SeverityDashes } from '@/components/severity-dashes';
 import { Colors, Gutter, Radius, Space, severityTier } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
+import { useJoinIssue } from '@/hooks/use-join-issue';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { categoryLabel, tr } from '@/i18n/tr';
 import { distanceMeters, formatAge, formatDistance, formatShortDate } from '@/lib/format';
-import { getConfirmedIssueIds, getMyReportIds, rememberConfirmation } from '@/lib/my-reports';
-import { getReporterId } from '@/lib/reporter-id';
 
 /** Sorun detayı: what it is, how serious, where it stands; the rest of the facts below. */
 export default function IssueScreen() {
@@ -25,10 +23,7 @@ export default function IssueScreen() {
   const insets = useSafeAreaInsets();
   const { location } = useUserLocation();
   const { data, error } = useAsync(() => api.getIssue(id), [id]);
-  // Has this device already reported or joined this issue? Unknown until loaded: no button flash.
-  const involvement = useAsync(async () => ({ reports: await getMyReportIds(), joined: await getConfirmedIssueIds() }));
-  const [joinState, setJoinState] = useState<'idle' | 'sending' | 'joined' | 'failed'>('idle');
-  const [extraCount, setExtraCount] = useState(0);
+  const { state: joinState, join, added } = useJoinIssue(data?.issue ?? null);
 
   if (!data) {
     return (
@@ -39,25 +34,11 @@ export default function IssueScreen() {
   }
 
   const { issue } = data;
-  const reportedByMe = involvement.data ? issue.reportIds.some((r) => involvement.data!.reports.includes(r)) : null;
-  const joined = joinState === 'joined' || !!involvement.data?.joined.includes(issue.id);
   const actionable = issue.status === 'open' || issue.status === 'in_progress';
-  const showFooter = actionable && reportedByMe === false;
-
-  const join = async () => {
-    setJoinState('sending');
-    try {
-      await api.confirmIssue(issue.id, await getReporterId());
-      await rememberConfirmation(issue.id);
-      setExtraCount(1);
-      setJoinState('joined');
-    } catch {
-      setJoinState('failed');
-    }
-  };
+  const showFooter = actionable && joinState !== 'unknown';
 
   const facts: [string, string][] = [
-    [tr.issue.reports, tr.issue.reportsValue(issue.reportCount + extraCount)],
+    [tr.issue.reports, tr.issue.reportsValue(issue.reportCount + added)],
     [tr.issue.firstSeen, `${formatShortDate(issue.createdAt)} · ${formatAge(issue.createdAt)}`],
     [tr.issue.priority, tr.issue.priorityValue(issue.priorityScore)],
     ...(location ? [[tr.issue.distance, formatDistance(distanceMeters(location, issue.location))] as [string, string]] : []),
@@ -110,26 +91,12 @@ export default function IssueScreen() {
 
       {showFooter ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + Space[2] }]}>
-          {joined ? (
-            <View style={styles.joined}>
-              <View style={styles.check}>
-                <Icon name="check" size={16} color={Colors.onAction} />
-              </View>
-              <View style={styles.joinedText}>
-                <AppText variant="label">{tr.issue.joined}</AppText>
-                <AppText variant="meta" muted>
-                  {tr.issue.joinedHint}
-                </AppText>
-              </View>
-            </View>
-          ) : (
-            <>
-              <PillButton label={tr.issue.seenToo} icon="people" variant="action" onPress={join} disabled={joinState === 'sending'} />
-              <AppText variant="meta" color={joinState === 'failed' ? Colors.red : Colors.muted} style={styles.hint}>
-                {joinState === 'failed' ? tr.issue.joinFailed : tr.issue.seenTooHint}
-              </AppText>
-            </>
-          )}
+          <JoinAction state={joinState} onJoin={join} />
+          {joinState === 'idle' || joinState === 'failed' ? (
+            <AppText variant="meta" muted style={styles.hint}>
+              {tr.issue.seenTooHint}
+            </AppText>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -148,7 +115,4 @@ const styles = StyleSheet.create({
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.hairline },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: Gutter, paddingTop: Space[1.5], gap: Space[1], backgroundColor: Colors.ground },
   hint: { textAlign: 'center' },
-  joined: { flexDirection: 'row', alignItems: 'center', gap: Space[1.5], minHeight: 56, paddingHorizontal: Space[2], borderRadius: Radius.pill, backgroundColor: Colors.actionSoft },
-  check: { width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.action, alignItems: 'center', justifyContent: 'center' },
-  joinedText: { flex: 1 },
 });

@@ -19,12 +19,15 @@ The app should feel like a **trustworthy public service**, not a game.
 ## Visual system (shipped)
 
 - **No gamification** (no points, badges) and **no AI assessment / AI preview** shown to citizens.
-- Report entry = `NativeTabs.BottomAccessory` (`components/report-accessory.tsx`), on every tab.
-- Map: flat camera, pins only; a pin opens `components/map/issue-sheet.tsx` (swipe sideways / down).
+- Report entry = green "Bildir" pill top-right on Home, Map and Bildirimlerim (`components/report-button.tsx`).
+  It opens the **camera directly** (camera only, never the gallery: no old or generated photos), then the form.
+- Map: flat camera, pins only; a pin opens the native bottom sheet route `app/issue-sheet.tsx` (formSheet,
+  half height, map undimmed). Swipe sideways to page issues; the map follows via `lib/map-selection.ts`.
+- "Ben de gördüm" joins without a photo (`hooks/use-join-issue.ts`, proposed confirm endpoint).
 
 - Ground `#F3F2EF`, ink `#141414`, hairline-separated lists, no card grids, no nested boxes.
-- **Emerald `#0F7B54` is only for reporting / sending** (the tab bar accessory "Sorun bildir", "Gönder",
-  "Ben de gördüm", "Tekrar çek"). Every other primary action is a **black pill**; secondary is `quiet`.
+- **Emerald `#0F7B54` is only for reporting / sending** (the top-right "Bildir" pill, "Gönder", "Ben de gördüm",
+  "Tekrar çek"). Every other primary action is a **black pill**; secondary is `quiet`.
 - Severity = five road-marking dashes (`SeverityDashes`): ink, red at 4–5. Status = dot + word (`StatusLabel`).
 - Signature: the road centre line (`LaneSteps`) for analysis progress and issue status; travelled = solid paint.
 - Type: Urbanist (light display, regular body), loaded in `app/_layout.tsx`; use `AppText` variants only.
@@ -37,9 +40,9 @@ The app should feel like a **trustworthy public service**, not a game.
 | Route | File | Screen |
 | ----- | ---- | ------ |
 | `/` (tab) | `src/app/(tabs)/index.tsx` | Ana sayfa: place, map card of open issues, nearby issues, my recent reports |
-| `/map` (tab) | `src/app/(tabs)/map.tsx` | Harita: public map; a pin opens the swipeable issue sheet |
+| `/map` (tab) | `src/app/(tabs)/map.tsx` | Harita: public map; a pin opens the native issue bottom sheet (`app/issue-sheet.tsx`) |
 | `/reports` (tab) | `src/app/(tabs)/reports.tsx` | Bildirimlerim: my reports with status |
-| `/report` | `src/app/report/index.tsx` | Report form (full-screen modal). `?camera=1` opens the camera immediately |
+| `/report` | `src/app/report/index.tsx` | Report form (full-screen modal), opened after the camera with the photo in place |
 | `/report/analyzing` | `src/app/report/analyzing.tsx` | Submits and shows the four pipeline stages on the centre line |
 | `/report/result` | `src/app/report/result.tsx` | Verdict + ticket (tracking number, severity) |
 | `/issue/[id]` | `src/app/issue/[id].tsx` | Issue detail: photo, title, severity, process tracker, details; "Ben de gördüm" joins without a photo (hidden on own issue) |

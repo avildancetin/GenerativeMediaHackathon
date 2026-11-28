@@ -10,8 +10,18 @@ type Draft = { photoUri: string; location: GeoPoint; note?: string };
 
 let draft: Draft | null = null;
 let result: SubmitReportResponse | null = null;
+let pending: { photoUri: string | null; cameraDenied: boolean } | null = null;
 
 export const reportSession = {
+  /** Photo captured before the form opened (the camera opens first, then the form). */
+  setPending(photoUri: string | null, cameraDenied = false) {
+    pending = { photoUri, cameraDenied };
+  },
+  takePending() {
+    const p = pending;
+    pending = null;
+    return p;
+  },
   setDraft(d: Draft) {
     draft = d;
     result = null;
@@ -27,6 +37,7 @@ export const reportSession = {
   clear() {
     draft = null;
     result = null;
+    pending = null;
   },
 };
 

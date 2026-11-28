@@ -9,7 +9,6 @@ type SymbolName = ComponentProps<typeof SymbolView>['name'];
 /** SF Symbols on iOS, Material Symbols on Android and web. One name per meaning. */
 const ICONS = {
   camera: { ios: 'camera.fill', android: 'photo_camera', web: 'photo_camera' },
-  gallery: { ios: 'photo.on.rectangle', android: 'photo_library', web: 'photo_library' },
   location: { ios: 'location.fill', android: 'location_on', web: 'location_on' },
   locate: { ios: 'location.fill', android: 'my_location', web: 'my_location' },
   directions: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },

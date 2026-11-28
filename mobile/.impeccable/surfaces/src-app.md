@@ -23,6 +23,10 @@ Pinned look (user's reference, quoted: "soft off-white, thin geometric type, bla
   joins without a photo (proposed confirm endpoint); issue detail order: title, severity, process
   (full-width tracker), details; new reports empty state.
 
+- Round 4 (user feedback): report entry is a green "Bildir" pill top-right of each main screen (iOS
+  compose spot), camera opens directly, no gallery; map issue view is a native half-height bottom
+  sheet with "Ben de gördüm" instead of directions; reports empty state shows nearby issues.
+
 ## Direction contract
 
 THESIS: Reporting a street problem should feel like putting up a roadworks sign: one bright, unmistakable action on a calm, quiet street. Refuses the category default of a grey municipal form wizard with a blue header and a card grid.
