@@ -32,6 +32,7 @@ Owner: **Vildan**. Read the root `AGENTS.md` first. Only edit files inside `back
 | `npm install` | install deps (never at the repo root) |
 | `npm run dev` | server on `0.0.0.0:8787`, reloads on change; mock mode when `FAL_KEY` is empty |
 | `npm run seed` | replace reports/issues with 33 demo issues within 1.3 km of Vadistanbul + demo accounts (on a non-empty database add `-- --yes`) |
+| `npm run set-password -- <password> --all` | set the password of every dashboard account (or list emails instead of `--all`); logs them out |
 | `npm run smoke` | in-process check of every endpoint against a temp data dir |
 | `npm run bench -- <folder> [m1,m2]` | compare vision models on our prompt + photos (needs `FAL_KEY`) |
 | `npm run consistency -- <folder> [runs]` | run each photo several times; how stable are category and severity (needs `FAL_KEY`) |
