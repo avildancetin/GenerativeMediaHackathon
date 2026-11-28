@@ -30,6 +30,7 @@ export function geoCandidates(issues: readonly Issue[], category: CategoryId, at
 const DedupeOutput = z.object({
   match: z.coerce.number().int().nullable(),
   confidence: z.coerce.number().min(0).max(1),
+  reason: z.string().optional(),
 });
 
 export async function dedupeWithFal(
@@ -44,7 +45,7 @@ export async function dedupeWithFal(
       systemPrompt: dedupeSystemPrompt(config.pipeline.dedupeRadiusM),
       prompt: dedupeUserPrompt(candidates.length),
       imageUrls: [photoUrl, ...candidates.map((c) => c.issue.coverPhotoUrl)],
-      maxTokens: 80,
+      maxTokens: 150,
       timeoutMs: config.pipeline.dedupeTimeoutMs,
     });
     const out = DedupeOutput.parse(extractJson(res.text));
@@ -55,9 +56,11 @@ export async function dedupeWithFal(
       value: { match, candidates },
       model,
       costUsd: res.costUsd,
-      note: match
-        ? `matched ${match.issue.id} (${Math.round(match.distanceM)} m, conf ${out.confidence.toFixed(2)})`
-        : `${candidates.length} nearby, none the same${hit ? ` (best conf ${out.confidence.toFixed(2)})` : ''}`,
+      note:
+        (match
+          ? `matched ${match.issue.id} (${Math.round(match.distanceM)} m, conf ${out.confidence.toFixed(2)})`
+          : `${candidates.length} nearby, none the same${hit ? ` (best conf ${out.confidence.toFixed(2)})` : ''}`) +
+        (out.reason ? `: ${out.reason}` : ''),
     };
   } catch (err) {
     // Failing open (new issue) is safer than merging into the wrong one; staff can merge later.

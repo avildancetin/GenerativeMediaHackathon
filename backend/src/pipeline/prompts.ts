@@ -55,15 +55,24 @@ export function analyzeUserPrompt(note: string | undefined): string {
   return `Citizen note: "${clean || 'none'}"\nAnalyze the attached photo.`;
 }
 
+// Measured on fal: the first wording ("Image 1 is a new report… Images 2 onward…") answered
+// {"match": null} even for two identical photos. Labelling every image and asking for a reason fixed it.
 export function dedupeSystemPrompt(radiusM: number): string {
-  return `You compare street-issue photos. Image 1 is a new report. Images 2 onward are existing issues reported within ${radiusM} m. Decide whether image 1 shows the SAME physical problem (same hole, same pole, same pile) as one of them, allowing for different angle, lighting, time of day or weather. A similar problem nearby is NOT the same. Reply with ONE JSON object only:
-{"match": <image number of the matching existing issue, 2 or higher> | null, "confidence": number 0..1}
-Use null if none is clearly the same.`;
+  return `You decide whether a NEW street-problem photo shows the same physical problem as an EXISTING reported issue, so duplicate reports can be merged.
+
+The first image is the NEW photo. Each following image is the photo of one EXISTING issue reported within ${radiusM} m of it.
+
+SAME means the same physical defect at the same spot: the same hole or crack shape, the same pole or sign, the same pile of waste, with matching surroundings (curb, road markings, buildings, trees). It stays the same even with a different angle, distance, zoom, lighting, time of day or weather. Identical or near-identical photos are always the same.
+DIFFERENT means another defect, even if it is the same type and nearby.
+
+Reply with ONE JSON object only, no markdown:
+{"match": <the image number of the matching existing issue, where the NEW photo is image 1> or null, "confidence": number 0..1, "reason": "<max 15 words>"}`;
 }
 
 export function dedupeUserPrompt(candidateCount: number): string {
-  const last = candidateCount + 1;
-  return `Image 1 is the new report. Images 2${last > 2 ? `–${last}` : ''} are existing issues. Which one, if any, shows the same physical problem?`;
+  const lines = ['Image 1: NEW report.'];
+  for (let i = 0; i < candidateCount; i++) lines.push(`Image ${i + 2}: existing issue ${String.fromCharCode(65 + i)}.`);
+  return `${lines.join('\n')}\nDoes the NEW photo show the same physical problem as one of the existing issues?`;
 }
 
 const REPAIR_WORDING: Record<CategoryId, string> = {

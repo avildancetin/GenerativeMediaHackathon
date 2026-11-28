@@ -31,6 +31,15 @@ export interface VisionResult {
   model: string;
 }
 
+// Some router models (e.g. google/gemini-3.8-flash) reject `reasoning: false` with a 422
+// "Reasoning is mandatory". Remember them so only the first call pays for the retry.
+const reasoningMandatory = new Set<string>();
+
+function isReasoningMandatoryError(err: unknown): boolean {
+  const e = err as { status?: number; body?: unknown };
+  return e?.status === 422 && /reasoning is mandatory/i.test(JSON.stringify(e.body ?? ''));
+}
+
 /** One call to the OpenRouter vision router on fal. */
 export async function callVision(args: {
   model: string;
@@ -43,20 +52,31 @@ export async function callVision(args: {
   const started = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), args.timeoutMs);
-  try {
+  const request = (disableReasoning: boolean) =>
     // fal.run is a direct (non-queue) request: lowest latency for the synchronous citizen path.
-    const result = await client().run(config.models.visionEndpoint as 'openrouter/router/vision', {
+    client().run(config.models.visionEndpoint as 'openrouter/router/vision', {
       input: {
         model: args.model,
         system_prompt: args.systemPrompt,
         prompt: args.prompt,
         image_urls: args.imageUrls,
         temperature: 0,
-        max_tokens: args.maxTokens,
-        reasoning: false,
+        // Reasoning models need room to think before the JSON answer.
+        max_tokens: disableReasoning ? args.maxTokens : Math.max(args.maxTokens, 2000),
+        // Omitting the field is not enough: the router then defaults to reasoning=false.
+        reasoning: !disableReasoning,
       },
       abortSignal: controller.signal,
     });
+  try {
+    let result;
+    try {
+      result = await request(!reasoningMandatory.has(args.model));
+    } catch (err) {
+      if (!isReasoningMandatoryError(err)) throw err;
+      reasoningMandatory.add(args.model);
+      result = await request(false);
+    }
     const data = result.data as { output?: string; usage?: Record<string, unknown> };
     return {
       text: data.output ?? '',
