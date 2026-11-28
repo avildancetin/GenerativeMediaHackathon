@@ -1,4 +1,7 @@
-# mobile/ — Citizen app (Expo)
+# mobile/ — Mahal citizen app (Expo)
+
+The product is called **Mahal**. The Expo `slug` stays `civiclens` (it is tied to the EAS project id for
+push) and so do the on-device storage keys (`civiclens.*`), so existing sessions and saved reports survive.
 
 Owner: **Kamil Berkay Çetin** (@kbc0). Read the root `AGENTS.md` first. Only edit files inside `mobile/`.
 

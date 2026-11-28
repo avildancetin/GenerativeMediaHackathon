@@ -1,5 +1,5 @@
 ---
-name: CivicLens (citizen app)
+name: Mahal (citizen app)
 description: A calm, pale street with one roadworks sign on it. Report a street problem in seconds, then watch it move.
 colors:
   ground: "#F3F2EF"
@@ -175,7 +175,7 @@ components:
     height: "96px"
 ---
 
-# Design System: CivicLens (citizen app)
+# Design System: Mahal (citizen app)
 
 ## Overview
 
