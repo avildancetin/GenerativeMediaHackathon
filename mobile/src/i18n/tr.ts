@@ -30,6 +30,17 @@ export const tr = {
     empty: 'Yakında açık sorun yok.',
   },
 
+  place: {
+    title: { neighbourhood: 'Mahalle seç', district: 'İlçe seç', province: 'İl seç' },
+    search: { neighbourhood: 'Mahalle ara', district: 'İlçe ara', province: 'İl ara' },
+    useLocation: 'Konumumu kullan',
+    noMatch: 'Eşleşen sonuç yok.',
+    change: 'Mahalleyi değiştir',
+    province: 'İl',
+    district: 'İlçe',
+    pick: 'Seç',
+  },
+
   camera: {
     hint: 'Sorunu kadrajın ortasına al',
     shoot: 'Fotoğraf çek',
@@ -72,6 +83,8 @@ export const tr = {
     body: 'Fotoğrafın yapay zekâ ile kontrol ediliyor. Birkaç saniye sürer.',
     stages: ['Fotoğraf yükleniyor', 'Sorun tanımlanıyor', 'Yakındaki bildirimler kontrol ediliyor', 'Öncelik belirleniyor'],
     failed: 'Bildirim gönderilemedi. Bağlantını kontrol edip tekrar dene.',
+    failedTitle: 'Gönderilemedi',
+    failedShort: 'Bağlantı hatası',
     retry: 'Tekrar dene',
     back: 'Geri dön',
   },
@@ -91,7 +104,8 @@ export const tr = {
     tracking: 'Takip no',
     analysis: 'Analiz',
     analysedIn: (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} sn'de incelendi`,
-    follow: 'Takip et',
+    openIssue: 'Bildirimi aç',
+    badge: { accepted: 'Alındı', merged: 'Birleştirildi', rejected: 'Kabul edilmedi' },
     done: 'Tamam',
     retake: 'Tekrar çek',
     cancel: 'Vazgeç',
@@ -132,6 +146,8 @@ export const tr = {
     emptyBody: 'Sağ üstteki Bildir ile bir sorunu çektiğinde, takip numarası ve durumuyla bu listeye eklenir.',
     emptyFilter: 'Bu filtrede bildirimin yok.',
     rejected: 'Kabul edilmedi',
+    summary: (n: number, resolved: number) => (resolved > 0 ? `${n} bildirim · ${resolved} tanesi çözüldü` : `${n} bildirim`),
+    joinedOn: (date: string) => `${date} tarihinde katıldın`,
   },
 
   categories: {

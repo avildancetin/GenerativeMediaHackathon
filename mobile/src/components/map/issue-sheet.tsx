@@ -54,7 +54,14 @@ export function IssueSheet({ issues, selectedId, userLocation, onChange, onDetai
     Animated.timing(y, { toValue: 0, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [y]);
 
+  // Only the citizen's own swipes change the selection. Programmatic scrolls (opening on a pin, a
+  // pin tapped while open) also end in a "settled" event and used to reset it to the first issue.
+  const dragging = useRef(false);
+  const shownIndex = useRef(index);
+  const pinned = useRef(false);
   useEffect(() => {
+    if (shownIndex.current === index) return;
+    shownIndex.current = index;
     listRef.current?.scrollToOffset({ offset: index * width, animated: true });
   }, [index, width]);
 
@@ -73,7 +80,10 @@ export function IssueSheet({ issues, selectedId, userLocation, onChange, onDetai
   ).current;
 
   const onSettled = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (!dragging.current) return;
+    dragging.current = false;
     const i = Math.round(e.nativeEvent.contentOffset.x / width);
+    shownIndex.current = i;
     const issue = issues[Math.min(Math.max(i, 0), issues.length - 1)];
     if (issue && issue.id !== selectedId) onChange(issue.id);
   };
@@ -91,7 +101,18 @@ export function IssueSheet({ issues, selectedId, userLocation, onChange, onDetai
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         initialScrollIndex={index}
+        contentOffset={{ x: index * width, y: 0 }}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+        // initialScrollIndex can apply before the content is wide enough and clamp to 0 (seen on web):
+        // pin the opening page once the content can hold it.
+        onContentSizeChange={(w) => {
+          if (pinned.current || w < (shownIndex.current + 1) * width) return;
+          pinned.current = true;
+          listRef.current?.scrollToOffset({ offset: shownIndex.current * width, animated: false });
+        }}
+        onScrollBeginDrag={() => {
+          dragging.current = true;
+        }}
         onMomentumScrollEnd={onSettled}
         renderItem={({ item, index: i }) => (
           <View style={{ width }}>

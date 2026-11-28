@@ -34,6 +34,12 @@ Pinned look (user's reference, quoted: "soft off-white, thin geometric type, bla
 - Round 6 (user feedback: "too plain"): own camera screen (expo-camera), keyboard-aware form, in-screen
   bottom sheet (native formSheet rendered blank), Home hero = full-bleed map with liquid-glass controls,
   report button = emerald-tinted liquid-glass capsule.
+- Round 7: Home map runs under the status bar (fixed map behind the scroll view, glass chips just below
+  the status bar); the place chip opens a neighbourhood picker sheet (İl | İlçe field pair, search,
+  hairline list); analyzing = photo with a scan band + checklist; result = photo with a glass verdict
+  badge, flush rows, one "Tamam" (the "Takip et" button is gone: following is automatic); map pin opens
+  its own sheet page; Bildirimlerim rows carry a mini process line, joined issues ("Ben de gördüm")
+  are listed with your reports without a separate tag; filter = text tabs with counts on a hairline.
 
 ## Direction contract
 

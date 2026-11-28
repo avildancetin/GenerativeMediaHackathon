@@ -8,7 +8,7 @@ import { formatShortDate } from '@/lib/format';
 import { AppText } from './app-text';
 
 /** Index of the stage an issue is in: 0 reported, 1 reviewing, 2 crew on site, 3 resolved. */
-function stageOf(issue: Issue): number {
+export function stageOf(issue: Issue): number {
   return { open: 1, in_progress: 2, resolved: 3, dismissed: 1 }[issue.status];
 }
 

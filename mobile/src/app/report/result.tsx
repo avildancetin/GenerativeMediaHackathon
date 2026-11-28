@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
+import { Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
 import { PillButton } from '@/components/pill-button';
 import { SeverityDashes } from '@/components/severity-dashes';
@@ -40,21 +41,26 @@ export default function ResultScreen() {
       ? tr.result.merged.body(Math.max(1, issue.reportCount - 1))
       : tr.result.accepted.body;
 
-  const follow = () => {
+  const openIssue = () => {
     if (!issue) return close();
     exitReportFlow();
     router.push({ pathname: '/issue/[id]', params: { id: issue.id } });
   };
 
   const retake = () => router.replace('/report/camera');
+  const badge = rejected ? tr.result.badge.rejected : verdict === 'merged' ? tr.result.badge.merged : tr.result.badge.accepted;
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + Space[2] }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.markRow}>
-          <View style={[styles.mark, { backgroundColor: rejected ? Colors.red : Colors.ink }]}>
-            <Icon name={rejected ? 'close' : 'check'} size={26} color={Colors.onInk} />
-          </View>
+        <View style={styles.photoWrap}>
+          <Image source={report.photoUrl} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+          <Glass style={styles.badge}>
+            <View style={[styles.badgeMark, { backgroundColor: rejected ? Colors.red : Colors.action }]}>
+              <Icon name={rejected ? 'close' : 'check'} size={12} color={Colors.onAction} />
+            </View>
+            <AppText variant="label">{badge}</AppText>
+          </Glass>
         </View>
 
         <View style={styles.text}>
@@ -64,26 +70,11 @@ export default function ResultScreen() {
           </AppText>
         </View>
 
-        {rejected ? (
-          <Image source={report.photoUrl} style={styles.rejectedPhoto} contentFit="cover" />
-        ) : (
-          <View style={styles.ticket}>
-            <View style={styles.ticketHead}>
-              <Image source={report.photoUrl} style={styles.thumb} contentFit="cover" />
-              <View style={styles.ticketTitle}>
-                <AppText variant="headline">{categoryLabel(issue?.category ?? a.category)}</AppText>
-                <AppText variant="sub" muted numberOfLines={2}>
-                  {a.description}
-                </AppText>
-              </View>
-            </View>
-
-            <View style={styles.perforation}>
-              {Array.from({ length: 22 }).map((_, i) => (
-                <View key={i} style={styles.perfDash} />
-              ))}
-            </View>
-
+        {rejected ? null : (
+          <View>
+            <Row label={tr.result.category}>
+              <AppText variant="bodyMedium">{categoryLabel(issue?.category ?? a.category)}</AppText>
+            </Row>
             <Row label={tr.result.severity}>
               <View style={styles.inline}>
                 <SeverityDashes severity={a.severity} />
@@ -102,20 +93,30 @@ export default function ResultScreen() {
         )}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + Space[2] }]}>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + Space[1] }]}>
         {rejected ? (
           <>
             <PillButton label={tr.result.retake} icon="camera" variant="action" onPress={retake} />
-            <PillButton label={tr.result.cancel} variant="quiet" onPress={close} />
+            <TextLink label={tr.result.cancel} onPress={close} />
           </>
         ) : (
           <>
-            <PillButton label={tr.result.follow} variant="ink" onPress={follow} />
-            <PillButton label={tr.result.done} variant="quiet" onPress={close} />
+            <PillButton label={tr.result.done} variant="ink" onPress={close} />
+            <TextLink label={tr.result.openIssue} onPress={openIssue} />
           </>
         )}
       </View>
     </View>
+  );
+}
+
+function TextLink({ label, onPress }: { label: string; onPress(): void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" hitSlop={8} style={styles.link}>
+      <AppText variant="label" color={Colors.muted}>
+        {label}
+      </AppText>
+    </Pressable>
   );
 }
 
@@ -134,20 +135,15 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.ground },
   center: { alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: Gutter, paddingBottom: Space[4], gap: Space[3] },
-  markRow: { flexDirection: 'row', alignItems: 'center', gap: Space[1.5] },
-  trackingValue: { alignItems: 'flex-end', gap: 2 },
-  tabular: { fontVariant: ['tabular-nums'] },
-  mark: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  photoWrap: { width: '100%', aspectRatio: 4 / 3, borderRadius: Radius.hero, overflow: 'hidden', backgroundColor: Colors.sunken },
+  badge: { position: 'absolute', top: Space[1.5], left: Space[1.5], flexDirection: 'row', alignItems: 'center', gap: Space[1], height: 40, paddingHorizontal: Space[1.5], borderRadius: Radius.pill, overflow: 'hidden' },
+  badgeMark: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   text: { gap: Space[1] },
-  rejectedPhoto: { width: '100%', aspectRatio: 4 / 3, borderRadius: Radius.hero, backgroundColor: Colors.sunken, opacity: 0.85 },
-  ticket: { backgroundColor: Colors.surface, borderRadius: Radius.panel, paddingHorizontal: Space[2.5], paddingTop: Space[1], paddingBottom: Space[0.5] },
-  ticketHead: { flexDirection: 'row', gap: Space[2], alignItems: 'center', paddingVertical: Space[1.5] },
-  thumb: { width: 64, height: 64, borderRadius: Radius.tile, backgroundColor: Colors.sunken },
-  ticketTitle: { flex: 1, gap: 2 },
-  perforation: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: Space[1] },
-  perfDash: { width: 6, height: 2, borderRadius: 1, backgroundColor: Colors.hairline },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 52 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 56 },
   rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.hairline },
   inline: { flexDirection: 'row', alignItems: 'center', gap: Space[1] },
-  footer: { paddingHorizontal: Gutter, paddingTop: Space[1.5], gap: Space[1] },
+  trackingValue: { alignItems: 'flex-end', gap: 2 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  footer: { paddingHorizontal: Gutter, paddingTop: Space[1.5], gap: Space[0.5], alignItems: 'stretch' },
+  link: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: Space[2] },
 });

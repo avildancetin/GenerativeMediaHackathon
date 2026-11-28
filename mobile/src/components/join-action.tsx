@@ -20,9 +20,11 @@ export function JoinAction({ state, onJoin, size = 'large' }: { state: JoinState
         <View style={styles.check}>
           <Icon name="check" size={14} color={Colors.onAction} />
         </View>
-        <AppText variant="label" numberOfLines={1}>
+        <AppText variant="label" numberOfLines={1} style={styles.doneText}>
           {state === 'mine' ? tr.issue.reportedByYou : tr.issue.joined}
         </AppText>
+        {/* Mirror of the check's width, so the text sits in the true centre of the pill. */}
+        <View style={styles.checkSpacer} />
       </View>
     );
   }
@@ -39,7 +41,9 @@ export function JoinAction({ state, onJoin, size = 'large' }: { state: JoinState
 }
 
 const styles = StyleSheet.create({
-  done: { flexDirection: 'row', alignItems: 'center', gap: Space[1], minHeight: 56, paddingHorizontal: Space[2], borderRadius: Radius.pill, backgroundColor: Colors.actionSoft },
+  done: { flexDirection: 'row', alignItems: 'center', gap: Space[1], minHeight: 56, alignSelf: 'stretch', paddingHorizontal: Space[2], borderRadius: Radius.pill, backgroundColor: Colors.actionSoft },
   doneSmall: { minHeight: 44 },
+  doneText: { flex: 1, textAlign: 'center' },
+  checkSpacer: { width: 24 },
   check: { width: 24, height: 24, borderRadius: 12, backgroundColor: Colors.action, alignItems: 'center', justifyContent: 'center' },
 });

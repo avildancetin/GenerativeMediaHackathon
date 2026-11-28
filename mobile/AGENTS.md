@@ -23,8 +23,13 @@ The app should feel like a **trustworthy public service**, not a game.
 - Map: flat camera, pins only; a pin opens `components/map/issue-sheet.tsx`, an in-screen bottom sheet
   (half height, drag down to close, swipe sideways to page; the map follows). Native formSheet was
   tried and rendered blank in Expo Go: do not switch back without testing on device.
-- Home: full-bleed hero map (`components/map/hero-map.tsx`) fading into the page, count as headline.
-- "Ben de gördüm" joins without a photo (`hooks/use-join-issue.ts`, proposed confirm endpoint).
+- Home: the hero map (`components/map/hero-map.tsx`) is fixed behind the scroll view and runs under the
+  status bar; the page scrolls up over it. The glass place chip opens `components/place-picker.tsx`
+  (İl | İlçe fields, search, neighbourhood list; demo data in `lib/locations.ts`, choice in `lib/place.ts`).
+- "Ben de gördüm" joins without a photo (`hooks/use-join-issue.ts`, proposed confirm endpoint). Joined
+  issues are stored with a timestamp (`lib/my-reports.ts`) and listed in Bildirimlerim like own reports.
+- Result screen has a single "Tamam" (plus "Bildirimi aç"): following is automatic, no "Takip et".
+- Bottom sheets that must cover the tab bar use `components/sheet-modal.tsx` (RN Modal + drag to close).
 
 - Ground `#F3F2EF`, ink `#141414`, hairline-separated lists, no card grids, no nested boxes.
 - **Report entry**: emerald-tinted liquid-glass "Bildir" capsule top-right of Home, Map and Bildirimlerim
@@ -44,13 +49,13 @@ The app should feel like a **trustworthy public service**, not a game.
 
 | Route | File | Screen |
 | ----- | ---- | ------ |
-| `/` (tab) | `src/app/(tabs)/index.tsx` | Ana sayfa: place, map card of open issues, nearby issues, my recent reports |
+| `/` (tab) | `src/app/(tabs)/index.tsx` | Ana sayfa: hero map under the status bar, place picker, open count, nearby issues, my recent reports |
 | `/map` (tab) | `src/app/(tabs)/map.tsx` | Harita: public map; a pin opens the issue bottom sheet |
-| `/reports` (tab) | `src/app/(tabs)/reports.tsx` | Bildirimlerim: my reports with status |
+| `/reports` (tab) | `src/app/(tabs)/reports.tsx` | Bildirimlerim: my reports and joined issues, filter tabs with counts, mini process line per row |
 | `/report/camera` | `src/app/report/camera.tsx` | Our camera (first step of every report) |
 | `/report` | `src/app/report/index.tsx` | Report form with the photo in place |
-| `/report/analyzing` | `src/app/report/analyzing.tsx` | Submits and shows the four pipeline stages on the centre line |
-| `/report/result` | `src/app/report/result.tsx` | Verdict + ticket (tracking number, severity) |
+| `/report/analyzing` | `src/app/report/analyzing.tsx` | Submits; photo with scan band and a four-step checklist |
+| `/report/result` | `src/app/report/result.tsx` | Photo with verdict badge, rows (issue, severity, tracking number), "Tamam" |
 | `/issue/[id]` | `src/app/issue/[id].tsx` | Issue detail: photo, title, severity, process tracker, details; "Ben de gördüm" joins without a photo (hidden on own issue) |
 
 Report hand-off state: `src/lib/report-session.ts`. "My reports" ids are kept on device (`src/lib/my-reports.ts`)

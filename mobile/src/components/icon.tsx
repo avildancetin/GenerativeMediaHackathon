@@ -16,6 +16,8 @@ const ICONS = {
   locate: { ios: 'location.fill', android: 'my_location', web: 'my_location' },
   directions: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
   close: { ios: 'xmark', android: 'close', web: 'close' },
+  search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
+  chevronDown: { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' },
   chevron: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
   check: { ios: 'checkmark', android: 'check', web: 'check' },
   retry: { ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' },

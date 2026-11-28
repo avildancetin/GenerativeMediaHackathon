@@ -4,14 +4,12 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
-import { IssueRow } from '@/components/issue-row';
+import { MyReportRow } from '@/components/my-report-row';
 import { ReportButton } from '@/components/report-button';
-import { Segmented } from '@/components/segmented';
-import { StatusLabel } from '@/components/status-label';
+import { FilterTabs } from '@/components/filter-tabs';
 import { Colors, Gutter, Radius, Space } from '@/constants/theme';
 import { useMyReports } from '@/hooks/use-my-reports';
-import { categoryLabel, tr } from '@/i18n/tr';
-import { formatShortDate, trackingNumber } from '@/lib/format';
+import { tr } from '@/i18n/tr';
 
 type Filter = 'all' | 'open' | 'resolved';
 
@@ -20,12 +18,16 @@ export default function ReportsScreen() {
   const { data, loading, error } = useMyReports();
   const [filter, setFilter] = useState<Filter>('all');
 
-  const items = useMemo(() => {
+  const groups = useMemo(() => {
     const all = data?.items ?? [];
-    if (filter === 'open') return all.filter((x) => x.issue && (x.issue.status === 'open' || x.issue.status === 'in_progress'));
-    if (filter === 'resolved') return all.filter((x) => x.issue?.status === 'resolved');
-    return all;
-  }, [data, filter]);
+    return {
+      all,
+      open: all.filter((x) => x.issue && (x.issue.status === 'open' || x.issue.status === 'in_progress')),
+      resolved: all.filter((x) => x.issue?.status === 'resolved'),
+    };
+  }, [data]);
+  const items = groups[filter];
+  const resolvedCount = groups.resolved.length;
 
   const none = data && data.items.length === 0;
 
@@ -33,9 +35,14 @@ export default function ReportsScreen() {
     <SafeAreaView style={styles.root} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <AppText variant="display" style={styles.headerTitle}>
-            {tr.reports.title}
-          </AppText>
+          <View style={styles.headerTitle}>
+            <AppText variant="display">{tr.reports.title}</AppText>
+            {data && data.items.length > 0 ? (
+              <AppText variant="sub" muted>
+                {tr.reports.summary(data.items.length, resolvedCount)}
+              </AppText>
+            ) : null}
+          </View>
           <ReportButton />
         </View>
 
@@ -43,22 +50,18 @@ export default function ReportsScreen() {
           <EmptyReports />
         ) : (
           <>
-            <Segmented<Filter>
+            <FilterTabs<Filter>
               value={filter}
-              onChange={(v: Filter) => setFilter(v)}
-              options={(['all', 'open', 'resolved'] as const).map((v) => ({ value: v, label: tr.reports.filters[v] }))}
+              onChange={setFilter}
+              options={(['all', 'open', 'resolved'] as const).map((v) => ({ value: v, label: tr.reports.filters[v], count: groups[v].length }))}
             />
             <View>
-              {items.map(({ report, issue }, i) => (
-                <IssueRow
-                  key={report.id}
-                  category={issue?.category ?? report.analysis.category}
-                  photoUrl={report.photoUrl}
-                  title={categoryLabel(issue?.category ?? report.analysis.category)}
-                  meta={`${trackingNumber(report.id)} · ${formatShortDate(report.createdAt)}`}
-                  trailing={<StatusLabel status={issue ? issue.status : 'rejected'} />}
+              {items.map((item, i) => (
+                <MyReportRow
+                  key={item.key}
+                  item={item}
                   divider={i < items.length - 1}
-                  onPress={issue ? () => router.push({ pathname: '/issue/[id]', params: { id: issue.id } }) : undefined}
+                  onPress={item.issue ? () => router.push({ pathname: '/issue/[id]', params: { id: item.issue!.id } }) : undefined}
                 />
               ))}
               {data && items.length === 0 ? <AppText muted>{tr.reports.emptyFilter}</AppText> : null}
