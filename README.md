@@ -160,6 +160,6 @@ on our own photos with `npm run bench` and `npm run consistency` in `backend/`.
 
 ## Team
 
-- Vildan: backend, fal pipeline, API contract
-- Barış: municipality dashboard
+- Ayşe Vildan Çetin: backend, fal pipeline, API contract
+- Barış Nuri Kavafoğlu: municipality dashboard
 - Kamil Berkay Çetin: citizen mobile app
