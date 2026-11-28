@@ -25,6 +25,8 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | POST   | `/api/auth/logout`           | mobile, dashboard| – (bearer token)                 | `{ ok: true }`, revokes that token only |
 | GET    | `/api/auth/me`               | mobile, dashboard| – (bearer token)                 | `{ user: User }`       |
 | PATCH  | `/api/auth/me`               | mobile, dashboard| `{ displayName? }` or `{ currentPassword, newPassword }` | `{ user }`; a password change returns a new `AuthResponse` and logs out other devices |
+| POST   | `/api/push/register`         | mobile           | `{ expoPushToken, reporterId? }` | `{ ok: true, reporterId }`; logged in ⇒ tied to the account |
+| POST   | `/api/push/unregister`       | mobile           | `{ expoPushToken }`              | `{ ok: true }`         |
 | GET    | `/api/admin/users`           | dashboard (**admin**) | query: `role`               | `{ users: User[] }`    |
 | POST   | `/api/admin/users`           | dashboard (**admin**) | `{ email, password, displayName, role }` | `{ user }` (201) |
 | PATCH  | `/api/admin/users/:id`       | dashboard (**admin**) | `{ role?, displayName? }`   | `{ user }`; a role change logs that user out |
@@ -122,10 +124,18 @@ interface Issue {
   description: string;
   coverPhotoUrl: string;
   fixPreviewUrl?: string;      // optional generated "after repair" image
+  statusHistory: StatusChange[]; // oldest first; see "Status history and push notifications"
   reportIds: string[];
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
+}
+
+interface StatusChange {
+  from: IssueStatus | null;    // null for the creation entry
+  to: IssueStatus;
+  at: string;
+  by: { id: string; displayName: string } | null;   // null = system (the AI pipeline opened it)
 }
 
 interface SubmitReportResponse {
@@ -202,6 +212,23 @@ send `Authorization: Bearer <token>` on every request. Store it in `SecureStore`
 
 The CSV export is a file download, so fetch it with the token and save the blob (a plain link
 cannot send the header).
+
+## Status history and push notifications
+
+Staff move an issue with `PATCH /api/issues/:id`: `open` → `in_progress` (İşlemde) → `resolved`
+(Çözüldü), or `dismissed` (Geçersiz: staff found the report invalid). Every real change is appended
+to `issue.statusHistory` with the staff member and time; sending the current status again changes
+nothing. Show the history as a timeline on the issue detail page.
+
+When an issue moves to `in_progress`, `resolved` or `dismissed`, every citizen who reported it gets
+an Expo push notification in Turkish, e.g. *"Sorun çözüldü ✅ — Bildirdiğiniz sorun (çukur) çözüldü.
+Teşekkürler, +20 puan kazandınız!"*. The notification's `data` is
+`{ type: 'issue.status', issueId, status }`, so a tap can open that issue.
+
+**Mobile setup:** `npx expo install expo-notifications expo-device`, ask for permission, get the token
+with `Notifications.getExpoPushTokenAsync({ projectId })` and send it to `POST /api/push/register`
+(with `reporterId` = device id when not logged in). Register again after login (moves the token to
+the account) and call `POST /api/push/unregister` on logout. Push only works on a real device.
 
 ## Realtime events
 

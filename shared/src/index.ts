@@ -133,10 +133,18 @@ export interface Issue {
   description: string;
   coverPhotoUrl: string;
   fixPreviewUrl?: string; // optional generated "after repair" image
+  statusHistory: StatusChange[]; // oldest first
   reportIds: string[];
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
+}
+
+export interface StatusChange {
+  from: IssueStatus | null; // null for the creation entry
+  to: IssueStatus;
+  at: string;
+  by: { id: string; displayName: string } | null; // null = system (AI pipeline)
 }
 
 export interface SubmitReportResponse {
@@ -217,6 +225,23 @@ export interface CreateUserRequest {
   password: string;
   displayName: string;
   role: UserRole;
+}
+
+// ---------------------------------------------------------------- push notifications (Expo)
+
+export interface PushRegistration {
+  expoPushToken: string; // "ExponentPushToken[…]"
+  reporterId: string; // user id when logged in, otherwise the device reporterId
+}
+export interface PushRegisterRequest {
+  expoPushToken: string;
+  reporterId?: string; // required when not logged in
+}
+/** `data` payload of every status notification. */
+export interface IssueStatusPushData {
+  type: 'issue.status';
+  issueId: string;
+  status: IssueStatus;
 }
 
 // ---------------------------------------------------------------- analytics (staff)
