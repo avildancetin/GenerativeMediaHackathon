@@ -7,6 +7,8 @@ import { IssueMap, MapLegend, type MapInsets } from './components/IssueMap';
 import { DRAWER_WIDTH, IssueDrawer } from './components/IssueDrawer';
 import { applyFilters, DEFAULT_FILTERS, sortIssues, type FilterState, type Sort } from './lib/filters';
 import { CATEGORY_IDS } from './types/contract';
+import { LoginScreen } from './components/LoginScreen';
+import { loadSession, signOut, type Session } from './auth/session';
 
 const GAP = 16;
 const LIST_WIDTH = 640;
@@ -19,6 +21,21 @@ function countActiveFilters(f: FilterState): number {
 }
 
 export default function App() {
+  const [session, setSession] = useState<Session | null>(() => loadSession());
+  if (!session) return <LoginScreen onSignedIn={setSession} />;
+  return (
+    <Console
+      session={session}
+      onSignOut={() => {
+        signOut();
+        setSession(null);
+      }}
+    />
+  );
+}
+
+/** The signed-in console. Data loading and polling start only once this mounts. */
+function Console({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
   const { api, connection, issues, stats, error, lastUpdated, freshIds, setStatus, setSeverity, dismiss } = useDashboard();
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [sort, setSort] = useState<Sort>({ key: 'priority', dir: -1 });
@@ -87,6 +104,8 @@ export default function App() {
         connection={connection}
         error={error}
         lastUpdated={lastUpdated}
+        session={session}
+        onSignOut={onSignOut}
       />
 
       <main className="relative min-w-0 flex-1">
