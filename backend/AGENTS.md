@@ -32,6 +32,7 @@ Owner: **Person 1**. Read the root `AGENTS.md` first. Only edit files inside `ba
 | `npm run seed` | replace `data/db.json` with 30 demo issues around Beşiktaş (set `PUBLIC_URL` first) |
 | `npm run smoke` | in-process check of every endpoint against a temp data dir |
 | `npm run bench -- <folder> [m1,m2]` | compare vision models on our prompt + photos (needs `FAL_KEY`) |
+| `npm run consistency -- <folder> [runs]` | run each photo several times; how stable are category and severity (needs `FAL_KEY`) |
 | `npm run typecheck` | `tsc --noEmit` |
 
 ## Language

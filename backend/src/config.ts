@@ -53,6 +53,9 @@ export const config = {
     'google/gemini-2.5-flash': { input: 0.3, output: 2.5 },
   } as Record<string, { input: number; output: number }>,
 
+  /** fal account limit on simultaneous model requests (measured on our key: 2). Extra calls queue. */
+  falMaxConcurrency: Math.max(1, num('FAL_MAX_CONCURRENCY', 2)),
+
   pipeline: {
     dedupeRadiusM: num('DEDUPE_RADIUS_M', 40),
     /** Max candidate issues sent to the visual dedupe call. */

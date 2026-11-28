@@ -8,7 +8,8 @@
     "seed": "tsx scripts/seed.ts",
     "typecheck": "tsc --noEmit",
     "smoke": "tsx scripts/smoke.ts",
-    "bench": "tsx scripts/bench.ts"
+    "bench": "tsx scripts/bench.ts",
+    "consistency": "tsx scripts/consistency.ts"
   },
   "license": "MIT",
   "dependencies": {

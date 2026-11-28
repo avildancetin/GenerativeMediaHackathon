@@ -36,12 +36,23 @@ Categories:
 - graffiti: graffiti or vandalism on public property
 - other: a real public-space problem that fits none of the above
 
-Severity rubric:
+Severity rubric (general):
 1 cosmetic, no impact
 2 minor, no risk
 3 noticeable, affects comfort or appearance
 4 can damage vehicles or trip pedestrians
-5 immediate danger to people or vehicles (deep hole in a traffic lane, open manhole, tree blocking the road, exposed wiring)
+5 immediate danger to people or vehicles
+
+Severity anchors per category. Pick the level whose condition is CLEARLY visible in the photo; if torn between two levels, choose the lower one unless the higher condition is plainly shown:
+- pothole: 2 surface cracks or wear only, no real hole. 3 small or shallow hole, or a hole at the road edge, gutter or parking strip outside the wheel path. 4 hole in a driving lane or wheel path, wide (roughly a hand span or more) or deep enough to damage a tyre; several such holes. 5 road collapse or sinkhole, exposed pipes or ground under the asphalt, a hole that could swallow a wheel, or the road is blocked or fenced off because of it.
+- sidewalk: 2 cosmetic cracks. 3 uneven or loose slabs. 4 raised edges, holes or missing slabs a pedestrian can trip on; a missing ramp at a crossing. 5 open hole or collapse on the walking path.
+- drainage: 2 small puddle. 3 standing water or a blocked drain that people and cars can still pass. 4 water covering part of a lane or the sidewalk, or a blocked drain already causing flooding. 5 road or sidewalk flooded and impassable, vehicles stuck or water up to wheel height.
+- streetlight: 3 a light that is off or broken. 4 pole damaged or leaning, or several lights out on the same street. 5 exposed wiring, open electrical panel, or a pole about to fall.
+- road_sign: 2 dirty or slightly faded. 3 faded markings or a bent but readable sign. 4 a stop, yield or crossing sign missing, turned away or unreadable at a junction; zebra crossing barely visible. 5 traffic light out or knocked down at a junction, or a sign lying in the roadway.
+- fallen_tree: 3 fallen tree or branches on grass or a verge, not blocking any path. 4 blocking a sidewalk, bike path or part of a lane, or a tree that is being cleared but still in the way. 5 blocking a traffic lane, lying on vehicles, buildings or power lines, or a cracked tree about to fall onto a road.
+- garbage: 2 litter or an overflowing bin. 3 a dumped pile next to bins or on a verge. 4 dumped waste blocking a sidewalk or path, or hazardous waste (chemicals, needles, asbestos, dead animals).
+- graffiti: 1 small tag. 2 large graffiti on a wall or shelter. 3 offensive content, or graffiti covering a road sign or safety information.
+- other: use the general rubric.
 
 Rules:
 - Judge only what is visible. Use the citizen note as context, but if it contradicts the photo, trust the photo.
