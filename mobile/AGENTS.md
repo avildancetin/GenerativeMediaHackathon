@@ -179,7 +179,12 @@ markdown) or the index at `https://docs.expo.dev/llms.txt`.
   stable `initialCamera` (state) and stable handlers (`useCallback`, latest state via a ref). A parent
   update per region change (count chip, pin lift) used to reach the native map mid-gesture.
 - Do one-time map work in `onMapReady` behind a ref. The report pin step has no swipe-back gesture
-  (iOS 26 content swipe competes with horizontal drags on the map).
+  (iOS 26 content swipe competes with horizontal drags on the map). `PinMap` is built like `IssueMap`
+  (which pans fine): stable initial camera, `onRegionChangeComplete` only; the pin lift comes from
+  `onTouchStart` on a wrapper View, which observes touches without claiming them.
+- The stored session is checked at launch (`verifySession()`, GET /api/auth/me): a token the backend
+  does not know (e.g. made in mock mode) is dropped. A failed submit says why (401 → sign in,
+  403 without a name → name step, other 4xx → the backend's message).
 - `lib/push.ts` loads expo-notifications lazily (never at module load): the root layout imports it,
   and a native module failing there leaves Expo Router with no initial state at launch.
 

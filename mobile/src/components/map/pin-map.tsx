@@ -1,5 +1,5 @@
 import { memo, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import MapView from 'react-native-maps';
 
 import type { GeoPoint } from '@/api/types';
@@ -31,10 +31,23 @@ export const PinMap = memo(function PinMap({ ref, initial, onMoveStart, onSettle
   const map = useRef<MapView>(null);
   const moving = useRef(false);
   const settled = useRef<GeoPoint | null>(null);
-  const placed = useRef(false);
   // Fixed once: react-native-maps re-sends `initialRegion` on every render, which snapped the map
   // back to the start whenever this screen re-rendered (the pin could not be moved).
   const [start] = useState(() => streetCamera(initial, ZOOM));
+
+  const startMove = () => {
+    if (moving.current) return;
+    moving.current = true;
+    onMoveStart();
+  };
+  // A tap that does not move the map ends with no region change: put the pin back down.
+  const endTouch = () => {
+    setTimeout(() => {
+      if (!moving.current || !settled.current) return;
+      moving.current = false;
+      onSettle(settled.current);
+    }, 700);
+  };
 
   useImperativeHandle(ref, () => ({
     recenter(p) {
@@ -42,43 +55,33 @@ export const PinMap = memo(function PinMap({ ref, initial, onMoveStart, onSettle
     },
   }));
 
+  // Built like the Harita tab's map, which pans and zooms fine: a stable initial camera, only
+  // onRegionChangeComplete from the map. The pin lift starts from a touch the wrapper only observes
+  // (onTouchStart claims nothing, the map keeps every gesture).
   return (
-    <MapView
-      ref={map}
-      style={StyleSheet.absoluteFill}
-      initialCamera={start}
-      onMapReady={() => {
-        // Apple Maps reports "ready" again whenever new tiles finish loading (after every pan):
-        // set the start camera only the first time, or the map snaps back under the citizen's finger.
-        if (placed.current) return;
-        placed.current = true;
-        map.current?.setCamera(start);
-      }}
-      mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
-      userInterfaceStyle="light"
-      showsUserLocation
-      showsMyLocationButton={false}
-      showsCompass={false}
-      showsPointsOfInterests={false}
-      showsBuildings={false}
-      toolbarEnabled={false}
-      rotateEnabled={false}
-      pitchEnabled={false}
-      onRegionChange={(r) => {
-        if (moving.current) return;
-        const p = { lat: r.latitude, lng: r.longitude };
-        if (settled.current && distanceMeters(settled.current, p) < JITTER_M) return;
-        moving.current = true;
-        onMoveStart();
-      }}
-      onRegionChangeComplete={(r) => {
-        const p = { lat: r.latitude, lng: r.longitude };
-        const moved = !settled.current || distanceMeters(settled.current, p) >= JITTER_M;
-        if (!moving.current && !moved) return;
-        moving.current = false;
-        if (moved) settled.current = p;
-        onSettle(settled.current ?? p);
-      }}
-    />
+    <View style={StyleSheet.absoluteFill} onTouchStart={startMove} onTouchEnd={endTouch} onTouchCancel={endTouch}>
+      <MapView
+        ref={map}
+        style={StyleSheet.absoluteFill}
+        initialCamera={start}
+        mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
+        userInterfaceStyle="light"
+        showsUserLocation
+        showsMyLocationButton={false}
+        showsCompass={false}
+        showsPointsOfInterests={false}
+        showsBuildings={false}
+        toolbarEnabled={false}
+        rotateEnabled={false}
+        onRegionChangeComplete={(r) => {
+          const p = { lat: r.latitude, lng: r.longitude };
+          const moved = !settled.current || distanceMeters(settled.current, p) >= JITTER_M;
+          if (!moving.current && !moved) return;
+          moving.current = false;
+          if (moved) settled.current = p;
+          onSettle(settled.current ?? p);
+        }}
+      />
+    </View>
   );
 });

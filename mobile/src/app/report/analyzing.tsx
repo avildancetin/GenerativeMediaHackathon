@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { api } from '@/api';
+import { api, ApiError } from '@/api';
 import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
 import { PillButton } from '@/components/pill-button';
@@ -12,9 +12,29 @@ import { Colors, Gutter, Radius, Space } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
 import { rememberReport } from '@/lib/my-reports';
 import { reportSession } from '@/lib/report-session';
-import { getActiveReporterId } from '@/lib/auth';
+import { authStore, getActiveReporterId } from '@/lib/auth';
 
 const STEP_MS = 650;
+
+type Failure = { kind: 'auth' | 'name' | 'other'; message: string };
+
+/**
+ * What went wrong, in words the citizen can act on. 401: the stored session is not valid on this
+ * backend (e.g. made in mock mode): drop it and offer sign-in. 403 without a name: the name step.
+ * Other 4xx: the backend's own Turkish message. Anything else: the connection line.
+ */
+async function describeFailure(e: unknown): Promise<Failure> {
+  if (e instanceof ApiError) {
+    if (e.status === 401) {
+      await authStore.signOut();
+      return { kind: 'auth', message: tr.analyzing.sessionExpired };
+    }
+    if (e.status === 403 && !authStore.get()?.user.displayName.trim()) return { kind: 'name', message: tr.analyzing.nameMissing };
+    if (e.status >= 400 && e.status < 500 && e.message) return { kind: 'other', message: e.message };
+  }
+  console.warn('[report] submit failed:', e instanceof Error ? e.message : e);
+  return { kind: 'other', message: tr.analyzing.failed };
+}
 
 /**
  * İnceleniyor: the request is synchronous, so the four stages advance on a timer while it runs,
@@ -25,6 +45,7 @@ export default function AnalyzingScreen() {
   const draft = reportSession.draft();
   const [step, setStep] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<Failure | null>(null);
   const [attempt, setAttempt] = useState(0);
   const done = useRef(false);
 
@@ -36,6 +57,7 @@ export default function AnalyzingScreen() {
     let cancelled = false;
     done.current = false;
     setFailed(false);
+    setFailure(null);
     setStep(0);
 
     const timer = setInterval(() => setStep((s) => (done.current ? s : Math.min(s + 1, 3))), STEP_MS);
@@ -55,8 +77,10 @@ export default function AnalyzingScreen() {
         reportSession.setResult(res);
         await rememberReport(res.report.id);
         setTimeout(() => !cancelled && router.replace('/report/result'), 350);
-      } catch {
-        if (!cancelled) setFailed(true);
+      } catch (e) {
+        if (cancelled) return;
+        setFailure(await describeFailure(e));
+        setFailed(true);
       } finally {
         clearInterval(timer);
       }
@@ -78,7 +102,7 @@ export default function AnalyzingScreen() {
       <View style={styles.text}>
         <AppText variant="display">{failed ? tr.analyzing.failedTitle : tr.analyzing.title}</AppText>
         <AppText variant="body" muted>
-          {failed ? tr.analyzing.failed : tr.analyzing.body}
+          {failed ? (failure?.message ?? tr.analyzing.failed) : tr.analyzing.body}
         </AppText>
       </View>
 
@@ -108,6 +132,11 @@ export default function AnalyzingScreen() {
 
       {failed ? (
         <View style={styles.actions}>
+          {failure?.kind === 'auth' ? (
+            <PillButton label={tr.analyzing.signIn} variant="ink" onPress={() => router.push('/auth')} />
+          ) : failure?.kind === 'name' ? (
+            <PillButton label={tr.analyzing.addName} variant="ink" onPress={() => router.push('/auth/name')} />
+          ) : null}
           <PillButton label={tr.analyzing.retry} icon="retry" variant="action" onPress={() => setAttempt((a) => a + 1)} />
           <PillButton label={tr.analyzing.back} variant="quiet" onPress={() => router.back()} />
         </View>

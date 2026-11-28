@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { Colors, Fonts } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
 import { authStore } from '@/lib/auth';
+import { verifySession } from '@/lib/auth-flow';
 import { useLiveConnection } from '@/lib/live';
 import { usePushNotifications } from '@/lib/push';
 
@@ -41,7 +42,10 @@ export default function RootLayout() {
   // The session must be read before the first screen asks who the reporter is.
   const [sessionLoaded, setSessionLoaded] = useState(authStore.isLoaded());
   useEffect(() => {
-    void authStore.load().then(() => setSessionLoaded(true));
+    void authStore.load().then(() => {
+      setSessionLoaded(true);
+      void verifySession();
+    });
   }, []);
   const ready = (loaded || error !== null) && sessionLoaded;
   useLiveConnection();

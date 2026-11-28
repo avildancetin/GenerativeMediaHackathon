@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
 
+import { api } from '@/api';
 import { ApiError } from '@/api/http';
+import { config } from '@/lib/config';
 import { authStore, canAct } from '@/lib/auth';
 
 /** Phone input "532 123 45 67" (any spacing, optional leading 0 / +90) → "+905321234567", or null. */
@@ -50,4 +52,20 @@ export function requireCitizen(reason: AuthReason): boolean {
 export function authErrorText(e: unknown, generic: string, own: number[] = [400, 410, 422, 429]): string {
   if (e instanceof ApiError) return own.includes(e.status) ? e.message : generic;
   return e instanceof Error && e.message ? e.message : generic; // mock mode
+}
+
+/**
+ * At launch, check the stored session with the backend (GET /api/auth/me). A token it does not know
+ * (made in mock mode, expired, revoked) is dropped, so the app asks for sign-in instead of failing
+ * on the first report; a valid one refreshes the user (name changes from another device).
+ */
+export async function verifySession(): Promise<void> {
+  if (config.useMock || !authStore.get()) return;
+  try {
+    const { user } = await api.me();
+    await authStore.updateUser(user);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) await authStore.signOut();
+    // Offline or server down: keep the session, the next request decides.
+  }
 }
