@@ -109,7 +109,10 @@ export interface StatusChange {
 
 // ---- Accounts (staff login). Contract: "Accounts".
 
-export type UserRole = 'citizen' | 'staff' | 'admin';
+export type UserRole = 'citizen' | 'staff' | 'coordinator' | 'admin';
+
+/** Turkish role labels (contract ROLE_TR). One admin (the software owner) > coordinators > staff. */
+export const ROLE_TR: Record<UserRole, string> = { citizen: 'Vatandaş', staff: 'Personel', coordinator: 'Koordinatör', admin: 'Yönetici' };
 
 export interface User {
   id: string;

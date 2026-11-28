@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Activity, Keyboard, LayoutList, LogOut, MapPinned, SlidersHorizontal, UserRound } from 'lucide-react';
 import { API_URL, type Connection } from '../api/client';
-import type { Stats } from '../types/contract';
+import { ROLE_TR, type Stats } from '../types/contract';
 import { initials, type Session } from '../auth/session';
 import { formatAgo, formatDateTime, formatMs, formatNumber, formatUsd, percent } from '../lib/format';
 import { card, secondaryButton } from '../lib/ui';
@@ -110,6 +110,7 @@ export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, o
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{session.name}</span>
                 <span className="block truncate text-[12px] text-ink-3">{session.email}</span>
+                {session.role && <span className="mt-1 inline-block rounded-full bg-hover px-2 py-0.5 text-[11px] font-semibold text-ink-2">{ROLE_TR[session.role]}</span>}
               </span>
             </div>
             <p className="m-0 mt-3 text-[11.5px] text-ink-3">Oturum açıldı: {formatDateTime(session.signedInAt)}</p>

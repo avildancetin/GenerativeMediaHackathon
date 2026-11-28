@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { MapContainer, TileLayer } from 'react-leaflet';
-import { ArrowRight, Eye, EyeOff, Layers, Loader2, Lock, Mail, MapPinned, Send, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Layers, Loader2, Lock, Mail, MapPinned, ShieldCheck } from 'lucide-react';
 import { backendAvailable } from '../api/client';
 import { EMAIL_PATTERN, signIn, type Session } from '../auth/session';
 import { card, primaryButton } from '../lib/ui';
@@ -8,7 +8,6 @@ import { card, primaryButton } from '../lib/ui';
 const FEATURES = [
   { icon: ShieldCheck, title: 'AI ile doğrulanmış ihbarlar', text: 'Her fotoğraf kontrol edilir, kategorisi ve önemi saniyeler içinde belirlenir.' },
   { icon: Layers, title: 'Kopyalar otomatik birleşir', text: 'Aynı sorunun on ihbarı tek bir iş kaydına dönüşür.' },
-  { icon: Send, title: 'Vatandaşa tek tıkla dönüş', text: 'Onarım fotoğrafı, ihbar eden herkese gider.' },
 ];
 
 const field =
@@ -189,7 +188,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (s: Session) => void }
               <p className="m-0 mt-6 border-t border-line pt-4 text-[11.5px] leading-relaxed text-ink-3">
                 {backend === false
                   ? 'Demo sürümü (sunucu kapalı, test verisi): geçerli formatta herhangi bir e-posta ve şifreyle giriş yapabilirsiniz.'
-                  : 'Personel ve yönetici hesapları belediye yöneticisi tarafından açılır. Vatandaşlar mobil uygulamaya telefon numarasıyla girer.'}
+                  : 'Koordinatör ve personel hesapları yönetici tarafından açılır. Vatandaşlar mobil uygulamaya telefon numarasıyla girer.'}
               </p>
             </form>
           </div>
