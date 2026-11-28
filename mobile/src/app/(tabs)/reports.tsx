@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
+import { SkeletonList } from '@/components/skeleton';
 import { MyReportRow } from '@/components/my-report-row';
 import { useTabBarSpace } from '@/components/app-tabs';
 import { PillButton } from '@/components/pill-button';
@@ -62,7 +63,7 @@ export default function ReportsScreen() {
                 />
               ))}
               {data && items.length === 0 ? <AppText muted>{tr.reports.emptyFilter}</AppText> : null}
-              {loading && !data ? <AppText muted>{tr.common.loading}</AppText> : null}
+              {loading && !data ? <SkeletonList rows={4} thumb={64} lines={3} label={tr.common.loading} /> : null}
               {error ? <AppText muted>{tr.common.errorGeneric}</AppText> : null}
             </View>
           </>

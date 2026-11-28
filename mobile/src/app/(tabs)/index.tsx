@@ -7,6 +7,7 @@ import { ACTIVE_STATUSES } from '@/lib/format';
 
 import { api } from '@/api';
 import { AppText } from '@/components/app-text';
+import { Bone, SkeletonGroup, SkeletonList } from '@/components/skeleton';
 import { Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
 import { IssueRow } from '@/components/issue-row';
@@ -86,7 +87,13 @@ export default function HomeScreen() {
 
         <View style={styles.page}>
           <View style={styles.headline}>
-            <AppText variant="display">{issues.data ? tr.home.openCount(openCount) : tr.common.loading}</AppText>
+            {issues.data ? (
+              <AppText variant="display">{tr.home.openCount(openCount)}</AppText>
+            ) : (
+              <SkeletonGroup label={tr.common.loading}>
+                <Bone width="72%" height={34} radius={8} style={styles.headlineBone} />
+              </SkeletonGroup>
+            )}
           </View>
 
           <Section title={areaName ? tr.home.nearbyIn(areaName) : tr.home.nearby} action={tr.home.seeMap} onAction={() => router.navigate('/map')}>
@@ -110,6 +117,7 @@ export default function HomeScreen() {
                 />
               ))}
             </View>
+            {!issues.data && !issues.error ? <SkeletonList rows={4} label={tr.common.loading} /> : null}
             {issues.data && nearby.length === 0 ? (
               <AppText variant="sub" muted>
                 {tr.home.emptyArea}
@@ -148,6 +156,7 @@ const styles = StyleSheet.create({
   fade: { height: 64 },
   page: { backgroundColor: Colors.ground, paddingHorizontal: Gutter, gap: Space[4], minHeight: 600 },
   headline: { gap: Space[1] },
+  headlineBone: { marginVertical: 1 },
   top: { position: 'absolute', left: Gutter, right: Gutter, flexDirection: 'row', alignItems: 'center', gap: Space[1.5] },
   placeHit: { flexShrink: 1 },
   place: { flexDirection: 'row', alignItems: 'center', gap: Space[1], height: 48, paddingHorizontal: Space[2], borderRadius: Radius.pill, overflow: 'hidden' },

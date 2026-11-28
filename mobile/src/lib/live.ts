@@ -15,7 +15,12 @@ import { config } from './config';
 
 export type LiveEvent =
   | { type: 'issue.updated'; change: 'created' | 'merged' | 'status' | 'fix_preview' | 'confirmed' | (string & {}); issue: Issue }
-  | { type: 'report.created'; report: Report; issue: Issue | null };
+  | { type: 'report.created'; report: Report; issue: Issue | null }
+  /**
+   * Local only: events may have been missed (the app was in the background, the connection dropped,
+   * or a push notification arrived), so every screen reloads. Passes every `useLiveRefresh` filter.
+   */
+  | { type: 'resync' };
 
 type Listener = (e: LiveEvent) => void;
 const listeners = new Set<Listener>();
@@ -26,6 +31,8 @@ export function emitLive(e: LiveEvent) {
 
 let source: EventSource<'issue.updated' | 'report.created'> | null = null;
 let currentKey: string | null = null;
+/** Whether any connection has opened yet: a later open is a reconnect after a gap. */
+let everOpened = false;
 
 async function connect() {
   if (config.useMock) return;
@@ -50,6 +57,11 @@ async function connect() {
   };
   es.addEventListener('issue.updated', forward('issue.updated'));
   es.addEventListener('report.created', forward('report.created'));
+  // The server does not replay what happened while we were away, so a reconnect reloads the screens.
+  es.addEventListener('open', () => {
+    if (everOpened) emitLive({ type: 'resync' });
+    everOpened = true;
+  });
   source = es;
 }
 
@@ -66,8 +78,11 @@ export function useLiveConnection() {
     void connect();
     const offAuth = authStore.subscribe(() => void connect());
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void connect();
-      else disconnect();
+      if (state === 'active') {
+        void connect();
+        // Status changes made while the app was in the background (e.g. from the municipality panel).
+        emitLive({ type: 'resync' });
+      } else disconnect();
     });
     return () => {
       offAuth();
@@ -84,7 +99,7 @@ export function useLiveRefresh(onChange: () => void, filter?: (e: LiveEvent) => 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const listener: Listener = (e) => {
-      if (latest.current.filter && !latest.current.filter(e)) return;
+      if (e.type !== 'resync' && latest.current.filter && !latest.current.filter(e)) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => latest.current.onChange(), 400);
     };

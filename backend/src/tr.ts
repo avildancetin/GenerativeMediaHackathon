@@ -92,7 +92,7 @@ export function pushTextTr(category: CategoryId, status: IssueStatus): { title: 
     case 'in_progress':
       return { title: 'Sorununuz işleme alındı 🚧', body: `Belediye, bildirdiğiniz sorun (${what}) üzerinde çalışmaya başladı.` };
     case 'resolved':
-      return { title: 'Sorun çözüldü ✅', body: `Bildirdiğiniz sorun (${what}) çözüldü. Teşekkürler, +20 puan kazandınız!` };
+      return { title: 'Sorun çözüldü ✅', body: `Bildirdiğiniz sorun (${what}) çözüldü. Katkınız için teşekkürler.` };
     case 'dismissed':
       return { title: 'Bildiriminiz geçersiz sayıldı', body: `Belediye, bildirdiğiniz sorunu (${what}) inceledi ve geçersiz saydı.` };
     default:
