@@ -1,6 +1,6 @@
 # dashboard/ — Municipality web panel
 
-Owner: **Person 2**. Read the root `AGENTS.md` first. Only edit files inside `dashboard/`.
+Owner: **Barış**. Read the root `AGENTS.md` first. Only edit files inside `dashboard/`.
 
 ## Who uses it
 
