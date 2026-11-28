@@ -289,7 +289,8 @@ send `Authorization: Bearer <token>` on every request. Store it in `SecureStore`
 > **Change for the dashboard:** `PATCH /api/issues/:id` now needs a staff or admin token. Until the
 > login screen exists, the backend can run with `DISABLE_STAFF_AUTH=true`. Demo accounts after
 > `npm run seed`: admin `admin@demo.city`, coordinator `koordinator@demo.city`, staff
-> `staff@demo.city`, password `demo12345`;
+> `staff@demo.city`, and one department account per department (`iski@`, `fen@`, `destek@`, `trafik@`,
+> `park@`, `temizlik@demo.city`), password `demo12345`;
 > citizens log in by phone (`+905550000001` … `+905550000006`, code from `devCode`).
 
 The CSV export is a file download, so fetch it with the token and save the blob (a plain link
