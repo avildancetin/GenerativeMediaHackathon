@@ -68,11 +68,13 @@ The app should feel like a **trustworthy public service**, not a game.
 
 - Ground `#F3F2EF`, ink `#141414`, hairline-separated lists, no card grids, no nested boxes.
 - **Report entry**: the camera button in the middle of the tab bar (`lib/start-report.ts`) → our own camera screen `app/report/camera.tsx` (expo-camera; no system
-  "Retake / Use Photo", no gallery; full-bleed preview with no aiming frame, the tray holds
-  "Yakınlaştır" (about 2×, for a problem across the road), the shutter and "Işık") → location → details.
+  "Retake / Use Photo", no gallery; full-bleed preview, no aiming frame, no tray: the controls float
+  on the image over a soft bottom shade, like the phone's own camera: zoom disc (about 2×, for a problem
+  across the road), white-ringed emerald shutter, torch disc; after the shot "Sorun net görünüyor mu?"
+  with "Yeniden çek" / "Fotoğrafı kullan" in the same place) → location → details.
 - **Glass** (`components/glass.tsx`, expo-glass-effect) only for controls floating over imagery (map, Home hero).
   Every floating capsule (Geri, Şimdi değil, status, step label, place chip) is liquid glass; only the
-  camera screen's uses `solid`, because glass flips light/dark over the live camera image.
+  camera screen's use `solid` / opaque white, because glass flips light/dark over the live camera image.
 - **Emerald `#0F7B54`** marks send / join actions ("Gönder", "Ben de gördüm", "Tekrar çek"). Every other primary action is a **black pill**; secondary is `quiet`.
 - Severity = five road-marking dashes (`SeverityDashes`): ink, red at 4–5. Status = dot + word (`StatusLabel`).
 - Signature: the road centre line (`LaneSteps`) for analysis progress and issue status; travelled = solid paint.

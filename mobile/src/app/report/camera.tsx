@@ -1,5 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -106,48 +107,49 @@ export default function CameraScreen() {
 
       <TopBar top={insets.top} />
 
-      <View style={[styles.trayWrap, { paddingBottom: insets.bottom + Space[1] }]}>
-        <Glass solid style={styles.tray}>
-          {shot ? (
-            <View style={styles.confirm}>
-              <AppText variant="bodyMedium" style={styles.centerText}>
-                {tr.camera.confirmQuestion}
-              </AppText>
-              <View style={styles.confirmRow}>
-                <PillButton label={tr.camera.retake} icon="retry" variant="quiet" onPress={() => setShot(null)} style={styles.half} />
-                <PillButton label={tr.camera.usePhoto} icon="check" variant="action" onPress={usePhoto} style={styles.half} />
-              </View>
+      {/* No tray: the controls float on the image, over a soft shade that keeps them readable. */}
+      <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']} style={styles.shade} pointerEvents="none" />
+
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + Space[3] }]}>
+        {shot ? (
+          <View style={styles.confirm}>
+            <AppText variant="headline" color={Colors.onInk} style={styles.centerText}>
+              {tr.camera.confirmQuestion}
+            </AppText>
+            <View style={styles.confirmRow}>
+              <PillButton label={tr.camera.retake} icon="retry" variant="quiet" onPress={() => setShot(null)} style={styles.half} />
+              <PillButton label={tr.camera.usePhoto} icon="check" variant="action" onPress={usePhoto} style={styles.half} />
             </View>
-          ) : (
-            <View style={styles.shootRow}>
-              <View style={styles.slot}>
-                {Platform.OS === 'web' ? null : (
-                  <CameraToggle icon="zoom" label={tr.camera.zoom} on={zoomed} onPress={() => setZoomed((z) => !z)} />
-                )}
-              </View>
-              <Pressable
-                onPress={
-                  Platform.OS === 'web'
-                    ? async () => {
-                        const res = await captureIssuePhoto();
-                        if (res && !('denied' in res)) setShot(res.uri);
-                      }
-                    : shoot
-                }
-                disabled={busy}
-                accessibilityRole="button"
-                accessibilityLabel={tr.camera.shoot}
-                style={({ pressed }) => [styles.shutter, (pressed || busy) && styles.shutterPressed]}>
-                <View style={styles.shutterCore} />
-              </Pressable>
-              <View style={styles.slot}>
-                {Platform.OS === 'web' ? null : (
-                  <CameraToggle icon={torch ? 'flashOn' : 'flashOff'} label={tr.camera.torch} on={torch} onPress={() => setTorch((t) => !t)} />
-                )}
-              </View>
+          </View>
+        ) : (
+          <View style={styles.shootRow}>
+            <View style={styles.slot}>
+              {Platform.OS === 'web' ? null : (
+                <RoundToggle icon="zoom" label={tr.camera.zoom} on={zoomed} onPress={() => setZoomed((z) => !z)} />
+              )}
             </View>
-          )}
-        </Glass>
+            <Pressable
+              onPress={
+                Platform.OS === 'web'
+                  ? async () => {
+                      const res = await captureIssuePhoto();
+                      if (res && !('denied' in res)) setShot(res.uri);
+                    }
+                  : shoot
+              }
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={tr.camera.shoot}
+              style={({ pressed }) => [styles.shutter, (pressed || busy) && styles.shutterPressed]}>
+              <View style={styles.shutterCore} />
+            </Pressable>
+            <View style={styles.slot}>
+              {Platform.OS === 'web' ? null : (
+                <RoundToggle icon={torch ? 'flashOn' : 'flashOff'} label={tr.camera.torch} on={torch} onPress={() => setTorch((t) => !t)} />
+              )}
+            </View>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -172,22 +174,21 @@ function TopBar({ top }: { top: number }) {
   );
 }
 
-/** A round on/off control beside the shutter: icon in a disc, its name underneath. Both sides match. */
-function CameraToggle({ icon, label, on, onPress }: { icon: IconName; label: string; on: boolean; onPress(): void }) {
+/**
+ * Round on/off control beside the shutter, floating on the camera image like the phone's own camera:
+ * a white disc (solid, so it never flips colour over the moving image), black when on. The name is
+ * the accessibility label; the icon carries it on screen.
+ */
+function RoundToggle({ icon, label, on, onPress }: { icon: IconName; label: string; on: boolean; onPress(): void }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="switch"
       accessibilityState={{ checked: on }}
       accessibilityLabel={label}
-      hitSlop={6}
-      style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}>
-      <View style={[styles.toggleDisc, on && styles.toggleDiscOn]}>
-        <Icon name={icon} size={20} color={on ? Colors.onInk : Colors.ink} />
-      </View>
-      <AppText variant="meta" color={on ? Colors.ink : Colors.muted}>
-        {label}
-      </AppText>
+      hitSlop={8}
+      style={({ pressed }) => [styles.round, on && styles.roundOn, pressed && styles.roundPressed]}>
+      <Icon name={icon} size={22} color={on ? Colors.onInk : Colors.ink} />
     </Pressable>
   );
 }
@@ -207,19 +208,25 @@ const styles = StyleSheet.create({
 
   capsule: { flexDirection: 'row', alignItems: 'center', gap: Space[1], height: 44, paddingHorizontal: Space[2], borderRadius: Radius.pill, overflow: 'hidden' },
 
-  trayWrap: { position: 'absolute', left: Space[1.5], right: Space[1.5], bottom: 0 },
-  tray: { borderRadius: Radius.hero + 4, overflow: 'hidden', paddingHorizontal: Space[2], paddingVertical: Space[2] },
+  shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 280 },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: Gutter },
   shootRow: { flexDirection: 'row', alignItems: 'center' },
   slot: { flex: 1, alignItems: 'center' },
-  shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
+  shutter: { width: 84, height: 84, borderRadius: 42, borderWidth: 4, borderColor: Colors.onInk, alignItems: 'center', justifyContent: 'center' },
   shutterPressed: { transform: [{ scale: 0.94 }] },
-  shutterCore: { width: 60, height: 60, borderRadius: 30, backgroundColor: Colors.action },
-  toggle: { alignItems: 'center', gap: 6 },
-  togglePressed: { opacity: 0.7 },
-  toggleDisc: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20,20,20,0.07)' },
-  toggleDiscOn: { backgroundColor: Colors.ink },
+  shutterCore: { width: 66, height: 66, borderRadius: 33, backgroundColor: Colors.action },
+  round: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.92)',
+  },
+  roundOn: { backgroundColor: Colors.ink, borderWidth: 2, borderColor: Colors.onInk },
+  roundPressed: { transform: [{ scale: 0.94 }] },
 
-  confirm: { gap: Space[1.5] },
+  confirm: { gap: Space[2] },
   confirmRow: { flexDirection: 'row', gap: Space[1] },
   half: { flex: 1, paddingHorizontal: Space[1] },
 });
