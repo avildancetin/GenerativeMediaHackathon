@@ -98,6 +98,13 @@ export const config = {
     poolMax: Math.max(2, num('DATABASE_POOL_MAX', 5)),
   },
 
+  sms: {
+    /** dev: no SMS is sent; the code goes back to the app as devCode (contract). The only mode so far. */
+    mode: env('SMS_MODE', 'dev'),
+    /** Wait before another code may be requested for the same number. */
+    resendSec: Math.max(0, num('SMS_RESEND_SEC', 30)),
+  },
+
   maxUploadBytes: num('MAX_UPLOAD_MB', 12) * 1024 * 1024,
   dataDir: path.resolve(backendRoot, env('DATA_DIR', 'data')),
   backendRoot,

@@ -63,20 +63,28 @@ and logs stay English (repo rule).
 
 ## Accounts and auth
 
-Email + password accounts with three roles: `citizen` (self sign-up in the app), `staff` and
-`admin` (created by an admin, never by sign-up). Passwords are hashed with scrypt; login returns an
-opaque bearer token (30 days) that is stored only as a SHA-256 hash. Send `Authorization: Bearer
-<token>`. `src/auth.ts` has `attachUser` (runs on every `/api/*` request) and `requireRole(...)`.
+Three roles, two ways to log in (contract "Accounts"):
+
+- **Citizens (mobile): phone + SMS code only.** `POST /api/auth/phone/start` → 6-digit code,
+  `POST /api/auth/phone/verify` → token; first verify creates the citizen. Codes: 5 min, 5 tries,
+  resend after 30 s, max 5 per hour per number (`src/phone.ts`, in memory, hashed). No SMS provider
+  yet: `SMS_MODE=dev` returns the code as `devCode` and logs it masked.
+- **Staff and admins (dashboard): email + password** via `POST /api/auth/login` (scrypt hashes).
+  Citizens can never pass it. Admins create staff/admin accounts in `/api/admin/users`; the first
+  admin comes from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+
+Tokens are opaque, 30 days, stored only as SHA-256. `src/auth.ts` has `attachUser` (every `/api/*`
+request) and `requireRole(...)`.
 
 | Who | Can |
 | --- | --- |
-| anyone | read issues/stats/events, submit reports anonymously (device `reporterId`) |
-| citizen | the above; reports are credited to the account (`reporterId` = user id) |
+| anyone | read issues/stats/events, submit reports anonymously (device `reporterId`), "Ben de gördüm" |
+| citizen | the above; reports and confirmations are credited to the account (`user.id`) |
 | staff | `PATCH /api/issues/:id`, `/api/analytics`, `/api/export/issues.csv` |
-| admin | staff rights + `/api/admin/users` (create staff, change roles) |
+| admin | staff rights + `/api/admin/users` |
 
-First admin: `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`. Demo accounts from `npm run seed`:
-`admin@demo.city`, `staff@demo.city`, `ayse@demo.city` … all with password `demo12345`.
+Demo accounts from `npm run seed`: staff `staff@demo.city`, admin `admin@demo.city` (password
+`demo12345`); citizens `+905550000001` … `+905550000006` (code from `devCode`).
 `DISABLE_STAFF_AUTH=true` lets the dashboard change statuses before its login screen exists.
 
 ## Status history and push notifications

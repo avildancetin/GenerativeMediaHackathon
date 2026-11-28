@@ -5,7 +5,8 @@ import type { CategoryId, Issue, IssueStatus, PipelineStage, PushRegistration, R
 
 /** Never leaves the backend: routes return publicUser() instead. */
 export interface StoredUser extends User {
-  passwordHash: string;
+  /** Staff/admin only; citizens log in by phone and have none. */
+  passwordHash: string | null;
 }
 
 export interface Session {
@@ -64,6 +65,7 @@ export interface Store {
   listUsers(): Promise<StoredUser[]>;
   getUser(id: string): Promise<StoredUser | undefined>;
   getUserByEmail(email: string): Promise<StoredUser | undefined>;
+  getUserByPhone(phone: string): Promise<StoredUser | undefined>;
   addUser(user: StoredUser): Promise<void>;
   updateUser(user: StoredUser): Promise<void>;
   getSession(tokenHash: string): Promise<Session | undefined>;

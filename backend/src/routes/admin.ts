@@ -30,6 +30,7 @@ admin.post('/users', async (c) => {
   if (!isValidEmail(email)) return c.json({ error: ERR.invalidEmail }, 400);
   if (str(body.password).length < PASSWORD_MIN) return c.json({ error: ERR.passwordTooShort(PASSWORD_MIN) }, 400);
   if (!isRole(role)) return c.json({ error: ERR.badEnum('role', USER_ROLES) }, 400);
+  if (role === 'citizen') return c.json({ error: ERR.citizenRoleNotAllowed }, 400);
   if (await store.getUserByEmail(email)) return c.json({ error: ERR.emailTaken }, 409);
   const user = {
     id: `usr_${randomBytes(5).toString('hex')}`,

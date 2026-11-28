@@ -14,6 +14,8 @@ process.env.ADMIN_EMAIL = 'admin@smoke.test';
 process.env.ADMIN_PASSWORD = 'admin-pass-1';
 process.env.DISABLE_STAFF_AUTH = 'false';
 process.env.PUSH_DRY_RUN = 'true';
+process.env.SMS_MODE = 'dev';
+process.env.SMS_RESEND_SEC = '1'; // the real default is 30 s
 
 const { app } = await import('../src/index.ts');
 const { config } = await import('../src/config.ts');
@@ -156,15 +158,28 @@ const json = async (path: string, method: string, body?: unknown, token?: string
   return { status: res.status, body: parsed, headers: res.headers };
 };
 
-const reg = await json('/api/auth/register', 'POST', { email: 'Ayse@Example.com', password: 'secret123', displayName: 'Ayşe' });
-check('register citizen → 201 + token', reg.status === 201 && !!reg.body.token && reg.body.user.role === 'citizen' && reg.body.user.email === 'ayse@example.com', reg.body);
-check('  no password hash leaked', !JSON.stringify(reg.body).includes('scrypt'));
-check('register duplicate email → 409', (await json('/api/auth/register', 'POST', { email: 'ayse@example.com', password: 'secret123' })).status === 409);
-check('register short password → 400', (await json('/api/auth/register', 'POST', { email: 'x@example.com', password: 'short' })).status === 400);
-check('register cannot pick role', (await json('/api/auth/register', 'POST', { email: 'sneaky@example.com', password: 'secret123', role: 'admin' })).body.user?.role === 'citizen');
-check('login wrong password → 401', (await json('/api/auth/login', 'POST', { email: 'ayse@example.com', password: 'nope-nope' })).status === 401);
-const login = await json('/api/auth/login', 'POST', { email: 'ayse@example.com', password: 'secret123' });
-check('login → token', login.status === 200 && !!login.body.token, login.body);
+// ---- citizens: phone + SMS code (dev mode returns the code as devCode)
+check('email sign-up is gone (POST /api/auth/register → 404)', (await json('/api/auth/register', 'POST', { email: 'a@b.co', password: 'secret123' })).status === 404);
+check('phone/start bad number → 400', (await json('/api/auth/phone/start', 'POST', { phone: '12345' })).status === 400);
+const s1 = await json('/api/auth/phone/start', 'POST', { phone: '0532 111 22 33' });
+check('phone/start ("0532 …" accepted) → devCode + resendInSec', s1.status === 200 && /^\d{6}$/.test(s1.body.devCode) && s1.body.resendInSec === 1, s1.body);
+check('phone/start again at once → 429 (resend wait)', (await json('/api/auth/phone/start', 'POST', { phone: '+905321112233' })).status === 429);
+const wrongCode = s1.body.devCode === '000000' ? '111111' : '000000';
+check('phone/verify wrong code → 401', (await json('/api/auth/phone/verify', 'POST', { phone: '+905321112233', code: wrongCode, displayName: 'Ayşe' })).status === 401);
+const reg = await json('/api/auth/phone/verify', 'POST', { phone: '+905321112233', code: s1.body.devCode, displayName: 'Ayşe' });
+check('phone/verify first time → 201, citizen created', reg.status === 201 && !!reg.body.token && reg.body.user.role === 'citizen' && reg.body.user.phone === '+905321112233' && reg.body.user.email === '', reg.body);
+check('  no password hash leaked', !JSON.stringify(reg.body).includes('scrypt') && !('passwordHash' in reg.body.user));
+check('  code is single-use', (await json('/api/auth/phone/verify', 'POST', { phone: '+905321112233', code: s1.body.devCode, displayName: 'Ayşe' })).status === 401);
+await new Promise((r) => setTimeout(r, 1100)); // resend wait (1 s in this test)
+const s2 = await json('/api/auth/phone/start', 'POST', { phone: '+90 532 111 22 33' });
+const login = await json('/api/auth/phone/verify', 'POST', { phone: '05321112233', code: s2.body.devCode, displayName: 'Ayşe' });
+check('second phone login → 200, same account', login.status === 200 && login.body.user.id === reg.body.user.id, login.body);
+let tries = 0;
+await new Promise((r) => setTimeout(r, 1100));
+const s3 = await json('/api/auth/phone/start', 'POST', { phone: '+905329998877' });
+for (let i = 0; i < 5; i++) tries = (await json('/api/auth/phone/verify', 'POST', { phone: '+905329998877', code: s3.body.devCode === '000000' ? '111111' : '000000', displayName: 'X Y' })).status;
+check('5 wrong codes → 429, then even the right code fails', tries === 429 && (await json('/api/auth/phone/verify', 'POST', { phone: '+905329998877', code: s3.body.devCode, displayName: 'X Y' })).status === 429);
+check('citizen cannot use email login', (await json('/api/auth/login', 'POST', { email: '', password: '' })).status === 401);
 const citizenToken: string = login.body.token;
 const me = await json('/api/auth/me', 'GET', undefined, citizenToken);
 check('GET /api/auth/me', me.status === 200 && me.body.user.displayName === 'Ayşe', me.body);

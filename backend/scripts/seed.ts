@@ -97,14 +97,17 @@ const MIX: CategoryId[] = [
 const STATUS_MIX: IssueStatus[] = [
   ...Array(18).fill('open'), ...Array(6).fill('in_progress'), ...Array(5).fill('resolved'), 'dismissed',
 ];
-// Demo accounts. Local demo only: these passwords are printed below and must never be used in a real deployment.
+// Demo accounts. Local demo only: the staff password is printed below and must never be used in a
+// real deployment. Staff/admin log in with email + password; citizens by phone (code = devCode).
 const DEMO_PASSWORD = process.env.SEED_PASSWORD ?? 'demo12345';
-const ACCOUNTS: { id: string; email: string; displayName: string; role: StoredUser['role'] }[] = [
+type SeedAccount = { id: string; email: string; phone?: string; displayName: string; role: StoredUser['role'] };
+const ACCOUNTS: SeedAccount[] = [
   { id: 'usr_demo_admin', email: 'admin@demo.city', displayName: 'Demo Yönetici', role: 'admin' },
   { id: 'usr_demo_staff', email: 'staff@demo.city', displayName: 'Yol Bakım Ekibi (demo)', role: 'staff' },
-  ...['Ayşe', 'Mehmet', 'Zeynep', 'Can', 'Elif', 'Emre'].map((name) => ({
+  ...['Ayşe', 'Mehmet', 'Zeynep', 'Can', 'Elif', 'Emre'].map((name, k) => ({
     id: `usr_demo_${name.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}`,
-    email: `${name.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}@demo.city`,
+    email: '',
+    phone: `+9055500000${String(k + 1).padStart(2, '0')}`,
     displayName: name,
     role: 'citizen' as const,
   })),
@@ -243,13 +246,21 @@ async function main() {
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const createdAt = new Date(now - 10 * 86_400_000).toISOString();
   // Keep accounts that are not demo accounts (e.g. the ADMIN_EMAIL admin, real sign-ups).
-  const others = (await store.listUsers()).filter((u) => !ACCOUNTS.some((a) => a.id === u.id || a.email === u.email));
-  const users: StoredUser[] = [...others, ...ACCOUNTS.map((a) => ({ ...a, passwordHash, createdAt }))];
+  const others = (await store.listUsers()).filter(
+    (u) => !ACCOUNTS.some((a) => a.id === u.id || (a.email && a.email === u.email) || (a.phone && a.phone === u.phone)),
+  );
+  const users: StoredUser[] = [
+    ...others,
+    ...ACCOUNTS.map((a) => ({ ...a, passwordHash: a.role === 'citizen' ? null : passwordHash, createdAt })),
+  ];
 
   await store.replaceAll({ reports, issues, users });
   console.log(`seeded ${issues.length} issues and ${reports.length} reports around ${cLat},${cLng}`);
   console.log(`db: ${store.describe}`);
-  console.log(`demo accounts (password "${DEMO_PASSWORD}"): ${ACCOUNTS.map((a) => `${a.email} [${a.role}]`).join(', ')}`);
+  const staffList = ACCOUNTS.filter((a) => a.role !== 'citizen').map((a) => `${a.email} [${a.role}]`).join(', ');
+  const citizens = ACCOUNTS.filter((a) => a.phone).map((a) => a.phone).join(', ');
+  console.log(`staff login (password "${DEMO_PASSWORD}"): ${staffList}`);
+  console.log(`citizen phone logins (SMS code shown in the app in dev mode): ${citizens}`);
   console.log(`photos: served from <PUBLIC_URL>/uploads/seed/ (follows PUBLIC_URL at runtime, no reseed needed)`);
 }
 

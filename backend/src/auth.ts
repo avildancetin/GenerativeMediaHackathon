@@ -1,4 +1,4 @@
-// Accounts: email + password, opaque bearer tokens. No third-party auth service, no JWT secret
+// Accounts: staff/admins log in with email + password, citizens by phone (src/phone.ts). Opaque bearer tokens. No third-party auth service, no JWT secret
 // to manage: tokens are random, only their SHA-256 hash is stored, so a leaked db.json cannot be
 // replayed as a session.
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
@@ -18,7 +18,8 @@ export async function hashPassword(password: string): Promise<string> {
   return `scrypt$${salt.toString('base64')}$${hash.toString('base64')}`;
 }
 
-export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+export async function verifyPassword(password: string, stored: string | null): Promise<boolean> {
+  if (!stored) return false; // phone accounts have no password
   const [algo, saltB64, hashB64] = stored.split('$');
   if (algo !== 'scrypt' || !saltB64 || !hashB64) return false;
   const expected = Buffer.from(hashB64, 'base64');
@@ -35,6 +36,7 @@ export const PASSWORD_MIN = 8;
 export const publicUser = (u: StoredUser): User => ({
   id: u.id,
   email: u.email,
+  ...(u.phone ? { phone: u.phone } : {}),
   displayName: u.displayName,
   role: u.role,
   createdAt: u.createdAt,

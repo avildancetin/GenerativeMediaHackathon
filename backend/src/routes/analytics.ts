@@ -7,7 +7,9 @@ import { store } from '../store.ts';
 import { CATEGORY_IDS, ISSUE_STATUSES, type CategoryId, type IssueStatus } from '../types.ts';
 
 export const analytics = new Hono<AuthVars>();
-analytics.use('*', requireRole('staff', 'admin'));
+// Mounted at /api, so the staff check goes on each route: a use('*') here would also catch every
+// unknown /api/... path and answer 401 instead of 404.
+const staffOnly = requireRole('staff', 'admin');
 
 const parseDate = (s: string | undefined, endOfDay = false): Date | undefined | 'invalid' => {
   if (!s) return undefined;
@@ -16,7 +18,7 @@ const parseDate = (s: string | undefined, endOfDay = false): Date | undefined | 
 };
 
 /** GET /api/analytics?from=YYYY-MM-DD&to=YYYY-MM-DD&cellM=300 → Analytics (default: last 30 days) */
-analytics.get('/analytics', async (c) => {
+analytics.get('/analytics', staffOnly, async (c) => {
   const from = parseDate(c.req.query('from'));
   const to = parseDate(c.req.query('to'), true);
   if (from === 'invalid' || to === 'invalid') return c.json({ error: ERR.badDates }, 400);
@@ -26,7 +28,7 @@ analytics.get('/analytics', async (c) => {
 });
 
 /** GET /api/export/issues.csv?status=&category= → text/csv, sorted by priority (same filters as /api/issues) */
-analytics.get('/export/issues.csv', async (c) => {
+analytics.get('/export/issues.csv', staffOnly, async (c) => {
   const status = c.req.query('status')?.split(',').filter(Boolean);
   const category = c.req.query('category')?.split(',').filter(Boolean);
   if (status?.some((s) => !(ISSUE_STATUSES as readonly string[]).includes(s))) return c.json({ error: ERR.badEnum('status', ISSUE_STATUSES) }, 400);

@@ -57,6 +57,14 @@ create table if not exists push_tokens (
 );
 create index if not exists push_tokens_reporter_idx on push_tokens (reporter_id);
 
+-- Citizens log in by phone (no email, no password); staff/admins by email + password. In-place
+-- migration for databases created before phone login (idempotent).
+alter table users alter column email drop not null;
+alter table users alter column password_hash drop not null;
+alter table users add column if not exists phone text;
+create unique index if not exists users_phone_idx on users (phone);
+update users set email = null where email = '';
+
 -- "Ben de gördüm": a citizen confirms an issue without a photo. One row per issue and reporter.
 create table if not exists confirmations (
   issue_id    text not null references issues (id) on delete cascade,

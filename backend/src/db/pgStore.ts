@@ -62,17 +62,19 @@ const INSERT_REPORT = `
   insert into reports (id, issue_id, reporter_id, verdict, category, created_at, data)
   values ($1, $2, $3, $4, $5, $6, $7::jsonb)`;
 
-type UserRow = { id: string; email: string; display_name: string; role: StoredUser['role']; password_hash: string; created_at: string };
+type UserRow = { id: string; email: string | null; phone: string | null; display_name: string; role: StoredUser['role']; password_hash: string | null; created_at: string };
 const toUser = (r: UserRow): StoredUser => ({
   id: r.id,
-  email: r.email,
+  email: r.email ?? '',
+  ...(r.phone ? { phone: r.phone } : {}),
   displayName: r.display_name,
   role: r.role,
   passwordHash: r.password_hash,
   createdAt: r.created_at,
 });
-const userRow = (u: StoredUser) => [u.id, u.email, u.displayName, u.role, u.passwordHash, u.createdAt];
-const INSERT_USER = `insert into users (id, email, display_name, role, password_hash, created_at) values ($1, $2, $3, $4, $5, $6)`;
+// Empty email / missing phone are stored as NULL so the unique indexes allow many citizens / staff.
+const userRow = (u: StoredUser) => [u.id, u.email || null, u.phone ?? null, u.displayName, u.role, u.passwordHash, u.createdAt];
+const INSERT_USER = `insert into users (id, email, phone, display_name, role, password_hash, created_at) values ($1, $2, $3, $4, $5, $6, $7)`;
 
 export function createPgStore(opts: PgOptions): Store {
   const pool = new pg.Pool({
@@ -221,7 +223,12 @@ export function createPgStore(opts: PgOptions): Store {
       const { rows } = await q<UserRow>('select * from users where id = $1', [id]);
       return rows[0] && toUser(rows[0]);
     },
+    async getUserByPhone(phone) {
+      const { rows } = await q<UserRow>('select * from users where phone = $1', [phone]);
+      return rows[0] && toUser(rows[0]);
+    },
     async getUserByEmail(email) {
+      if (!email) return undefined; // citizens have ""
       const { rows } = await q<UserRow>('select * from users where email = $1', [email]);
       return rows[0] && toUser(rows[0]);
     },
@@ -229,8 +236,8 @@ export function createPgStore(opts: PgOptions): Store {
       await q(INSERT_USER, userRow(user));
     },
     async updateUser(u) {
-      await q('update users set email = $2, display_name = $3, role = $4, password_hash = $5 where id = $1', [
-        u.id, u.email, u.displayName, u.role, u.passwordHash,
+      await q('update users set email = $2, phone = $3, display_name = $4, role = $5, password_hash = $6 where id = $1', [
+        u.id, u.email || null, u.phone ?? null, u.displayName, u.role, u.passwordHash,
       ]);
     },
 

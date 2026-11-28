@@ -167,10 +167,21 @@ export type UserRole = (typeof USER_ROLES)[number];
 
 export interface User {
   id: string; // "usr_…"; a citizen's reports use this as reporterId
+  /** Staff/admin login; "" for citizens (they log in by phone). */
   email: string;
+  /** Citizens: E.164, e.g. "+905321234567". */
+  phone?: string;
   displayName: string;
   role: UserRole;
   createdAt: string;
+}
+
+export interface PhoneStartResponse {
+  ok: true;
+  /** Wait this long before asking for another code. */
+  resendInSec: number;
+  /** Only while the backend has no SMS provider (demo): the code itself. */
+  devCode?: string;
 }
 
 export interface AuthResponse {

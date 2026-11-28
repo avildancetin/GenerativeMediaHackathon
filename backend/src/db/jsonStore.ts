@@ -114,7 +114,12 @@ export function createJsonStore(dataDir: string): Store {
       const u = db.users.find((x) => x.id === id);
       return u && clone(u);
     },
+    async getUserByPhone(phone) {
+      const u = db.users.find((x) => x.phone === phone);
+      return u && clone(u);
+    },
     async getUserByEmail(email) {
+      if (!email) return undefined; // citizens have ""
       const u = db.users.find((x) => x.email === email);
       return u && clone(u);
     },

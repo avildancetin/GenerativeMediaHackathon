@@ -138,4 +138,13 @@ export const ERR = {
   badPushToken: 'expoPushToken geçerli bir Expo push token olmalıdır (ExponentPushToken[…]).',
   reporterIdRequired: 'Giriş yapılmadıysa reporterId zorunludur.',
   cannotConfirmClosed: 'Bu sorun kapatılmış; artık teyit edilemez.',
+  badPhone: 'Geçerli bir cep telefonu numarası girin (ör. 0532 123 45 67).',
+  codeTooSoon: (s: number) => `Yeni kod için ${s} saniye bekleyin.`,
+  codeHourlyLimit: 'Bu numara için çok fazla kod istendi. Bir saat sonra tekrar deneyin.',
+  codeWrong: 'Kod hatalı. Tekrar deneyin.',
+  codeExpired: 'Kodun süresi doldu. Yeni kod isteyin.',
+  codeTooManyTries: 'Çok fazla hatalı deneme. Yeni kod isteyin.',
+  staffUseEmail: 'Belediye personeli panele e-posta ve şifreyle giriş yapar.',
+  noPasswordForPhoneAccount: 'Bu hesap telefonla giriş yapar; şifresi yoktur.',
+  citizenRoleNotAllowed: 'Vatandaş hesapları telefonla girişte otomatik açılır; buradan yalnızca personel veya yönetici eklenir.',
 };
