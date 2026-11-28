@@ -1,0 +1,167 @@
+/**
+ * Mirror of docs/API_CONTRACT.md. Do not add fields here that are not in the contract.
+ * When Vildan fills `shared/`, replace this file with a re-export from `@shared`.
+ */
+
+export const CATEGORY_IDS = [
+  'pothole',
+  'sidewalk',
+  'drainage',
+  'streetlight',
+  'road_sign',
+  'fallen_tree',
+  'garbage',
+  'graffiti',
+  'other',
+] as const;
+export type CategoryId = (typeof CATEGORY_IDS)[number];
+
+export type Severity = 1 | 2 | 3 | 4 | 5;
+
+export const ISSUE_STATUSES = ['open', 'in_progress', 'resolved', 'dismissed'] as const;
+export type IssueStatus = (typeof ISSUE_STATUSES)[number];
+
+export type ReportVerdict = 'accepted' | 'merged' | 'rejected';
+
+export type RejectReason =
+  | 'not_infrastructure'
+  | 'blurry'
+  | 'unsafe_content'
+  | 'not_a_real_photo'
+  | 'low_confidence';
+
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
+export interface Analysis {
+  isValid: boolean;
+  rejectReason?: RejectReason;
+  imageQuality: number;
+  category: CategoryId;
+  categoryConfidence: number;
+  severity: Severity;
+  severityRationale: string;
+  description: string;
+}
+
+export interface PipelineStage {
+  stage: 'upload' | 'analyze' | 'dedupe' | 'priority' | 'fix_preview' | (string & {});
+  ms: number;
+  model?: string;
+  costUsd?: number;
+  note?: string;
+}
+
+export interface PipelineTrace {
+  mode: 'fal' | 'mock';
+  totalMs: number;
+  totalCostUsd: number;
+  stages: PipelineStage[];
+}
+
+export interface Report {
+  id: string;
+  createdAt: string;
+  reporterId: string;
+  photoUrl: string;
+  location: GeoPoint;
+  note?: string;
+  verdict: ReportVerdict;
+  analysis: Analysis;
+  issueId: string | null;
+  pipeline: PipelineTrace;
+}
+
+export interface PriorityBreakdown {
+  severity: number;
+  reports: number;
+  category: number;
+  age: number;
+}
+
+export interface Issue {
+  id: string;
+  category: CategoryId;
+  status: IssueStatus;
+  location: GeoPoint;
+  severity: Severity;
+  reportCount: number;
+  priorityScore: number;
+  priorityBreakdown: PriorityBreakdown;
+  title: string;
+  description: string;
+  coverPhotoUrl: string;
+  fixPreviewUrl?: string;
+  reportIds: string[];
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt?: string;
+}
+
+export interface SubmitReportResponse {
+  verdict: ReportVerdict;
+  report: Report;
+  issue: Issue | null;
+  message: string;
+  pointsEarned: number;
+}
+
+export interface IssueDetailResponse {
+  issue: Issue;
+  reports: Report[];
+}
+
+export interface Badge {
+  id: string;
+  label: string;
+  emoji: string;
+  description: string;
+}
+
+export interface ReporterProfile {
+  reporterId: string;
+  points: number;
+  reportsSubmitted: number;
+  reportsAccepted: number;
+  reportsMerged: number;
+  issuesResolved: number;
+  badges: Badge[];
+}
+
+export interface Health {
+  ok: true;
+  pipelineMode: 'fal' | 'mock';
+  models: Record<string, string>;
+}
+
+/** Query params of GET /api/issues. */
+export interface IssueQuery {
+  status?: IssueStatus;
+  category?: CategoryId;
+  limit?: number;
+  near?: GeoPoint;
+  /** meters, used with `near` */
+  radius?: number;
+}
+
+/** What the report screen hands to the API layer. */
+export interface NewReport {
+  /** Local file uri from the camera / gallery, already resized (see lib/photo.ts). */
+  photoUri: string;
+  location: GeoPoint;
+  reporterId: string;
+  note?: string;
+}
+
+/** The one interface both the real backend client and the mock implement. */
+export interface Api {
+  mode: 'http' | 'mock';
+  health(): Promise<Health>;
+  submitReport(input: NewReport): Promise<SubmitReportResponse>;
+  getReport(id: string): Promise<Report>;
+  getIssues(query?: IssueQuery): Promise<Issue[]>;
+  getIssue(id: string): Promise<IssueDetailResponse>;
+  getReporter(reporterId: string): Promise<ReporterProfile>;
+}
