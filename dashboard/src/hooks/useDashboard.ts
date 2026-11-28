@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { connect, type Api, type Connection } from '../api/client';
-import type { Issue, IssueDetail, IssueStatus, Stats } from '../types/contract';
+import type { Issue, IssueDetail, IssueStatus, Severity, Stats } from '../types/contract';
+import type { DismissReason } from '../types/proposed';
 
 const POLL_MS = Number(import.meta.env.VITE_POLL_MS) || 4000;
 const FRESH_MS = 6000;
@@ -62,7 +63,26 @@ export function useDashboard() {
     }
   }, [client, refresh]);
 
-  return { api: client?.api ?? null, connection: client?.connection ?? null, issues, stats, error, lastUpdated, freshIds, setStatus, refresh };
+  const setSeverity = useCallback(async (id: string, severity: Severity | null) => {
+    if (!client) return;
+    try {
+      await client.api.setSeverity(id, severity);
+    } finally {
+      await refresh();
+    }
+  }, [client, refresh]);
+
+  const dismiss = useCallback(async (id: string, reason: DismissReason) => {
+    if (!client) return;
+    setIssues((prev) => prev.map((i) => (i.id === id ? { ...i, status: 'dismissed' as const } : i))); // optimistic
+    try {
+      await client.api.dismissIssue(id, reason);
+    } finally {
+      await refresh();
+    }
+  }, [client, refresh]);
+
+  return { setSeverity, dismiss, api: client?.api ?? null, connection: client?.connection ?? null, issues, stats, error, lastUpdated, freshIds, setStatus, refresh };
 }
 
 /** Loads issue + merged reports; reloads whenever the list is refreshed. */

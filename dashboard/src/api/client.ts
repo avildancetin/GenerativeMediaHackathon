@@ -1,5 +1,5 @@
-import type { Health, Issue, IssueDetail, IssueStatus, Stats } from '../types/contract';
-import type { ResolutionNotice } from '../types/proposed';
+import type { Health, Issue, IssueDetail, IssueStatus, Severity, Stats } from '../types/contract';
+import type { DismissReason, ResolutionNotice } from '../types/proposed';
 
 // Data source selection (env vars, see .env.example):
 //   VITE_DATA_SOURCE = auto (default) | api | fixtures
@@ -25,9 +25,16 @@ export interface Api {
   supportsResolutionNotice: boolean;
   getResolutionNotice(id: string): Promise<ResolutionNotice | null>;
   sendResolutionNotice(id: string, photo: File, message: string): Promise<ResolutionNotice>;
+
+  /** Proposed staff overrides (see types/proposed.ts). */
+  supportsStaffOverrides: boolean;
+  /** Staff severity override; null reverts to the AI's value. */
+  setSeverity(id: string, severity: Severity | null): Promise<Issue>;
+  /** Dismiss with a reason. Without contract support only the status change is sent. */
+  dismissIssue(id: string, reason: DismissReason): Promise<Issue>;
 }
 
-const notInContract = () => Promise.reject(new Error('Resolution notices are not in the API contract yet'));
+const notInContract = () => Promise.reject(new Error('This action is not in the API contract yet'));
 
 async function request<T>(path: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
   const ctrl = new AbortController();
@@ -56,6 +63,10 @@ const httpApi: Api = {
   supportsResolutionNotice: false,
   getResolutionNotice: async () => null,
   sendResolutionNotice: notInContract,
+  supportsStaffOverrides: false,
+  setSeverity: notInContract,
+  // Contract only accepts { status } today, so the reason is not sent (see types/proposed.ts).
+  dismissIssue: (id) => httpApi.patchIssue(id, 'dismissed'),
 };
 
 export async function connect(): Promise<{ api: Api; connection: Connection }> {

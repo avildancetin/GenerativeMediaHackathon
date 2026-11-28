@@ -1,10 +1,20 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowUpRight, ChevronDown, X } from 'lucide-react';
-import { PRIORITY_MAX, type Issue, type IssueDetail, type IssueStatus, type Report } from '../types/contract';
-import { CATEGORY_LABELS, PRIORITY_PART_LABELS, REJECT_REASON_LABELS, STAGE_LABELS, VERDICT_LABELS } from '../lib/labels';
+import { ArrowUpRight, ChevronDown, Pencil, RotateCcw, X } from 'lucide-react';
+import { PRIORITY_MAX, type Issue, type IssueDetail, type IssueStatus, type Report, type Severity } from '../types/contract';
+import { DISMISS_REASONS, type DismissReason, type ProposedIssueFields } from '../types/proposed';
+import {
+  CATEGORY_LABELS,
+  DISMISS_REASON_LABELS,
+  PRIORITY_PART_LABELS,
+  REJECT_REASON_LABELS,
+  SEVERITY_COLORS,
+  SEVERITY_LABELS,
+  STAGE_LABELS,
+  VERDICT_LABELS,
+} from '../lib/labels';
 import { formatAgo, formatDateTime, formatMs, formatUsd } from '../lib/format';
 import { card, iconButton, primaryButton, secondaryButton } from '../lib/ui';
-import { ConfidenceMeter, Photo, PriorityBadge, SectionLabel, SeverityBadge, StatusBadge } from './badges';
+import { ConfidenceMeter, Dot, Photo, PriorityBadge, SectionLabel, SeverityBadge, StatusBadge } from './badges';
 import { ResolutionNoticePanel } from './ResolutionNotice';
 import type { Api } from '../api/client';
 
@@ -23,16 +33,21 @@ const ACTION_CLASS = {
   danger: `${secondaryButton} text-[#c4343a]`,
 };
 
-export function IssueDrawer({ api, issue, detail, error, onClose, onSetStatus }: {
+export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onSetStatus, onSetSeverity, onDismiss }: {
   api: Api;
   issue: Issue;
   detail: IssueDetail | null;
   error: string | null;
   onClose: () => void;
   onSetStatus: (id: string, status: IssueStatus) => void;
+  onSetSeverity: (id: string, severity: Severity | null) => void;
+  onDismiss: (id: string, reason: DismissReason) => void;
 }) {
+  // Proposed fields are only present when the data source supports them (fixtures for now).
+  const issue = baseIssue as Issue & ProposedIssueFields;
   const reports = detail?.reports ?? [];
   const latest = reports[reports.length - 1];
+  const [dismissing, setDismissing] = useState(false);
 
   return (
     <aside
@@ -63,21 +78,43 @@ export function IssueDrawer({ api, issue, detail, error, onClose, onSetStatus }:
 
         <Gallery issue={issue} reports={reports} />
 
-        <div className="grid grid-cols-2 gap-2 py-4">
-          {STATUS_ACTIONS.filter((a) => a.from.includes(issue.status)).map((a) => (
-            <button key={a.to} type="button" onClick={() => onSetStatus(issue.id, a.to)} className={ACTION_CLASS[a.kind]}>
-              {a.label}
-            </button>
-          ))}
-          <a
-            className={secondaryButton}
-            href={`https://www.openstreetmap.org/?mlat=${issue.location.lat}&mlon=${issue.location.lng}#map=19/${issue.location.lat}/${issue.location.lng}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Haritada aç <ArrowUpRight size={15} />
-          </a>
-        </div>
+        {issue.status === 'dismissed' && (
+          <p className="m-0 mt-4 rounded-xl bg-subtle px-3 py-2.5 text-[12.5px] text-ink-2">
+            Geçersiz sayıldı{issue.dismissReason ? <> · Sebep: <b className="font-semibold text-ink">{DISMISS_REASON_LABELS[issue.dismissReason]}</b></> : ''}
+          </p>
+        )}
+
+        {dismissing ? (
+          <DismissPicker
+            reasonSaved={api.supportsStaffOverrides}
+            onCancel={() => setDismissing(false)}
+            onConfirm={(reason) => {
+              setDismissing(false);
+              onDismiss(issue.id, reason);
+            }}
+          />
+        ) : (
+          <div className="grid grid-cols-2 gap-2 py-4">
+            {STATUS_ACTIONS.filter((a) => a.from.includes(issue.status)).map((a) => (
+              <button
+                key={a.to}
+                type="button"
+                onClick={() => (a.to === 'dismissed' ? setDismissing(true) : onSetStatus(issue.id, a.to))}
+                className={ACTION_CLASS[a.kind]}
+              >
+                {a.label}
+              </button>
+            ))}
+            <a
+              className={secondaryButton}
+              href={`https://www.openstreetmap.org/?mlat=${issue.location.lat}&mlon=${issue.location.lng}#map=19/${issue.location.lat}/${issue.location.lng}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Haritada aç <ArrowUpRight size={15} />
+            </a>
+          </div>
+        )}
 
         {issue.status === 'resolved' && detail && <ResolutionNoticePanel api={api} issue={issue} reports={reports} />}
 
@@ -104,11 +141,16 @@ export function IssueDrawer({ api, issue, detail, error, onClose, onSetStatus }:
               <Dt>Kategori</Dt>
               <dd className="m-0 flex items-center gap-2">{CATEGORY_LABELS[issue.category]} <ConfidenceMeter value={avg(reports.map((r) => r.analysis.categoryConfidence))} /></dd>
               <Dt>Önem</Dt>
-              <dd className="m-0"><SeverityBadge severity={issue.severity} /></dd>
+              <dd className="m-0">
+                <SeverityEditor
+                  severity={issue.severity}
+                  aiSeverity={issue.aiSeverity}
+                  enabled={api.supportsStaffOverrides}
+                  onChange={(s) => onSetSeverity(issue.id, s)}
+                />
+              </dd>
               <Dt>Gerekçe</Dt>
               <dd className="m-0">{latest.analysis.severityRationale || '—'}</dd>
-              <Dt>Görüntü kalitesi</Dt>
-              <dd className="m-0"><ConfidenceMeter value={avg(reports.map((r) => r.analysis.imageQuality))} /></dd>
               <Dt>Konum</Dt>
               <dd className="m-0 font-mono text-[12px] tabular">{issue.location.lat.toFixed(5)}, {issue.location.lng.toFixed(5)}</dd>
             </dl>
@@ -202,6 +244,108 @@ function ReportRow({ report: r, seed }: { report: Report; seed: number }) {
         </table>
       )}
     </li>
+  );
+}
+
+/** Shows the severity and lets staff override the AI's value (or go back to it). */
+function SeverityEditor({ severity, aiSeverity, enabled, onChange }: {
+  severity: Severity;
+  aiSeverity?: Severity;
+  enabled: boolean;
+  onChange: (s: Severity | null) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+
+  if (editing) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <div className="grid grid-cols-5 gap-1 rounded-xl bg-hover p-1" role="radiogroup" aria-label="Önem derecesi">
+          {([1, 2, 3, 4, 5] as Severity[]).map((s) => (
+            <button
+              key={s}
+              type="button"
+              role="radio"
+              aria-checked={s === severity}
+              title={SEVERITY_LABELS[s]}
+              onClick={() => {
+                setEditing(false);
+                if (s !== severity) onChange(s);
+              }}
+              className={`flex h-8 items-center justify-center gap-1 rounded-lg text-[12.5px] font-semibold ${
+                s === severity ? 'bg-surface shadow-soft' : 'text-ink-2 hover:text-ink'
+              }`}
+            >
+              <Dot color={SEVERITY_COLORS[s]} size={7} />
+              {s}
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={() => setEditing(false)} className="self-start text-[12px] text-ink-3 hover:text-ink">
+          Vazgeç
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="flex items-center gap-2">
+        <SeverityBadge severity={severity} />
+        <button
+          type="button"
+          disabled={!enabled}
+          onClick={() => setEditing(true)}
+          title={enabled ? 'Önem derecesini değiştir' : 'Backend desteği bekleniyor: bu özellik API sözleşmesinde henüz yok'}
+          className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[12px] font-medium text-ink-2 hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Pencil size={12} /> Değiştir
+        </button>
+      </span>
+      {aiSeverity != null && (
+        <span className="flex items-center gap-1.5 text-[11.5px] text-ink-3">
+          Personel düzeltti · AI önerisi: {aiSeverity} ({SEVERITY_LABELS[aiSeverity]})
+          <button
+            type="button"
+            onClick={() => onChange(null)}
+            className="inline-flex items-center gap-0.5 font-medium text-ink-2 hover:text-ink"
+            title="AI'ın değerine dön"
+          >
+            <RotateCcw size={11} /> Geri al
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Required reason before dismissing an issue. */
+function DismissPicker({ reasonSaved, onCancel, onConfirm }: {
+  reasonSaved: boolean;
+  onCancel: () => void;
+  onConfirm: (reason: DismissReason) => void;
+}) {
+  const [reason, setReason] = useState<DismissReason | null>(null);
+  return (
+    <div className="my-4 rounded-xl border border-line p-3" role="dialog" aria-label="Geçersiz sayma sebebi">
+      <div className="mb-2 text-[13px] font-semibold">Neden geçersiz sayılıyor?</div>
+      <div className="flex flex-col gap-1" role="radiogroup">
+        {DISMISS_REASONS.map((r) => (
+          <label key={r} className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 ${reason === r ? 'bg-selected' : 'hover:bg-hover'}`}>
+            <input type="radio" name="dismiss-reason" className="accent-[var(--color-primary)]" checked={reason === r} onChange={() => setReason(r)} />
+            {DISMISS_REASON_LABELS[r]}
+          </label>
+        ))}
+      </div>
+      {!reasonSaved && (
+        <p className="m-0 mt-2 text-[11.5px] text-ink-3">Not: sebep şu an backend'e kaydedilmiyor, sadece durum değişiyor (API sözleşmesinde henüz yok).</p>
+      )}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button type="button" onClick={onCancel} className={secondaryButton}>Vazgeç</button>
+        <button type="button" disabled={!reason} onClick={() => reason && onConfirm(reason)} className={`${primaryButton} disabled:opacity-40`}>
+          Geçersiz say
+        </button>
+      </div>
+    </div>
   );
 }
 

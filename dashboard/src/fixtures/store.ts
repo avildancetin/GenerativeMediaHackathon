@@ -16,7 +16,7 @@ import {
 import { placeholderPhoto } from '../lib/placeholder';
 import { CATEGORY_LABELS } from '../lib/labels';
 import { exampleIssue, exampleReport } from './contractExample';
-import type { ResolutionNotice } from '../types/proposed';
+import type { DismissReason, ProposedIssueFields, ResolutionNotice } from '../types/proposed';
 
 // Neighbourhood centres around the contract example (Şişli / Beşiktaş, Istanbul).
 const AREAS: [number, number][] = [
@@ -94,7 +94,7 @@ function weighted<T>(pairs: [T, number][]): T {
 let idCounter = 0;
 const newId = (prefix: string) => `${prefix}_${(0x1a2b3c + ++idCounter * 7919).toString(16).padStart(10, '0')}`;
 
-const issues = new Map<string, Issue>();
+const issues = new Map<string, Issue & ProposedIssueFields>();
 const reports = new Map<string, Report>();
 
 function makeReport(issue: Issue, at: number, merged: boolean, seed: number): Report {
@@ -266,7 +266,30 @@ export const fixtureApi = {
     issue.updatedAt = new Date().toISOString();
     if (status === 'resolved') issue.resolvedAt = issue.updatedAt;
     else delete issue.resolvedAt;
+    if (status !== 'dismissed') delete issue.dismissReason;
     return clone(issue);
+  },
+  supportsStaffOverrides: true,
+  async setSeverity(id: string, severity: Severity | null): Promise<Issue> {
+    const issue = issues.get(id);
+    if (!issue) throw new Error(`Issue ${id} not found`);
+    if (severity == null) {
+      if (issue.aiSeverity) issue.severity = issue.aiSeverity;
+      delete issue.aiSeverity;
+    } else {
+      if (!issue.aiSeverity) issue.aiSeverity = issue.severity;
+      issue.severity = severity;
+      if (issue.aiSeverity === severity) delete issue.aiSeverity;
+    }
+    issue.updatedAt = new Date().toISOString();
+    refreshPriority(issue);
+    return clone(issue);
+  },
+  async dismissIssue(id: string, reason: DismissReason): Promise<Issue> {
+    const updated = await fixtureApi.patchIssue(id, 'dismissed');
+    const issue = issues.get(id)!;
+    issue.dismissReason = reason;
+    return { ...updated, dismissReason: reason } as Issue;
   },
   supportsResolutionNotice: true,
   async getResolutionNotice(id: string): Promise<ResolutionNotice | null> {

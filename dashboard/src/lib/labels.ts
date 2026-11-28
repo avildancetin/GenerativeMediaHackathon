@@ -1,4 +1,5 @@
 import type { CategoryId, IssueStatus, PriorityBreakdown, RejectReason, ReportVerdict, Severity } from '../types/contract';
+import type { DismissReason } from '../types/proposed';
 
 // All user-facing strings are Turkish. Contract ids stay English.
 
@@ -94,3 +95,10 @@ export function priorityTone(score: number): { bg: string; fg: string } {
   if (score >= 35) return { bg: '#fdf5df', fg: '#94680a' };
   return { bg: '#f1f2f4', fg: '#5b616b' };
 }
+
+export const DISMISS_REASON_LABELS: Record<DismissReason, string> = {
+  private_property: 'Özel mülk',
+  already_fixed: 'Zaten onarılmış',
+  not_municipal: 'Belediye sorumluluğunda değil',
+  invalid_report: 'Geçersiz ihbar',
+};

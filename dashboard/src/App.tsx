@@ -19,7 +19,7 @@ function countActiveFilters(f: FilterState): number {
 }
 
 export default function App() {
-  const { api, connection, issues, stats, error, lastUpdated, freshIds, setStatus } = useDashboard();
+  const { api, connection, issues, stats, error, lastUpdated, freshIds, setStatus, setSeverity, dismiss } = useDashboard();
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [sort, setSort] = useState<Sort>({ key: 'priority', dir: -1 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -124,6 +124,8 @@ export default function App() {
             error={detailError}
             onClose={() => setDrawerOpen(false)}
             onSetStatus={setStatus}
+            onSetSeverity={setSeverity}
+            onDismiss={dismiss}
           />
         )}
       </main>

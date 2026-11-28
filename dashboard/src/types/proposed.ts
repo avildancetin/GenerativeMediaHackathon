@@ -1,3 +1,5 @@
+import type { Severity } from './contract';
+
 // PROPOSED, NOT IN docs/API_CONTRACT.md YET.
 // Resolution notice: staff attach a photo of the repaired spot and notify everyone who reported the
 // issue. Only the fixture backend implements it; the HTTP client reports it as unsupported until a
@@ -15,4 +17,22 @@ export interface ResolutionNotice {
   message: string;
   recipients: number;
   sentAt: string;
+}
+
+// PROPOSED, NOT IN THE CONTRACT YET: staff overrides on an issue.
+//
+//   PATCH /api/issues/:id   { "severity": Severity | null }   null = go back to the AI's value;
+//                           the backend recomputes priorityScore / priorityBreakdown
+//   PATCH /api/issues/:id   { "status": "dismissed", "dismissReason": DismissReason }
+//
+// and two optional fields on Issue (below). Until then the HTTP client only sends `status`
+// (the dismiss reason is dropped) and severity editing is disabled.
+
+export const DISMISS_REASONS = ['private_property', 'already_fixed', 'not_municipal', 'invalid_report'] as const;
+export type DismissReason = (typeof DISMISS_REASONS)[number];
+
+export interface ProposedIssueFields {
+  /** Set when staff changed the severity: what the AI originally said. */
+  aiSeverity?: Severity;
+  dismissReason?: DismissReason;
 }
