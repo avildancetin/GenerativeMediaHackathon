@@ -61,6 +61,26 @@ reports.post('/', async (c) => {
   }
 });
 
+/**
+ * GET /api/reports?reporterId=&verdict=&issueId=&limit=  → { reports: Report[] }, newest first.
+ * Mobile: "my reports" history. Dashboard: live feed / audit of what the fal pipeline decided.
+ */
+reports.get('/', (c) => {
+  const { reporterId, verdict, issueId } = c.req.query();
+  if (verdict && !['accepted', 'merged', 'rejected'].includes(verdict)) {
+    return c.json({ error: 'verdict must be one of accepted, merged, rejected' }, 400);
+  }
+  const limit = Math.max(1, Math.min(500, Number(c.req.query('limit')) || 50));
+  const list = store
+    .listReports()
+    .filter((r) => !reporterId || r.reporterId === reporterId)
+    .filter((r) => !verdict || r.verdict === verdict)
+    .filter((r) => !issueId || r.issueId === issueId)
+    .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, limit);
+  return c.json({ reports: list });
+});
+
 reports.get('/:id', (c) => {
   const report = store.getReport(c.req.param('id'));
   return report ? c.json(report) : c.json({ error: 'Report not found' }, 404);

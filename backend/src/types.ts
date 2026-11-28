@@ -156,3 +156,19 @@ export interface Health {
   pipelineMode: PipelineMode;
   models: Record<string, string>;
 }
+
+// ---- Realtime (GET /api/events, Server-Sent Events). Additive, see contract "Realtime events".
+
+export type IssueChange = 'created' | 'merged' | 'status' | 'fix_preview';
+
+export type ServerEvent =
+  /** First event on every connection. */
+  | { type: 'hello'; pipelineMode: PipelineMode; serverTime: string }
+  /** A report finished the pipeline (any verdict). Carries the full fal analysis + stage timings. */
+  | { type: 'report.created'; report: Report; issue: Issue | null }
+  /** An issue was created or changed. `issue` is the full, current object. */
+  | { type: 'issue.updated'; change: IssueChange; issue: Issue }
+  /** Fresh totals after every report or status change. */
+  | { type: 'stats.updated'; stats: Stats };
+
+export type ServerEventType = ServerEvent['type'];

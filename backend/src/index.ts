@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { config, modelSummary } from './config.ts';
 import { UPLOADS_DIR } from './pipeline/mock.ts';
+import { events } from './routes/events.ts';
 import { issues } from './routes/issues.ts';
 import { reporters } from './routes/reporters.ts';
 import { reports } from './routes/reports.ts';
@@ -22,6 +23,7 @@ app.route('/api/reports', reports);
 app.route('/api/issues', issues);
 app.route('/api/stats', stats);
 app.route('/api/reporters', reporters);
+app.route('/api/events', events);
 
 // Mock-mode photos and seed placeholders. In fal mode photos live on fal storage instead.
 const MIME: Record<string, string> = {

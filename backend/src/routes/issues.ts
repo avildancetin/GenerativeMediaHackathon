@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
+import { publish } from '../events.ts';
 import { distanceM, withFreshPriority } from '../rules.ts';
+import { computeStats } from '../stats.ts';
 import { store } from '../store.ts';
 import { CATEGORY_IDS, ISSUE_STATUSES, type CategoryId, type Issue, type IssueStatus } from '../types.ts';
 
@@ -67,5 +69,7 @@ issues.patch('/:id', async (c) => {
     ...(closed ? { resolvedAt: resolvedAt && issue.status === status ? resolvedAt : now } : {}),
   });
   store.upsertIssue(next);
+  publish({ type: 'issue.updated', change: 'status', issue: next });
+  publish({ type: 'stats.updated', stats: computeStats() });
   return c.json(next);
 });

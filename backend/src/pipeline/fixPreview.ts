@@ -1,6 +1,8 @@
 // Stage 5 (optional, async): generative "after repair" image for NEW issues only.
 // Runs after the citizen already has their verdict, so it never adds to perceived latency.
 import { config } from '../config.ts';
+import { publish } from '../events.ts';
+import { withFreshPriority } from '../rules.ts';
 import { store } from '../store.ts';
 import type { Issue } from '../types.ts';
 import { callImageEdit } from './fal.ts';
@@ -17,8 +19,12 @@ async function runFixPreview(issue: Issue, reportId: string) {
     try {
       const { url, ms } = await callImageEdit({ endpoint, prompt, imageUrl: issue.coverPhotoUrl });
       const current = store.getIssue(issue.id);
-      if (current) store.upsertIssue({ ...current, fixPreviewUrl: url });
       store.appendStage(reportId, { stage: 'fix_preview', ms, model: endpoint, note: 'async, after response' });
+      if (current) {
+        const next = { ...current, fixPreviewUrl: url };
+        store.upsertIssue(next);
+        publish({ type: 'issue.updated', change: 'fix_preview', issue: withFreshPriority(next) });
+      }
       console.log(`[fix_preview] ${issue.id} via ${endpoint} in ${ms} ms`);
       return;
     } catch (err) {

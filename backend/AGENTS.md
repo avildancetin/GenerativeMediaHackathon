@@ -34,6 +34,13 @@ Owner: **Person 1**. Read the root `AGENTS.md` first. Only edit files inside `ba
 | `npm run bench -- <folder> [m1,m2]` | compare vision models on our prompt + photos (needs `FAL_KEY`) |
 | `npm run typecheck` | `tsc --noEmit` |
 
+## Realtime
+
+`GET /api/events` is a Server-Sent Events stream (see "Realtime events" in `docs/API_CONTRACT.md`).
+Anything that changes data must `publish()` from `src/events.ts`: today that is the pipeline
+(`report.created`, `issue.updated` created/merged, `stats.updated`), the fix preview
+(`issue.updated` fix_preview) and `PATCH /api/issues/:id` (`issue.updated` status, `stats.updated`).
+
 ## Mock mode cheat sheet (for Person 2 and 3)
 
 No key ⇒ zero cost, same JSON shapes, ~0.6 s simulated latency. Steer it with the `note` field:
@@ -54,7 +61,9 @@ backend/
     types.ts          # contract types (move to shared/ once it exists)
     rules.ts          # priority formula, points, distance, ids (pure)
     store.ts          # JSON-file persistence + lock for dedupe/commit
-    routes/           # reports, issues, stats, reporters
+    events.ts         # in-process event bus + replay buffer behind GET /api/events
+    stats.ts          # Stats aggregation (REST + stats.updated events)
+    routes/           # reports, issues, stats, reporters, events (SSE)
     pipeline/
       index.ts        # orchestrator, records per-stage ms + cost
       fal.ts          # the only file importing @fal-ai/client (timeouts, cost extraction)

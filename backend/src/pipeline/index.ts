@@ -1,6 +1,8 @@
 // Orchestrator: upload → analyze → (rejected? stop) → dedupe → priority → respond → fix preview.
 // Every stage records ms, model and costUsd into report.pipeline.stages (judging evidence).
 import { config } from '../config.ts';
+import { publish } from '../events.ts';
+import { computeStats } from '../stats.ts';
 import { computePriority, newId, pointsFor } from '../rules.ts';
 import { store, withLock } from '../store.ts';
 import {
@@ -95,6 +97,7 @@ export async function submitReport(input: ReportInput): Promise<SubmitReportResp
   if (!analysis.isValid) {
     const report = finish('rejected', null);
     store.addReport(report);
+    announce(report, null);
     return { verdict: 'rejected', report, issue: null, message: rejectMessage(analysis.rejectReason), pointsEarned: 0 };
   }
 
@@ -115,6 +118,7 @@ export async function submitReport(input: ReportInput): Promise<SubmitReportResp
     const verdict: ReportVerdict = decision.match ? 'merged' : 'accepted';
     const report = finish(verdict, issue.id);
     store.commit(report, issue);
+    announce(report, issue);
     if (verdict === 'accepted') scheduleFixPreview(issue, report.id);
 
     return {
@@ -125,6 +129,13 @@ export async function submitReport(input: ReportInput): Promise<SubmitReportResp
       pointsEarned: pointsFor(verdict),
     };
   });
+}
+
+/** Push the finished report (full fal analysis + stages) to every connected dashboard / phone. */
+function announce(report: Report, issue: Issue | null) {
+  publish({ type: 'report.created', report, issue });
+  if (issue) publish({ type: 'issue.updated', change: report.verdict === 'merged' ? 'merged' : 'created', issue });
+  publish({ type: 'stats.updated', stats: computeStats() });
 }
 
 function createIssue(reportId: string, photoUrl: string, location: GeoPoint, a: Analysis, now: string): Issue {
