@@ -14,39 +14,137 @@ Owner: **Person 1**. Read the root `AGENTS.md` first. Only edit files inside `ba
   a real server without spending credits. Ship this first.
 - A seed script that fills the DB with demo issues around the demo city (dashboard needs content).
 
-## Suggested stack (decide in the first hour, then update this section)
+## Stack (decided)
 
 - Node 22 + TypeScript, run with `tsx` (no build step).
 - HTTP: Hono (`hono`, `@hono/node-server`). CORS open to all origins (hackathon).
-- fal: `@fal-ai/client` (latest was 1.11.0 on 2026-11-28). `fal.storage.upload(blob)` returns a
-  public URL you can pass straight to models, so you don't need your own file hosting.
+- fal: `@fal-ai/client` 1.11. `fal.storage.upload(blob)` returns a public URL passed straight to
+  models. Vision calls use `fal.run` (direct, lowest latency); the fix preview uses `fal.subscribe`.
 - Validation of model JSON output: `zod`.
-- Storage: a JSON file or SQLite behind a single `store` module. No hosted DB needed.
-- Alternative: Python + FastAPI + `fal-client` is fine too. The contract is what matters.
+- Storage: **Postgres (Supabase)** when `DATABASE_URL` is set, otherwise one JSON file
+  (`data/db.json`) so the backend still runs with zero setup. Both behind the async `Store`
+  interface in `src/db/types.ts`; `src/store.ts` picks one. Driver: `pg`.
 
-Scaffold (from repo root):
+## Commands (run inside `backend/`)
 
-```bash
-cd backend && npm init -y && npm install @fal-ai/client hono @hono/node-server zod && npm install -D tsx typescript @types/node
-```
+| Command | What |
+| ------- | ---- |
+| `npm install` | install deps (never at the repo root) |
+| `npm run dev` | server on `0.0.0.0:8787`, reloads on change; mock mode when `FAL_KEY` is empty |
+| `npm run seed` | replace reports/issues with 33 demo issues within 1.3 km of Vadistanbul + demo accounts (on a non-empty database add `-- --yes`) |
+| `npm run smoke` | in-process check of every endpoint against a temp data dir |
+| `npm run bench -- <folder> [m1,m2]` | compare vision models on our prompt + photos (needs `FAL_KEY`) |
+| `npm run consistency -- <folder> [runs]` | run each photo several times; how stable are category and severity (needs `FAL_KEY`) |
+| `npm run typecheck` | `tsc --noEmit` |
 
-## Suggested layout
+## Database
+
+- Postgres schema: `src/db/schema.sql`, applied automatically at startup (idempotent). Issues and
+  reports are stored with their full API shape in a `data jsonb` column; the other columns
+  (status, category, reporter_id, created_at…) are for filtering, sorting and the Supabase table
+  editor. RLS is enabled with no policies, so Supabase's public REST API cannot read the tables;
+  the backend connects as the owner.
+- Supabase setup: create a project, Connect → **Session pooler** URI (the direct connection is
+  IPv6-only and often fails on home Wi-Fi), put it in `backend/.env` as `DATABASE_URL`, run
+  `npm run seed` once for demo data, then `npm run dev`. The startup log prints `storage: Postgres …`.
+- Safety: `npm run smoke` never uses `DATABASE_URL` (set `SMOKE_DATABASE_URL` to an empty
+  throwaway database to test Postgres). `npm run seed` refuses to wipe a database that already has
+  reports unless you pass `-- --yes`.
+- The dedupe decision is serialised with an in-process lock plus a Postgres advisory lock, so
+  several backend instances can share one database.
+
+## Language
+
+Every human-readable string the API returns is **Turkish** (AI descriptions and rationales,
+issue titles, citizen messages, stage notes, badges, error messages, CSV headers). All of it lives
+in `src/tr.ts`; the analyze/dedupe prompts tell the model to write Turkish. Ids and enum values
+(`pothole`, `open`, `not_infrastructure`…) stay English because they are API keys. Code, comments
+and logs stay English (repo rule).
+
+## Accounts and auth
+
+Three roles, two ways to log in (contract "Accounts"):
+
+- **Citizens (mobile): phone + SMS code only.** `POST /api/auth/phone/start` → 6-digit code,
+  `POST /api/auth/phone/verify` → token; first verify creates the citizen. App flow: number → code →
+  name → in. A new citizen gets `needsName: true` and must send the name with `PATCH /api/auth/me`
+  (≥ 2 characters); until then reports and confirmations answer 403. No email, no password. Codes: 5 min, 5 tries,
+  resend after 30 s, max 5 per hour per number (`src/phone.ts`, in memory, hashed). No SMS provider
+  yet: `SMS_MODE=dev` returns the code as `devCode` and logs it masked.
+- **Staff and admins (dashboard): email + password** via `POST /api/auth/login` (scrypt hashes).
+  Citizens can never pass it. Admins create staff/admin accounts in `/api/admin/users`; the first
+  admin comes from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+
+**Viewing is public, acting needs a citizen login** (`requireCitizen` in `src/auth.ts`): reports,
+"Ben de gördüm" and push registration answer 401 without login, 403 for staff/admin accounts and
+403 until the citizen's name is set. There are no anonymous reports; a `reporterId` in requests is
+ignored.
+
+Tokens are opaque, 30 days, stored only as SHA-256. `src/auth.ts` has `attachUser` (every `/api/*`
+request) and `requireRole(...)`.
+
+| Who | Can |
+| --- | --- |
+| anyone (no login) | read issues, issue details, map, stats, live events, reporter profiles |
+| citizen (name set) | the above + report, "Ben de gördüm", push registration; all credited to `user.id` |
+| staff | `PATCH /api/issues/:id`, `/api/analytics`, `/api/export/issues.csv` |
+| admin | staff rights + `/api/admin/users` |
+
+Demo accounts from `npm run seed`: staff `staff@demo.city`, admin `admin@demo.city` (password
+`demo12345`); citizens `+905550000001` … `+905550000006` (code from `devCode`).
+`DISABLE_STAFF_AUTH=true` lets the dashboard change statuses before its login screen exists.
+
+## Status history and push notifications
+
+Staff move an issue between `open` → `in_progress` (İşlemde) → `resolved` (Çözüldü) or `dismissed`
+(Geçersiz). Each real change appends to `issue.statusHistory` (who, when) and, for the last three,
+sends an Expo push to every reporter of that issue whose app registered a token via
+`POST /api/push/register`. Texts are in `src/tr.ts` (`pushTextTr`). `PUSH_DRY_RUN=true` logs instead.
+
+## Realtime
+
+`GET /api/events` is a Server-Sent Events stream (see "Realtime events" in `docs/API_CONTRACT.md`).
+Anything that changes data must `publish()` from `src/events.ts`: today that is the pipeline
+(`report.created`, `issue.updated` created/merged, `stats.updated`), the fix preview
+(`issue.updated` fix_preview) and `PATCH /api/issues/:id` (`issue.updated` status, `stats.updated`).
+
+## Mock mode cheat sheet (for Person 2 and 3)
+
+No key ⇒ zero cost, same JSON shapes, ~0.6 s simulated latency. Steer it with the `note` field:
+`selfie` → rejected `not_infrastructure`, `blurry`, `screenshot` → `not_a_real_photo`, `nsfw`,
+`unsure` → `low_confidence`. Category keywords (EN/TR): `pothole`/`çukur`, `sidewalk`/`kaldırım`,
+`drain`/`rögar`, `light`/`lamba`, `sign`/`tabela`, `tree`/`ağaç`, `garbage`/`çöp`, `graffiti`.
+Otherwise the category comes from a hash of the photo. A second report of the same category within
+40 m merges into the existing issue.
+
+## Layout
 
 ```
 backend/
   .env.example        # committed, no real values
   src/
-    index.ts          # server bootstrap
+    index.ts          # server bootstrap, /uploads static (mock photos, seed placeholders)
     config.ts         # env vars + ALL fal model ids in one object
-    routes/           # reports, issues, stats, reporters
+    types.ts          # contract types (move to shared/ once it exists)
+    rules.ts          # priority formula, points, distance, ids (pure)
+    store.ts          # picks the storage: Postgres (DATABASE_URL) or JSON file
+    db/               # Store interface, schema.sql, pgStore.ts, jsonStore.ts
+    events.ts         # in-process event bus + replay buffer behind GET /api/events
+    stats.ts          # Stats aggregation (REST + stats.updated events)
+    auth.ts           # password hashing, sessions, attachUser / requireRole middleware
+    analytics.ts      # staff analytics + CSV export
+    tr.ts             # ALL user-facing Turkish text (labels, messages, errors, badges)
+    push.ts           # Expo push sender (status changes → reporters)
+    routes/           # reports, issues, stats, reporters, events (SSE), auth, admin, analytics, push
     pipeline/
       index.ts        # orchestrator, records per-stage ms + cost
+      fal.ts          # the only file importing @fal-ai/client (timeouts, cost extraction)
+      prompts.ts      # system prompts (drafted with fal Agent)
       analyze.ts      # verify + classify + severity (one structured VLM call)
       dedupe.ts       # geo prefilter + visual comparison
       fixPreview.ts   # optional generative "after repair" image
       mock.ts         # no-key mode
-    store.ts
-  scripts/seed.ts
+  scripts/            # seed.ts, smoke.ts, bench.ts
   data/               # gitignored: db file, local uploads in mock mode
 ```
 
@@ -58,6 +156,8 @@ See `.env.example`. `FAL_KEY` empty ⇒ mock mode. Never log the key, never comm
 
 - Phones send 3–12 MB photos. Ask Person 3 to resize on device (~1024 px); still cap upload size here.
 - The mobile app reaches the backend over LAN IP or a tunnel, not `localhost`. Bind to `0.0.0.0`.
+  Set `PUBLIC_URL` to that address: `/uploads/…` photo URLs are rewritten to it on every read
+  (`rehost()` in `src/db/types.ts`), so a new Wi-Fi IP needs a restart, not a reseed.
 - Return `pipeline.stages[]` timings and `costUsd` on every report: the dashboard shows them and they
   are our evidence for "cost/speed trade-offs" in judging.
 - `openrouter/router/vision` returns `usage.cost` per call, use it for cost tracking.
