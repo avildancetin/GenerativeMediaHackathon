@@ -12,9 +12,13 @@ import { store, type StoredUser } from '../src/store.ts';
 import {
   CATEGORY_IDS,
   SUGGESTED_DIRECTORATE,
+  type AssignmentChange,
   type CategoryId,
   type DirectorateId,
   type Issue,
+  type Notification,
+  type ReturnReason,
+  type StatusChange,
   type IssueStatus,
   type Report,
   type Severity,
@@ -113,8 +117,8 @@ const ACCOUNTS: SeedAccount[] = [
       ['usr_demo_iski', 'iski@demo.city', 'iski'],
       ['usr_demo_destek', 'destek@demo.city', 'destek_hizmetleri'],
       ['usr_demo_trafik', 'trafik@demo.city', 'trafik'],
-      ['usr_demo_park', 'park@demo.city', 'park_bahceler'],
-      ['usr_demo_temizlik', 'temizlik@demo.city', 'temizlik_isleri'],
+      ['usr_demo_park', 'park@demo.city', 'park_bahce'],
+      ['usr_demo_temizlik', 'temizlik@demo.city', 'temizlik'],
     ] as const
   ).map(([id, email, directorate]) => ({
     id,
@@ -135,7 +139,7 @@ const COORDINATOR = { id: 'usr_demo_coordinator', displayName: 'Demo Koordinatö
 /** The demo staff member of a unit (for status history). */
 const staffOf = (d: DirectorateId) => {
   const a = ACCOUNTS.find((x) => x.directorate === d)!;
-  return { id: a.id, displayName: a.displayName };
+  return { id: a.id, displayName: a.displayName, directorate: d };
 };
 const REPORTERS = ACCOUNTS.filter((a) => a.role === 'citizen').map((a) => a.id);
 
@@ -171,6 +175,15 @@ async function main() {
   const now = Date.now();
   const issues: Issue[] = [];
   const reports: Report[] = [];
+
+  const notifications: Notification[] = [];
+  const note = (audience: Notification['audience'], kind: Notification['kind'], issueId: string, category: CategoryId, department: DirectorateId, at: string, read: boolean, text?: string): Notification => ({
+    id: newId('ntf'), createdAt: at, audience, kind, issueId, issueTitle: CATEGORY_TR[category], department, ...(text ? { note: text } : {}), read,
+  });
+  const returnsLeft: { reason: ReturnReason; note: string }[] = [
+    { reason: 'other_department', note: 'Bu bölge başka bir birimin sorumluluğunda.' },
+    { reason: 'cannot_repair', note: 'Gerekli ekipman şu an yok; dış firma gerekiyor.' },
+  ];
 
   MIX.forEach((category, idx) => {
     const sample = pick(SAMPLES[category]);
@@ -212,17 +225,46 @@ async function main() {
 
     const createdAt = new Date(createdMs).toISOString();
     const updatedAt = new Date(lastMs).toISOString();
-    const closed = status === 'resolved' || status === 'dismissed';
     // Routing: about half of the open issues wait in the Koordinatör's inbox; the rest went to the
-    // suggested unit ("other" has none: Fen İşleri took it). Dismissed ones were never assigned.
+    // suggested unit ("other" has none: Fen İşleri took it), which started the work (assigning an
+    // open issue makes it in_progress). Dismissed ones were never assigned. Two inbox issues were
+    // sent back by a unit.
     const suggested = SUGGESTED_DIRECTORATE[category];
-    const directorate: DirectorateId | null =
-      status === 'dismissed' || (status === 'open' && idx % 2 === 0) ? null : (suggested ?? 'fen_isleri');
+    const inInbox = status === 'dismissed' || (status === 'open' && idx % 2 === 0);
+    const directorate: DirectorateId | null = inInbox ? null : (suggested ?? 'fen_isleri');
+    const finalStatus: IssueStatus = status === 'open' && directorate ? 'in_progress' : status;
+    const closed = finalStatus === 'resolved' || finalStatus === 'dismissed';
     const resolvedAt = closed ? new Date(Math.min(now, lastMs + 86_400_000)).toISOString() : undefined;
+    const assignedAt = new Date(Math.min(now - 60_000, createdMs + 2 * 3_600_000)).toISOString();
+    const returned = inInbox && status === 'open' && suggested && returnsLeft.length ? returnsLeft.shift()! : null;
+    const returnedAt = returned ? new Date(Math.min(now - 60_000, createdMs + 20 * 3_600_000)).toISOString() : '';
+
+    const statusHistory: StatusChange[] = [{ from: null, to: 'open', at: createdAt, by: null }];
+    const assignmentHistory: AssignmentChange[] = [];
+    if (directorate) {
+      assignmentHistory.push({ kind: 'assigned', from: null, to: directorate, at: assignedAt, by: COORDINATOR });
+      statusHistory.push({ from: 'open', to: 'in_progress', at: assignedAt, by: COORDINATOR });
+      notifications.push(note(directorate, 'assigned', issueId, category, directorate, assignedAt, now - Date.parse(assignedAt) > 86_400_000));
+      if (finalStatus === 'resolved') {
+        statusHistory.push({ from: 'in_progress', to: 'resolved', at: resolvedAt!, by: staffOf(directorate) });
+        notifications.push(note('admin', 'resolved', issueId, category, directorate, resolvedAt!, true));
+      }
+    } else if (returned) {
+      assignmentHistory.push({ kind: 'assigned', from: null, to: suggested!, at: assignedAt, by: COORDINATOR });
+      statusHistory.push({ from: 'open', to: 'in_progress', at: assignedAt, by: COORDINATOR });
+      assignmentHistory.push({ kind: 'returned', from: suggested!, to: null, at: returnedAt, by: staffOf(suggested!), reason: returned.reason, note: returned.note });
+      statusHistory.push({ from: 'in_progress', to: 'open', at: returnedAt, by: staffOf(suggested!) });
+      notifications.push(note(suggested!, 'assigned', issueId, category, suggested!, assignedAt, true));
+      notifications.push(note('admin', returned.reason, issueId, category, suggested!, returnedAt, false, returned.note));
+    } else if (finalStatus === 'dismissed') {
+      // Spam / not a municipal problem: the Koordinatör dismisses it before assigning.
+      statusHistory.push({ from: 'open', to: 'dismissed', at: resolvedAt!, by: COORDINATOR });
+    }
+
     issues.push({
       id: issueId,
       category,
-      status,
+      status: finalStatus,
       location,
       severity: sample.sev,
       reportCount,
@@ -230,20 +272,10 @@ async function main() {
       title: CATEGORY_TR[category],
       description: sample.d,
       coverPhotoUrl,
-      statusHistory: [
-        { from: null, to: 'open' as const, at: createdAt, by: null },
-        ...(status === 'in_progress' || status === 'resolved'
-          ? [{ from: 'open' as const, to: 'in_progress' as const, at: new Date(Math.min(now, createdMs + 6 * 3_600_000)).toISOString(), by: staffOf(directorate!) }]
-          : []),
-        ...(status === 'resolved' ? [{ from: 'in_progress' as const, to: status, at: resolvedAt!, by: staffOf(directorate!) }] : []),
-        // Spam / not a municipal problem: the Koordinatör dismisses it before assigning.
-        ...(status === 'dismissed' ? [{ from: 'open' as const, to: status, at: resolvedAt!, by: COORDINATOR }] : []),
-      ],
-      suggestedDirectorate: SUGGESTED_DIRECTORATE[category],
+      statusHistory,
+      suggestedDirectorate: suggested,
       directorate,
-      assignmentHistory: directorate
-        ? [{ kind: 'assigned' as const, from: null, to: directorate, at: new Date(Math.min(now, createdMs + 2 * 3_600_000)).toISOString(), by: COORDINATOR }]
-        : [],
+      assignmentHistory,
       reportIds,
       createdAt,
       updatedAt: resolvedAt ?? updatedAt,
@@ -294,7 +326,7 @@ async function main() {
     ...accounts.map((a) => ({ ...a, passwordHash: a.role === 'citizen' ? null : passwordHash, createdAt })),
   ];
 
-  await store.replaceAll({ reports, issues, users });
+  await store.replaceAll({ reports, issues, users, notifications });
   console.log(`seeded ${issues.length} issues and ${reports.length} reports around ${cLat},${cLng}`);
   console.log(`db: ${store.describe}`);
   const staffList = accounts.filter((a) => a.role !== 'citizen').map((a) => `${a.email} [${a.role}]`).join(', ');

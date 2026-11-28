@@ -111,7 +111,7 @@ the database already has an admin), coordinator `koordinator@demo.city`, one sta
 ## Routing (directorates / müdürlükler)
 
 Units: `fen_isleri` (Fen İşleri Müdürlüğü), `iski` (İSKİ), `destek_hizmetleri`, `trafik`,
-`park_bahceler`, `temizlik_isleri`. Ids and the category → suggested unit table live in
+`park_bahce`, `temizlik` (the dashboard's ids; old `park_bahceler` / `temizlik_isleri` are migrated). Ids and the category → suggested unit table live in
 `src/types.ts` (`DIRECTORATE_IDS`, `SUGGESTED_DIRECTORATE`); Turkish names in `src/tr.ts`.
 `GET /api/directorates` lists them (public).
 
@@ -129,10 +129,19 @@ Units: `fen_isleri` (Fen İşleri Müdürlüğü), `iski` (İSKİ), `destek_hizm
    and `suggestedDirectorate` from the table. Merged reports keep the issue where it is.
 2. The Koordinatör sends it to the suggested unit or any other (`POST /api/issues/:id/assign`), or
    all at once with "Tümünü önerilene gönder" (`POST /api/issues/assign-suggested`; "other" stays).
-3. Staff of that unit see it (`GET /api/issues?directorate=<unit>`), set İşlemde / Çözüldü, or send it
-   back with "Birime ait değil" (`POST /api/issues/:id/return`, optional `note`) → inbox again.
+   Assigning an open issue **starts the work**: it becomes `in_progress` at once (no acceptance
+   step; reporters get the "işleme alındı" push). `{ directorate: null }` takes it back to the inbox.
+3. Staff of that unit see it (`GET /api/issues?directorate=<unit>`) and mark it Çözüldü, or send it
+   back (`POST /api/issues/:id/return { reason, note? }`): `other_department` ("Başka bir birimin
+   sorumluluk alanı") or `cannot_repair` ("Onarılamadı"). It goes back to the inbox as `open`.
 4. Every routing step is appended to `issue.assignmentHistory` and published as
    `issue.updated` with `change: 'assigned'`. Routing uses the dedupe lock, so it never races a merge.
+5. **Notifications** (`GET /api/notifications`, `POST /api/notifications/read { ids? }`): the
+   audience comes from the token: coordinators + admin share the `admin` desk, staff get their
+   unit's. A unit gets `assigned` / `unassigned`; the desk gets `resolved` (a unit resolved it) and
+   the return reasons. `read` is shared within an audience.
+6. **History** (`GET /api/issues/:id/history`): `IssueEvent[]` derived from `statusHistory` +
+   `assignmentHistory`, with `actor` = `admin` or the unit (`statusHistory[].by.directorate`).
 
 ## Status history and push notifications
 

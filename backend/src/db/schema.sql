@@ -104,3 +104,18 @@ alter table users add constraint users_role_check check (role in ('citizen', 'st
 
 -- Directorates (müdürlükler): a staff account belongs to one. Issues keep theirs in `data`.
 alter table users add column if not exists directorate text;
+
+-- Unit ids renamed to the dashboard's (2026-11-28). Idempotent.
+update users set directorate = 'park_bahce' where directorate = 'park_bahceler';
+update users set directorate = 'temizlik' where directorate = 'temizlik_isleri';
+
+-- Notifications for the Koordinatör desk ('admin') and each unit. `read` is shared by the audience.
+create table if not exists notifications (
+  id         text primary key,
+  audience   text not null,
+  created_at timestamptz not null,
+  read       boolean not null default false,
+  data       jsonb not null
+);
+create index if not exists notifications_audience_idx on notifications (audience, created_at desc);
+alter table notifications enable row level security;

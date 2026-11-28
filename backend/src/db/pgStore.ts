@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import type { Issue, PipelineStage, Report } from '../types.ts';
+import type { Issue, Notification, PipelineStage, Report } from '../types.ts';
 import { createLock, upgradeIssue, upgradeReport, type IssueFilter, type ReportFilter, type Session, type Store, type StoredUser } from './types.ts';
 
 const SCHEMA = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'schema.sql'), 'utf8');
@@ -75,6 +75,9 @@ const toUser = (r: UserRow): StoredUser => ({
 });
 // Empty email / missing phone are stored as NULL so the unique indexes allow many citizens / staff.
 const userRow = (u: StoredUser) => [u.id, u.email || null, u.phone ?? null, u.displayName, u.role, u.passwordHash, u.createdAt, u.directorate ?? null];
+// `read` lives in its own column so marking read is one update; `data` holds the rest.
+const notificationRow = (n: Notification) => [n.id, n.audience, n.createdAt, n.read, JSON.stringify(n)];
+const INSERT_NOTIFICATION = `insert into notifications (id, audience, created_at, read, data) values ($1, $2, $3, $4, $5::jsonb) on conflict (id) do nothing`;
 const INSERT_USER = `insert into users (id, email, phone, display_name, role, password_hash, created_at, directorate) values ($1, $2, $3, $4, $5, $6, $7, $8)`;
 
 export function createPgStore(opts: PgOptions): Store {
@@ -297,9 +300,26 @@ export function createPgStore(opts: PgOptions): Store {
           await c.query('delete from users');
           for (const u of next.users) await c.query(INSERT_USER, userRow(u));
         }
+        await c.query('delete from notifications');
         for (const i of next.issues) await c.query(UPSERT_ISSUE, issueRow(i));
         for (const r of next.reports) await c.query(INSERT_REPORT, reportRow(r));
+        for (const n of next.notifications ?? []) await c.query(INSERT_NOTIFICATION, notificationRow(n));
       });
+    },
+
+    async addNotifications(list) {
+      for (const n of list) await q(INSERT_NOTIFICATION, notificationRow(n));
+    },
+    async listNotifications(audience, limit = 100) {
+      const { rows } = await q<{ data: Notification; read: boolean }>(
+        'select data, read from notifications where audience = $1 order by created_at desc limit $2',
+        [audience, limit],
+      );
+      return rows.map((r) => ({ ...r.data, read: r.read }));
+    },
+    async markNotificationsRead(audience, ids) {
+      if (ids) await q('update notifications set read = true where audience = $1 and id = any($2)', [audience, ids]);
+      else await q('update notifications set read = true where audience = $1', [audience]);
     },
   };
 }

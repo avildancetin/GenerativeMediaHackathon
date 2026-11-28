@@ -28,7 +28,7 @@ export const CATEGORY_WEIGHTS: Record<CategoryId, number> = {
 };
 
 /** Municipal units (müdürlükler) that fix issues. Staff belong to exactly one. */
-export const DIRECTORATE_IDS = ['fen_isleri', 'iski', 'destek_hizmetleri', 'trafik', 'park_bahceler', 'temizlik_isleri'] as const;
+export const DIRECTORATE_IDS = ['fen_isleri', 'iski', 'destek_hizmetleri', 'trafik', 'park_bahce', 'temizlik'] as const;
 export type DirectorateId = (typeof DIRECTORATE_IDS)[number];
 
 /** Which unit the Koordinatör is offered first for each category; null = no suggestion, they pick. */
@@ -38,9 +38,9 @@ export const SUGGESTED_DIRECTORATE: Record<CategoryId, DirectorateId | null> = {
   drainage: 'iski',
   streetlight: 'destek_hizmetleri',
   road_sign: 'trafik',
-  fallen_tree: 'park_bahceler',
-  garbage: 'temizlik_isleri',
-  public_property: 'park_bahceler',
+  fallen_tree: 'park_bahce',
+  garbage: 'temizlik',
+  public_property: 'park_bahce',
   other: null,
 };
 
@@ -136,14 +136,61 @@ export interface Issue {
   resolvedAt?: string;
 }
 
+/** Why a unit sent an issue back to the Koordinatör. */
+export const RETURN_REASONS = ['other_department', 'cannot_repair'] as const;
+export type ReturnReason = (typeof RETURN_REASONS)[number];
+
 export interface AssignmentChange {
-  /** assigned: Koordinatör/admin sent it to a unit. returned: that unit's staff sent it back. */
-  kind: 'assigned' | 'returned';
+  /**
+   * assigned: Koordinatör/admin sent it to a unit (an open issue becomes in_progress).
+   * unassigned: Koordinatör/admin took it back to the inbox.
+   * returned: the unit's staff sent it back ("Birime ait değil" / "Onarılamadı"); it becomes open.
+   */
+  kind: 'assigned' | 'unassigned' | 'returned';
   from: DirectorateId | null;
   to: DirectorateId | null;
   at: string;
   by: { id: string; displayName: string };
-  /** Optional reason given when returning. */
+  /** returned only. */
+  reason?: ReturnReason;
+  /** Optional note given when returning. */
+  note?: string;
+}
+
+/** Who a notification is for: the Koordinatör desk (coordinators + admin) or one unit. */
+export type NotificationAudience = 'admin' | DirectorateId;
+export type NotificationKind =
+  | 'assigned' //         to a unit: new work
+  | 'unassigned' //       to a unit: taken back or moved elsewhere
+  | 'resolved' //         to the Koordinatör: the unit resolved it
+  | ReturnReason; //      to the Koordinatör: the unit sent it back
+
+export interface Notification {
+  id: string; // "ntf_…"
+  createdAt: string;
+  audience: NotificationAudience;
+  kind: NotificationKind;
+  issueId: string;
+  issueTitle: string;
+  department: DirectorateId;
+  note?: string;
+  /** Shared by everyone in the audience (one desk, one unit). */
+  read: boolean;
+}
+
+/** GET /api/issues/:id/history: staff and unit actions, oldest first (derived from the histories). */
+export type IssueEventKind = 'assigned' | 'unassigned' | 'started' | 'resolved' | 'reopened' | 'dismissed' | ReturnReason;
+export interface IssueEvent {
+  id: string;
+  issueId: string;
+  at: string;
+  kind: IssueEventKind;
+  /** The Koordinatör desk or the unit that did it. */
+  actor: NotificationAudience;
+  /** The staff member or coordinator (absent for system changes). */
+  by?: { id: string; displayName: string };
+  department?: DirectorateId;
+  fromDepartment?: DirectorateId;
   note?: string;
 }
 
@@ -167,7 +214,8 @@ export interface StatusChange {
   from: IssueStatus | null; // null for the creation entry
   to: IssueStatus;
   at: string;
-  by: { id: string; displayName: string } | null; // null = system (AI pipeline)
+  /** null = system (AI pipeline). `directorate` is set when a unit's staff member made the change. */
+  by: { id: string; displayName: string; directorate?: DirectorateId } | null;
 }
 
 export interface SubmitReportResponse {

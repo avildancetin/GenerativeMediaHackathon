@@ -1,8 +1,8 @@
 // Zero-setup storage: everything in one JSON file (data/db.json). Single process only.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Issue, PushRegistration, Report } from '../types.ts';
-import { createLock, upgradeIssue, upgradeReport, type IssueFilter, type ReportFilter, type Session, type Store, type StoredUser } from './types.ts';
+import type { Issue, Notification, PushRegistration, Report } from '../types.ts';
+import { createLock, renameDirectorate, upgradeIssue, upgradeReport, type IssueFilter, type ReportFilter, type Session, type Store, type StoredUser } from './types.ts';
 
 interface Db {
   version: 1;
@@ -12,9 +12,10 @@ interface Db {
   sessions: Session[];
   pushTokens: (PushRegistration & { updatedAt: string })[];
   confirmations: { issueId: string; reporterId: string; createdAt: string }[];
+  notifications: Notification[];
 }
 
-const empty = (): Db => ({ version: 1, reports: [], issues: [], users: [], sessions: [], pushTokens: [], confirmations: [] });
+const empty = (): Db => ({ version: 1, reports: [], issues: [], users: [], sessions: [], pushTokens: [], confirmations: [], notifications: [] });
 const clone = <T>(x: T): T => structuredClone(x); // callers must not mutate the in-memory db
 
 export function createJsonStore(dataDir: string): Store {
@@ -45,6 +46,7 @@ export function createJsonStore(dataDir: string): Store {
         db = { ...empty(), ...parsed } as Db;
         db.issues = db.issues.map(upgradeIssue);
         db.reports = db.reports.map(upgradeReport);
+        db.users = db.users.map((u) => (u.directorate ? { ...u, directorate: renameDirectorate(u.directorate)! } : u));
       } catch {
         db = empty();
       }
@@ -175,6 +177,18 @@ export function createJsonStore(dataDir: string): Store {
       if (db.pushTokens.length !== before) persist();
     },
 
+    async addNotifications(list) {
+      db.notifications.push(...clone(list));
+      persist();
+    },
+    async listNotifications(audience, limit = 100) {
+      return clone(db.notifications.filter((n) => n.audience === audience).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit));
+    },
+    async markNotificationsRead(audience, ids) {
+      for (const n of db.notifications) if (n.audience === audience && (!ids || ids.includes(n.id))) n.read = true;
+      persist();
+    },
+
     async replaceAll(next) {
       db = {
         version: 1,
@@ -184,6 +198,7 @@ export function createJsonStore(dataDir: string): Store {
         sessions: next.users ? [] : db.sessions,
         pushTokens: db.pushTokens,
         confirmations: [], // they belong to the replaced issues
+        notifications: clone(next.notifications ?? []),
       };
       persist();
     },

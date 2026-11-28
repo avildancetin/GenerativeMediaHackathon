@@ -2,7 +2,7 @@
 // JSON file for zero-setup local development (repo rule: the backend runs with no setup).
 import { config } from '../config.ts';
 import { CATEGORY_TR } from '../tr.ts';
-import { CATEGORY_IDS, SUGGESTED_DIRECTORATE, type CategoryId, type Issue, type IssueStatus, type PipelineStage, type PushRegistration, type Report, type ReportVerdict, type User } from '../types.ts';
+import { CATEGORY_IDS, SUGGESTED_DIRECTORATE, type CategoryId, type DirectorateId, type Notification, type NotificationAudience, type Issue, type IssueStatus, type PipelineStage, type PushRegistration, type Report, type ReportVerdict, type User } from '../types.ts';
 
 /** Never leaves the backend: routes return publicUser() instead. */
 export interface StoredUser extends User {
@@ -81,8 +81,14 @@ export interface Store {
   upsertPushToken(reg: PushRegistration): Promise<void>;
   deletePushToken(expoPushToken: string): Promise<void>;
 
+  // notifications (newest first)
+  addNotifications(list: Notification[]): Promise<void>;
+  listNotifications(audience: NotificationAudience, limit?: number): Promise<Notification[]>;
+  /** Marks the given ids (or all) of this audience read. */
+  markNotificationsRead(audience: NotificationAudience, ids?: string[]): Promise<void>;
+
   /** Seed: replaces reports and issues; replaces accounts (and their sessions) only when given. */
-  replaceAll(next: { reports: Report[]; issues: Issue[]; users?: StoredUser[] }): Promise<void>;
+  replaceAll(next: { reports: Report[]; issues: Issue[]; users?: StoredUser[]; notifications?: Notification[] }): Promise<void>;
 }
 
 /**
@@ -124,14 +130,20 @@ export function upgradeIssue(issue: Issue): Issue {
   // Issues saved before directorates existed wait unassigned in the Koordinatör's inbox.
   const routing = {
     suggestedDirectorate: SUGGESTED_DIRECTORATE[i.category],
-    directorate: i.directorate ?? null,
-    assignmentHistory: Array.isArray(i.assignmentHistory) ? i.assignmentHistory : [],
+    directorate: renameDirectorate(i.directorate ?? null),
+    assignmentHistory: Array.isArray(i.assignmentHistory)
+      ? i.assignmentHistory.map((h) => ({ ...h, from: renameDirectorate(h.from), to: renameDirectorate(h.to) }))
+      : [],
   };
   if (Array.isArray(i.statusHistory)) return { ...i, ...urls, ...routing };
   const history: Issue['statusHistory'] = [{ from: null, to: 'open', at: i.createdAt, by: null }];
   if (i.status !== 'open') history.push({ from: 'open', to: i.status, at: i.resolvedAt ?? i.updatedAt, by: null });
   return { ...i, ...urls, ...routing, statusHistory: history };
 }
+
+/** Unit ids renamed on 2026-11-28 (to the dashboard's ids). */
+const RENAMED_DIRECTORATES: Record<string, DirectorateId> = { park_bahceler: 'park_bahce', temizlik_isleri: 'temizlik' };
+export const renameDirectorate = (d: DirectorateId | null): DirectorateId | null => (d ? (RENAMED_DIRECTORATES[d] ?? d) : null);
 
 /** In-process mutex (a promise chain). */
 export function createLock() {

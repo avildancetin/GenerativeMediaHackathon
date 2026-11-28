@@ -271,10 +271,10 @@ check('admin cannot delete itself → 403', (await json(`/api/admin/users/${admi
 check('citizen role cannot change', (await json(`/api/admin/users/${A.id}`, 'PATCH', { role: 'staff', directorate: 'iski' }, adminToken)).status === 400);
 check('citizen has no password to reset', (await json(`/api/admin/users/${A.id}/password`, 'POST', { newPassword: 'whatever-12' }, adminToken)).status === 400);
 // Temporary staff: move between units, reset password, demote/promote, delete.
-const temp = await json('/api/admin/users', 'POST', { email: 'saha@smoke.test', password: 'saha-pass-1', displayName: 'Saha', role: 'staff', directorate: 'park_bahceler' }, adminToken);
+const temp = await json('/api/admin/users', 'POST', { email: 'saha@smoke.test', password: 'saha-pass-1', displayName: 'Saha', role: 'staff', directorate: 'park_bahce' }, adminToken);
 const tempToken: string = (await json('/api/auth/login', 'POST', { email: 'saha@smoke.test', password: 'saha-pass-1' })).body.token;
-const moved = await json(`/api/admin/users/${temp.body.user.id}`, 'PATCH', { directorate: 'temizlik_isleri', displayName: 'Saha Ekibi' }, adminToken);
-check('admin moves staff to another unit + renames', moved.body.user?.directorate === 'temizlik_isleri' && moved.body.user?.displayName === 'Saha Ekibi', moved.body);
+const moved = await json(`/api/admin/users/${temp.body.user.id}`, 'PATCH', { directorate: 'temizlik', displayName: 'Saha Ekibi' }, adminToken);
+check('admin moves staff to another unit + renames', moved.body.user?.directorate === 'temizlik' && moved.body.user?.displayName === 'Saha Ekibi', moved.body);
 check('  unit change logs the account out', (await json('/api/auth/me', 'GET', undefined, tempToken)).status === 401);
 check('password reset too short → 400', (await json(`/api/admin/users/${temp.body.user.id}/password`, 'POST', { newPassword: 'short' }, adminToken)).status === 400);
 check('admin resets a staff password', (await json(`/api/admin/users/${temp.body.user.id}/password`, 'POST', { newPassword: 'yeni-sifre-1' }, adminToken)).body.ok === true);
@@ -289,34 +289,60 @@ check('delete a missing user → 404', (await json('/api/admin/users/usr_nope', 
 
 // ---- routing: new issues wait in the Koordinatör's inbox with a suggested unit
 const dirs = await get('/api/directorates');
-check('GET /api/directorates (public)', dirs.status === 200 && dirs.body.directorates.length === 6 && dirs.body.directorates.find((d: any) => d.id === 'fen_isleri')?.categories.includes('pothole'), dirs.body);
-const fresh = (await get(`/api/issues/${first.body.issue.id}`)).body.issue;
+check('GET /api/directorates (public)', dirs.status === 200 && dirs.body.directorates.length === 6 && dirs.body.directorates.find((d: any) => d.id === 'fen_isleri')?.categories.includes('pothole') && dirs.body.directorates.some((d: any) => d.id === 'park_bahce'), dirs.body);
+const fid = first.body.issue.id;
+const fresh = (await get(`/api/issues/${fid}`)).body.issue;
 check('new issue: unassigned, suggested Fen İşleri', fresh.directorate === null && fresh.suggestedDirectorate === 'fen_isleri' && fresh.assignmentHistory.length === 0, fresh);
 const inbox = await get('/api/issues?directorate=unassigned');
 check('inbox filter (directorate=unassigned)', inbox.body.issues.length > 0 && inbox.body.issues.every((i: any) => i.directorate === null));
 check('bad directorate filter → 400', (await get('/api/issues?directorate=nope')).status === 400);
-check('staff cannot change an unassigned issue → 403', (await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'in_progress' }, staffToken)).status === 403);
-check('staff cannot assign → 403', (await json(`/api/issues/${first.body.issue.id}/assign`, 'POST', { directorate: 'fen_isleri' }, staffToken)).status === 403);
-check('assign to unknown unit → 400', (await json(`/api/issues/${first.body.issue.id}/assign`, 'POST', { directorate: 'nope' }, coordToken)).status === 400);
-const toIski = await json(`/api/issues/${first.body.issue.id}/assign`, 'POST', { directorate: 'iski' }, coordToken);
-check('coordinator sends it to a different unit (İSKİ)', toIski.status === 200 && toIski.body.directorate === 'iski' && toIski.body.assignmentHistory.at(-1)?.by?.displayName === 'Koord', toIski.body);
-check('  Fen İşleri staff cannot touch it → 403', (await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'in_progress' }, staffToken)).status === 403);
-check('  Fen İşleri staff cannot return it → 403', (await json(`/api/issues/${first.body.issue.id}/return`, 'POST', {}, staffToken)).status === 403);
+check('staff cannot change an unassigned issue → 403', (await json(`/api/issues/${fid}`, 'PATCH', { status: 'in_progress' }, staffToken)).status === 403);
+check('staff cannot assign → 403', (await json(`/api/issues/${fid}/assign`, 'POST', { directorate: 'fen_isleri' }, staffToken)).status === 403);
+check('assign to unknown unit → 400', (await json(`/api/issues/${fid}/assign`, 'POST', { directorate: 'nope' }, coordToken)).status === 400);
+const toIski = await json(`/api/issues/${fid}/assign`, 'POST', { directorate: 'iski' }, coordToken);
+check('coordinator sends it to another unit (İSKİ) → İşlemde at once', toIski.status === 200 && toIski.body.directorate === 'iski' && toIski.body.status === 'in_progress' && toIski.body.assignmentHistory.at(-1)?.by?.displayName === 'Koord', toIski.body);
+check('  Fen İşleri staff cannot touch it → 403', (await json(`/api/issues/${fid}`, 'PATCH', { status: 'resolved' }, staffToken)).status === 403);
+check('  Fen İşleri staff cannot return it → 403', (await json(`/api/issues/${fid}/return`, 'POST', {}, staffToken)).status === 403);
+const notesIski = await json('/api/notifications', 'GET', undefined, (await json('/api/auth/login', 'POST', { email: 'koord@smoke.test', password: 'koord-pass-1' })).body.token);
+check('notifications need a dashboard login', (await json('/api/notifications', 'GET')).status === 401 && (await json('/api/notifications', 'GET', undefined, A.token)).status === 403);
+check('  Koordinatör desk has none yet', notesIski.status === 200 && notesIski.body.notifications.length === 0, notesIski.body);
 const bulk = await json('/api/issues/assign-suggested', 'POST', {}, coordToken);
-check('"Tümünü önerilene gönder" assigns the inbox', bulk.status === 200 && bulk.body.assigned >= 1 && bulk.body.issues.every((i: any) => i.directorate === i.suggestedDirectorate), bulk.body);
+check('"Tümünü önerilene gönder" assigns the inbox (→ İşlemde)', bulk.status === 200 && bulk.body.assigned >= 1 && bulk.body.issues.every((i: any) => i.directorate === i.suggestedDirectorate && i.status === 'in_progress'), bulk.body);
 check('  inbox keeps only issues without a suggestion', (await get('/api/issues?directorate=unassigned&status=open,in_progress')).body.issues.every((i: any) => i.suggestedDirectorate === null));
-check('  İSKİ issue untouched by bulk', (await get(`/api/issues/${first.body.issue.id}`)).body.issue.directorate === 'iski');
-const reassign = await json(`/api/issues/${first.body.issue.id}/assign`, 'POST', { directorate: 'fen_isleri' }, coordToken);
-check('coordinator reassigns to Fen İşleri', reassign.body.directorate === 'fen_isleri' && reassign.body.assignmentHistory.length === 2);
-const returned = await json(`/api/issues/${first.body.issue.id}/return`, 'POST', { note: 'Bizim bölgemiz değil' }, staffToken);
-check('staff "Birime ait değil" → back to the inbox', returned.status === 200 && returned.body.directorate === null && returned.body.assignmentHistory.at(-1)?.kind === 'returned' && returned.body.assignmentHistory.at(-1)?.note === 'Bizim bölgemiz değil', returned.body.assignmentHistory);
-check('  return an unassigned issue → 409', (await json(`/api/issues/${first.body.issue.id}/return`, 'POST', {}, staffToken)).status === 409);
-await json(`/api/issues/${first.body.issue.id}/assign`, 'POST', { directorate: 'fen_isleri' }, coordToken);
+check('  İSKİ issue untouched by bulk', (await get(`/api/issues/${fid}`)).body.issue.directorate === 'iski');
+const fenNotes = await json('/api/notifications', 'GET', undefined, staffToken);
+check('Fen İşleri notified about its new work', fenNotes.body.notifications.length >= 1 && fenNotes.body.notifications.every((n: any) => n.audience === 'fen_isleri' && n.kind === 'assigned' && !n.read), fenNotes.body);
+const reassign = await json(`/api/issues/${fid}/assign`, 'POST', { directorate: 'fen_isleri' }, coordToken);
+check('coordinator moves it to Fen İşleri', reassign.body.directorate === 'fen_isleri' && reassign.body.assignmentHistory.length === 2);
+check('  Fen İşleri gets "assigned"', (await json('/api/notifications', 'GET', undefined, staffToken)).body.notifications.some((n: any) => n.issueId === fid && n.kind === 'assigned'));
+check('return with an unknown reason → 400', (await json(`/api/issues/${fid}/return`, 'POST', { reason: 'tired' }, staffToken)).status === 400);
+const returned = await json(`/api/issues/${fid}/return`, 'POST', { reason: 'cannot_repair', note: 'Ekipman yok' }, staffToken);
+const lastRoute = returned.body.assignmentHistory?.at(-1);
+check('staff "Onarılamadı" → inbox, Açık again', returned.status === 200 && returned.body.directorate === null && returned.body.status === 'open' && lastRoute?.kind === 'returned' && lastRoute?.reason === 'cannot_repair' && lastRoute?.note === 'Ekipman yok', returned.body);
+const desk = await json('/api/notifications', 'GET', undefined, coordToken);
+check('  Koordinatör desk notified with reason + note', desk.body.notifications[0]?.kind === 'cannot_repair' && desk.body.notifications[0]?.note === 'Ekipman yok' && desk.body.notifications[0]?.department === 'fen_isleri', desk.body.notifications[0]);
+check('  return an unassigned issue → 409', (await json(`/api/issues/${fid}/return`, 'POST', {}, staffToken)).status === 409);
+await json(`/api/issues/${fid}/assign`, 'POST', { directorate: 'fen_isleri' }, coordToken);
+const unassigned = await json(`/api/issues/${fid}/assign`, 'POST', { directorate: null }, coordToken);
+check('coordinator takes it back (directorate: null)', unassigned.body.directorate === null && unassigned.body.assignmentHistory.at(-1)?.kind === 'unassigned' && unassigned.body.status === 'in_progress', unassigned.body.assignmentHistory);
+check('  Fen İşleri gets "unassigned"', (await json('/api/notifications', 'GET', undefined, staffToken)).body.notifications[0]?.kind === 'unassigned');
+const hist0 = await get(`/api/issues/${fid}/history`);
+check('GET /api/issues/:id/history', JSON.stringify(hist0.body.events.map((e: any) => [e.kind, e.actor, e.department ?? null])) === JSON.stringify([
+  ['assigned', 'admin', 'iski'], ['assigned', 'admin', 'fen_isleri'], ['cannot_repair', 'fen_isleri', 'fen_isleri'], ['assigned', 'admin', 'fen_isleri'], ['unassigned', 'admin', 'fen_isleri'],
+]), hist0.body.events);
+check('  history of an unknown issue → 404', (await get('/api/issues/iss_nope/history')).status === 404);
+check('mark one notification read', (await json('/api/notifications/read', 'POST', { ids: [desk.body.notifications[0].id] }, coordToken)).body.ok && (await json('/api/notifications', 'GET', undefined, coordToken)).body.notifications[0].read === true);
+await json('/api/notifications/read', 'POST', {}, staffToken);
+const unreadBefore = (await json('/api/notifications', 'GET', undefined, coordToken)).body.notifications.filter((n: any) => !n.read).length;
+check('mark all read: the caller\'s unit only', (await json('/api/notifications', 'GET', undefined, staffToken)).body.notifications.every((n: any) => n.read) && (await json('/api/notifications', 'GET', undefined, coordToken)).body.notifications.filter((n: any) => !n.read).length === unreadBefore);
+// Give both test issues to Fen İşleri, then back to Açık so the push tests below start from open.
+await json(`/api/issues/${fid}/assign`, 'POST', { directorate: 'fen_isleri' }, coordToken);
 await json(`/api/issues/${farBefore.id}/assign`, 'POST', { directorate: 'fen_isleri' }, coordToken);
-check('staff cannot mark Geçersiz → 403', (await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'dismissed' }, staffToken)).status === 403);
-check('coordinator can change status of any issue', (await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'open' }, coordToken)).status === 200);
+check('staff cannot mark Geçersiz → 403', (await json(`/api/issues/${fid}`, 'PATCH', { status: 'dismissed' }, staffToken)).status === 403);
+check('coordinator can change status of any issue', (await json(`/api/issues/${fid}`, 'PATCH', { status: 'open' }, coordToken)).status === 200);
+await json(`/api/issues/${farBefore.id}`, 'PATCH', { status: 'open' }, coordToken);
 check('coordinator can read analytics', (await json('/api/analytics', 'GET', undefined, coordToken)).status === 200);
-check('Fen İşleri list (directorate=fen_isleri)', (await get('/api/issues?directorate=fen_isleri')).body.issues.some((i: any) => i.id === first.body.issue.id));
+check('Fen İşleri list (directorate=fen_isleri)', (await get('/api/issues?directorate=fen_isleri')).body.issues.some((i: any) => i.id === fid));
 
 // ---- push registration (the first issue was reported by A and B)
 check('push register without login → 401', (await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[aaa]' })).status === 401);
@@ -334,11 +360,12 @@ check('  push to both reporters only (dry run)', outbox.length === 2 && outbox.m
 check('  push text Turkish + data', outbox[0]?.title.includes('işleme') && outbox[0]?.data.issueId === first.body.issue.id && outbox[0]?.data.status === 'in_progress', outbox[0]);
 const again = await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'in_progress' }, staffToken);
 await settle(2);
-check('  same status again → no new history, no push', again.status === 200 && again.body.statusHistory.length === 2 && outbox.length === 2, again.body.statusHistory);
+check('  same status again → no new history, no push', again.status === 200 && again.body.statusHistory.length === progress.body.statusHistory.length && outbox.length === 2, again.body.statusHistory);
 const patch = await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'resolved' }, staffToken);
 const hist = patch.body.statusHistory ?? [];
-check('statusHistory: open → in_progress → resolved', JSON.stringify(hist.map((h: any) => [h.from, h.to])) === JSON.stringify([[null, 'open'], ['open', 'in_progress'], ['in_progress', 'resolved']]), hist);
-check('  creation by system, changes by staff', hist[0]?.by === null && hist[2]?.by?.displayName === 'Roads' && !('email' in (hist[2]?.by ?? {})), hist);
+check('statusHistory: … → open → in_progress → resolved', JSON.stringify(hist.slice(-2).map((h: any) => [h.from, h.to])) === JSON.stringify([['open', 'in_progress'], ['in_progress', 'resolved']]) && hist[0]?.from === null, hist);
+check('  creation by system, changes by staff (with their unit)', hist[0]?.by === null && hist.at(-1)?.by?.displayName === 'Roads' && hist.at(-1)?.by?.directorate === 'fen_isleri' && !('email' in (hist.at(-1)?.by ?? {})), hist);
+check('  unit resolved → Koordinatör desk notified', (await json('/api/notifications', 'GET', undefined, coordToken)).body.notifications.some((n: any) => n.kind === 'resolved' && n.issueId === fid && n.department === 'fen_isleri'));
 await settle(4);
 check('  resolved push sent', outbox.length === 4 && outbox[3]!.title.includes('çözüldü'), outbox.slice(2));
 await json('/api/push/unregister', 'POST', { expoPushToken: 'ExponentPushToken[bbb]' });
@@ -401,8 +428,9 @@ check('SSE carries full fal analysis + stages', !!fullAnalysis?.analysis?.severi
 const allChanges = kinds(d, 'issue.updated').map((x) => x.data.change);
 const changes = allChanges.filter((c) => c !== 'assigned');
 check('SSE dashboard: issue.updated assigned for routing (assign, bulk, return)', allChanges.filter((c) => c === 'assigned').length >= 6, allChanges);
-check('SSE dashboard: issue.updated created/merged/created/status', JSON.stringify(changes) === JSON.stringify(['created', 'merged', 'created', 'confirmed', 'created', 'created', 'status', 'status', 'status', 'status', 'status']), changes);
-check('SSE dashboard: stats.updated after each change', kinds(d, 'stats.updated').length === 11, kinds(d, 'stats.updated').length);
+check('SSE dashboard: issue.updated created/merged/confirmed in order', JSON.stringify(changes.filter((c) => c !== 'status')) === JSON.stringify(['created', 'merged', 'created', 'confirmed', 'created', 'created']), changes);
+check('SSE dashboard: issue.updated status for staff changes and assignments', changes.filter((c) => c === 'status').length >= 10, changes);
+check('SSE dashboard: stats.updated after each change', kinds(d, 'stats.updated').length >= 11, kinds(d, 'stats.updated').length);
 check('SSE event ids increase', d.filter((x) => x.id).every((x, i, a) => i === 0 || Number(x.id) > Number(a[i - 1]!.id)));
 const p = phoneFeed.got;
 check('SSE phone: only own report.created', kinds(p, 'report.created').length === 3 &&
