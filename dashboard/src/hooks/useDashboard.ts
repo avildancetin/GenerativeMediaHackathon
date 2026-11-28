@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { connect, subscribeToEvents, type Api, type Connection } from '../api/client';
+import { connect, detectDataMode, subscribeToEvents, type Api, type Connection } from '../api/client';
 import type { Issue, IssueDetail, IssueStatus, Severity, Stats } from '../types/contract';
 import type { Audience, DepartmentAction, DepartmentId, DismissReason, Notification, ProposedIssueFields } from '../types/proposed';
 
@@ -22,10 +22,33 @@ export function useDashboard(audience: Audience) {
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [live, setLive] = useState(false);
+  /** Last failed staff action, with the backend's Turkish message, for the toast. */
+  const [actionError, setActionError] = useState<string | null>(null);
   const known = useRef<Map<string, number> | null>(null); // id -> reportCount
 
   useEffect(() => {
-    connect().then(setClient).catch((e: Error) => setError(`Cannot reach backend: ${e.message}`));
+    connect().then(setClient).catch((e: Error) => setError(`Sunucuya bağlanılamadı: ${e.message}`));
+  }, []);
+
+  // Fell back to fixtures (backend down or slow at start)? Keep checking, and switch to the backend
+  // as soon as it answers, so staff never keep working on test data by accident.
+  useEffect(() => {
+    if (client?.connection.mode !== 'fixtures') return;
+    const t = setInterval(async () => {
+      const detected = await detectDataMode().catch(() => null);
+      if (detected?.mode === 'api') setClient(await connect());
+    }, 10_000);
+    return () => clearInterval(t);
+  }, [client]);
+
+  /** Runs a staff action; a failure shows its message instead of disappearing, then refetches. */
+  const run = useCallback(async (action: () => Promise<unknown>) => {
+    try {
+      await action();
+      setActionError(null);
+    } catch (e) {
+      setActionError((e as Error).message || 'İşlem tamamlanamadı.');
+    }
   }, []);
 
   const refresh = useCallback(async () => {
@@ -71,7 +94,7 @@ export function useDashboard(audience: Audience) {
       unsubscribe();
       setLive(false);
     };
-  }, [client, refresh]);
+  }, [client, refresh, run]);
 
   useEffect(() => {
     if (!client) return;
@@ -83,31 +106,22 @@ export function useDashboard(audience: Audience) {
   const setStatus = useCallback(async (id: string, status: IssueStatus) => {
     if (!client) return;
     setIssues((prev) => prev.map((i) => (i.id === id ? { ...i, status } : i))); // optimistic
-    try {
-      await client.api.patchIssue(id, status);
-    } finally {
-      await refresh();
-    }
-  }, [client, refresh]);
+    await run(() => client.api.patchIssue(id, status));
+    await refresh();
+  }, [client, refresh, run]);
 
   const setSeverity = useCallback(async (id: string, severity: Severity | null) => {
     if (!client) return;
-    try {
-      await client.api.setSeverity(id, severity);
-    } finally {
-      await refresh();
-    }
-  }, [client, refresh]);
+    await run(() => client.api.setSeverity(id, severity));
+    await refresh();
+  }, [client, refresh, run]);
 
   const dismiss = useCallback(async (id: string, reason: DismissReason) => {
     if (!client) return;
     setIssues((prev) => prev.map((i) => (i.id === id ? { ...i, status: 'dismissed' as const } : i))); // optimistic
-    try {
-      await client.api.dismissIssue(id, reason);
-    } finally {
-      await refresh();
-    }
-  }, [client, refresh]);
+    await run(() => client.api.dismissIssue(id, reason));
+    await refresh();
+  }, [client, refresh, run]);
 
   const assign = useCallback(async (id: string, department: DepartmentId | null) => {
     if (!client) return;
@@ -116,12 +130,9 @@ export function useDashboard(audience: Audience) {
       const next = { ...i, assignedTo: department ?? undefined, assignedAt: department ? new Date().toISOString() : undefined };
       return department && i.status === 'open' ? { ...next, status: 'in_progress' as const } : next;
     })); // optimistic
-    try {
-      await client.api.assignIssue(id, department);
-    } finally {
-      await refresh();
-    }
-  }, [client, refresh]);
+    await run(() => client.api.assignIssue(id, department));
+    await refresh();
+  }, [client, refresh, run]);
 
   /** Bulk version of assign: one optimistic update, then all requests, then a single refresh. */
   const assignMany = useCallback(async (pairs: { id: string; department: DepartmentId }[]) => {
@@ -133,12 +144,9 @@ export function useDashboard(audience: Audience) {
       if (!department) return i;
       return { ...i, assignedTo: department, assignedAt: now, status: i.status === 'open' ? ('in_progress' as const) : i.status };
     })); // optimistic
-    try {
-      await Promise.all(pairs.map((p) => client.api.assignIssue(p.id, p.department)));
-    } finally {
-      await refresh();
-    }
-  }, [client, refresh]);
+    await run(() => Promise.all(pairs.map((p) => client.api.assignIssue(p.id, p.department))));
+    await refresh();
+  }, [client, refresh, run]);
 
   const departmentAction = useCallback(async (id: string, action: DepartmentAction, note?: string) => {
     if (!client) return;
@@ -146,17 +154,14 @@ export function useDashboard(audience: Audience) {
       if (i.id !== id) return i;
       return action === 'resolve' ? { ...i, status: 'resolved' as const } : { ...i, status: 'open' as const, assignedTo: undefined };
     })); // optimistic
-    try {
-      await client.api.departmentAction(id, action, note);
-    } finally {
-      await refresh();
-    }
-  }, [client, refresh]);
+    await run(() => client.api.departmentAction(id, action, note));
+    await refresh();
+  }, [client, refresh, run]);
 
   const markRead = useCallback(async (ids?: string[]) => {
     if (!client) return;
     setNotifications((prev) => prev.map((n) => (!ids || ids.includes(n.id) ? { ...n, read: true } : n))); // optimistic
-    await client.api.markNotificationsRead(audience, ids);
+    await client.api.markNotificationsRead(audience, ids).catch(() => {}); // read state is cosmetic; next fetch corrects it
   }, [client, audience]);
 
   const scoped = useMemo(
@@ -168,6 +173,8 @@ export function useDashboard(audience: Audience) {
     api: client?.api ?? null,
     connection: client?.connection ?? null,
     live,
+    actionError,
+    clearActionError: () => setActionError(null),
     issues: scoped,
     stats,
     error,
