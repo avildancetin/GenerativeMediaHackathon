@@ -1,19 +1,34 @@
 import { X } from 'lucide-react';
 import { CATEGORY_IDS, type Issue, type Severity } from '../types/contract';
 import { CATEGORY_LABELS, SEVERITY_COLORS } from '../lib/labels';
-import { DEFAULT_FILTERS, type FilterState } from '../lib/filters';
+import { DEFAULT_FILTERS, DEPARTMENT_FILTERS, type DepartmentFilter, type FilterState } from '../lib/filters';
+import { DEPARTMENT_LABELS } from '../lib/departments';
+import type { ProposedIssueFields } from '../types/proposed';
 import { card, iconButton, secondaryButton } from '../lib/ui';
 import { Dot, SectionLabel } from './badges';
 
 /** Floating filter panel opened from the rail. Status filters live as chips in the worklist. */
-export function FilterPanel({ issues, value, onChange, onClose }: {
+export function FilterPanel({ issues, value, onChange, onClose, showDepartments }: {
   issues: Issue[];
   value: FilterState;
   onChange: (f: FilterState) => void;
   onClose: () => void;
+  showDepartments: boolean;
 }) {
   const categoryCounts = issues.reduce<Record<string, number>>((acc, i) => ((acc[i.category] = (acc[i.category] ?? 0) + 1), acc), {});
   const allCats = value.categories.size === CATEGORY_IDS.length;
+  const deptCounts = issues.reduce<Record<string, number>>((acc, i) => {
+    const d = (i as Issue & ProposedIssueFields).assignedTo ?? 'unassigned';
+    acc[d] = (acc[d] ?? 0) + 1;
+    return acc;
+  }, {});
+  const allDepts = value.departments.size === DEPARTMENT_FILTERS.length;
+  const toggleDept = (d: DepartmentFilter) => {
+    const next = new Set(value.departments);
+    if (next.has(d)) next.delete(d);
+    else next.add(d);
+    onChange({ ...value, departments: next });
+  };
 
   const toggleCat = (c: (typeof CATEGORY_IDS)[number]) => {
     const next = new Set(value.categories);
@@ -78,6 +93,28 @@ export function FilterPanel({ issues, value, onChange, onClose }: {
             ))}
           </div>
         </div>
+
+        {showDepartments && <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <SectionLabel>Sorumlu birim</SectionLabel>
+            <button
+              type="button"
+              className="text-[12px] font-medium text-ink-2 underline-offset-2 hover:text-ink hover:underline"
+              onClick={() => onChange({ ...value, departments: new Set(allDepts ? [] : DEPARTMENT_FILTERS) })}
+            >
+              {allDepts ? 'Hiçbiri' : 'Tümünü seç'}
+            </button>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            {DEPARTMENT_FILTERS.map((d) => (
+              <label key={d} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1.5 hover:bg-hover">
+                <input type="checkbox" className="soft-check" checked={value.departments.has(d)} onChange={() => toggleDept(d)} />
+                <span className={`truncate ${d === 'unassigned' ? 'font-medium' : ''}`}>{d === 'unassigned' ? 'Atanmamış' : DEPARTMENT_LABELS[d]}</span>
+                <span className="ml-auto text-[12px] text-ink-3 tabular">{deptCounts[d] ?? 0}</span>
+              </label>
+            ))}
+          </div>
+        </div>}
       </div>
 
       <footer className="border-t border-line p-3">

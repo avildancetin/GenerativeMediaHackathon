@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowUpRight, ChevronDown, Pencil, RotateCcw, X } from 'lucide-react';
 import { PRIORITY_MAX, type Issue, type IssueDetail, type IssueStatus, type Report, type Severity } from '../types/contract';
-import { DISMISS_REASONS, type DismissReason, type ProposedIssueFields } from '../types/proposed';
+import { DISMISS_REASONS, type IssueEvent, type DepartmentAction, type DepartmentId, type DismissReason, type ProposedIssueFields } from '../types/proposed';
 import {
   CATEGORY_LABELS,
   DISMISS_REASON_LABELS,
@@ -15,7 +15,8 @@ import {
 import { formatAgo, formatDateTime, formatMs, formatUsd } from '../lib/format';
 import { card, iconButton, primaryButton, secondaryButton } from '../lib/ui';
 import { ConfidenceMeter, Dot, Photo, PriorityBadge, SectionLabel, SeverityBadge, StatusBadge } from './badges';
-import { ResolutionNoticePanel } from './ResolutionNotice';
+import { AssignmentPanel, DepartmentActions, DepartmentAssignedCard } from './Assignment';
+import { Timeline } from './Timeline';
 import type { Api } from '../api/client';
 
 export const DRAWER_WIDTH = 420;
@@ -33,21 +34,27 @@ const ACTION_CLASS = {
   danger: `${secondaryButton} text-[#c4343a]`,
 };
 
-export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onSetStatus, onSetSeverity, onDismiss }: {
+export function IssueDrawer({ api, issue: baseIssue, detail, history, error, onClose, onSetStatus, onSetSeverity, onDismiss, onAssign, department, onDepartmentAction }: {
   api: Api;
   issue: Issue;
   detail: IssueDetail | null;
+  history: IssueEvent[];
   error: string | null;
   onClose: () => void;
   onSetStatus: (id: string, status: IssueStatus) => void;
   onSetSeverity: (id: string, severity: Severity | null) => void;
   onDismiss: (id: string, reason: DismissReason) => void;
+  onAssign: (id: string, department: DepartmentId | null) => void;
+  /** Set when a department user is signed in: read-only view with department actions. */
+  department: DepartmentId | null;
+  onDepartmentAction: (id: string, action: DepartmentAction, note?: string) => void;
 }) {
   // Proposed fields are only present when the data source supports them (fixtures for now).
   const issue = baseIssue as Issue & ProposedIssueFields;
   const reports = detail?.reports ?? [];
   const latest = reports[reports.length - 1];
   const [dismissing, setDismissing] = useState(false);
+  const mapUrl = `https://www.openstreetmap.org/?mlat=${issue.location.lat}&mlon=${issue.location.lng}#map=19/${issue.location.lat}/${issue.location.lng}`;
 
   return (
     <aside
@@ -78,45 +85,62 @@ export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onS
 
         <Gallery issue={issue} reports={reports} />
 
-        {issue.status === 'dismissed' && (
-          <p className="m-0 mt-4 rounded-xl bg-subtle px-3 py-2.5 text-[12.5px] text-ink-2">
-            Geçersiz sayıldı{issue.dismissReason ? <> · Sebep: <b className="font-semibold text-ink">{DISMISS_REASON_LABELS[issue.dismissReason]}</b></> : ''}
-          </p>
-        )}
-
-        {dismissing ? (
-          <DismissPicker
-            reasonSaved={api.supportsStaffOverrides}
-            onCancel={() => setDismissing(false)}
-            onConfirm={(reason) => {
-              setDismissing(false);
-              onDismiss(issue.id, reason);
-            }}
-          />
+        {department ? (
+          <>
+            <DepartmentAssignedCard issue={issue} />
+            <DepartmentActions issue={issue} mapUrl={mapUrl} onAction={(action, note) => onDepartmentAction(issue.id, action, note)} />
+          </>
         ) : (
-          <div className="grid grid-cols-2 gap-2 py-4">
-            {STATUS_ACTIONS.filter((a) => a.from.includes(issue.status)).map((a) => (
-              <button
-                key={a.to}
-                type="button"
-                onClick={() => (a.to === 'dismissed' ? setDismissing(true) : onSetStatus(issue.id, a.to))}
-                className={ACTION_CLASS[a.kind]}
-              >
-                {a.label}
-              </button>
-            ))}
-            <a
-              className={secondaryButton}
-              href={`https://www.openstreetmap.org/?mlat=${issue.location.lat}&mlon=${issue.location.lng}#map=19/${issue.location.lat}/${issue.location.lng}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Haritada aç <ArrowUpRight size={15} />
-            </a>
-          </div>
-        )}
+          <>
+            <AssignmentPanel
+              issue={issue}
+              confidence={avg(reports.map((r) => r.analysis.categoryConfidence))}
+              enabled={api.supportsAssignment}
+              onAssign={(d) => onAssign(issue.id, d)}
+            />
 
-        {issue.status === 'resolved' && detail && <ResolutionNoticePanel api={api} issue={issue} reports={reports} />}
+            {issue.status === 'dismissed' && (
+              <p className="m-0 mt-4 rounded-xl bg-subtle px-3 py-2.5 text-[12.5px] text-ink-2">
+                Geçersiz sayıldı{issue.dismissReason ? <> · Sebep: <b className="font-semibold text-ink">{DISMISS_REASON_LABELS[issue.dismissReason]}</b></> : ''}
+              </p>
+            )}
+
+            {dismissing ? (
+              <DismissPicker
+                reasonSaved={api.supportsStaffOverrides}
+                onCancel={() => setDismissing(false)}
+                onConfirm={(reason) => {
+                  setDismissing(false);
+                  onDismiss(issue.id, reason);
+                }}
+              />
+            ) : (
+              <div className="grid grid-cols-2 gap-2 py-4">
+                {STATUS_ACTIONS.filter((a) => a.from.includes(issue.status))
+                  // With assignment, "start work" happens by assigning a department.
+                  .filter((a) => !(a.to === 'in_progress' && api.supportsAssignment))
+                  .map((a) => (
+                  <button
+                    key={a.to}
+                    type="button"
+                    onClick={() => (a.to === 'dismissed' ? setDismissing(true) : onSetStatus(issue.id, a.to))}
+                    className={ACTION_CLASS[a.kind]}
+                  >
+                    {a.label}
+                  </button>
+                ))}
+                <a
+                  className={secondaryButton}
+                  href={mapUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Haritada aç <ArrowUpRight size={15} />
+                </a>
+              </div>
+            )}
+          </>
+        )}
 
         <Section title="Öncelik dökümü" aside={`${issue.priorityScore} / 100`}>
           {(Object.keys(PRIORITY_MAX) as (keyof typeof PRIORITY_MAX)[]).map((k) => (
@@ -146,6 +170,7 @@ export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onS
                   severity={issue.severity}
                   aiSeverity={issue.aiSeverity}
                   enabled={api.supportsStaffOverrides}
+                  readOnly={!!department}
                   onChange={(s) => onSetSeverity(issue.id, s)}
                 />
               </dd>
@@ -160,6 +185,10 @@ export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onS
           <p className="m-0 mt-3 rounded-xl bg-subtle px-3 py-2 text-[12px] text-ink-2">
             {reports.length} birleştirilmiş fotoğrafın ortalaması. Personelin kararları AI'ın önüne geçer.
           </p>
+        </Section>
+
+        <Section title="Zaman çizelgesi">
+          {detail ? <Timeline issue={issue} reports={reports} history={history} /> : <p className="m-0 text-[12px] text-ink-3">{error ?? 'Yükleniyor…'}</p>}
         </Section>
 
         {reports.length > 0 && (
@@ -248,10 +277,11 @@ function ReportRow({ report: r, seed }: { report: Report; seed: number }) {
 }
 
 /** Shows the severity and lets staff override the AI's value (or go back to it). */
-function SeverityEditor({ severity, aiSeverity, enabled, onChange }: {
+function SeverityEditor({ severity, aiSeverity, enabled, readOnly, onChange }: {
   severity: Severity;
   aiSeverity?: Severity;
   enabled: boolean;
+  readOnly: boolean;
   onChange: (s: Severity | null) => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -291,7 +321,7 @@ function SeverityEditor({ severity, aiSeverity, enabled, onChange }: {
     <div className="flex flex-col gap-1">
       <span className="flex items-center gap-2">
         <SeverityBadge severity={severity} />
-        <button
+        {!readOnly && <button
           type="button"
           disabled={!enabled}
           onClick={() => setEditing(true)}
@@ -299,19 +329,19 @@ function SeverityEditor({ severity, aiSeverity, enabled, onChange }: {
           className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[12px] font-medium text-ink-2 hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Pencil size={12} /> Değiştir
-        </button>
+        </button>}
       </span>
       {aiSeverity != null && (
         <span className="flex items-center gap-1.5 text-[11.5px] text-ink-3">
-          Personel düzeltti · AI önerisi: {aiSeverity} ({SEVERITY_LABELS[aiSeverity]})
-          <button
+          Koordinatör düzeltti · AI önerisi: {aiSeverity} ({SEVERITY_LABELS[aiSeverity]})
+          {!readOnly && <button
             type="button"
             onClick={() => onChange(null)}
             className="inline-flex items-center gap-0.5 font-medium text-ink-2 hover:text-ink"
             title="AI'ın değerine dön"
           >
             <RotateCcw size={11} /> Geri al
-          </button>
+          </button>}
         </span>
       )}
     </div>

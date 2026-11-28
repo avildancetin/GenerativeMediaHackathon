@@ -1,19 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { connect, type Api, type Connection } from '../api/client';
 import type { Issue, IssueDetail, IssueStatus, Severity, Stats } from '../types/contract';
-import type { DismissReason } from '../types/proposed';
+import type { Audience, DepartmentAction, DepartmentId, DismissReason, IssueEvent, Notification, ProposedIssueFields } from '../types/proposed';
 
 const POLL_MS = Number(import.meta.env.VITE_POLL_MS) || 4000;
 const FRESH_MS = 6000;
 
-/** Connects once, then polls issues + stats so reports from the phone appear without a reload. */
-export function useDashboard() {
+/**
+ * Connects once, then polls issues, stats and notifications so reports from the phone appear
+ * without a reload. `audience` is the signed-in admin or department; a department only gets the
+ * issues assigned to it (the backend must enforce the same, this is only the view).
+ */
+export function useDashboard(audience: Audience) {
   const [client, setClient] = useState<{ api: Api; connection: Connection } | null>(null);
   const [issues, setIssues] = useState<Issue[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const known = useRef<Map<string, number> | null>(null); // id -> reportCount
 
   useEffect(() => {
@@ -23,7 +28,7 @@ export function useDashboard() {
   const refresh = useCallback(async () => {
     if (!client) return;
     try {
-      const [list, s] = await Promise.all([client.api.listIssues(), client.api.getStats()]);
+      const [list, s, notes] = await Promise.all([client.api.listIssues(), client.api.getStats(), client.api.listNotifications(audience)]);
       // Highlight issues that are new or received a new report since the previous poll.
       if (known.current) {
         const changed = list.filter((i) => (known.current!.get(i.id) ?? 0) < i.reportCount).map((i) => i.id);
@@ -39,12 +44,13 @@ export function useDashboard() {
       known.current = new Map(list.map((i) => [i.id, i.reportCount]));
       setIssues(list);
       setStats(s);
+      setNotifications(notes);
       setLastUpdated(Date.now());
       setError(null);
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [client]);
+  }, [client, audience]);
 
   useEffect(() => {
     if (!client) return;
@@ -82,18 +88,90 @@ export function useDashboard() {
     }
   }, [client, refresh]);
 
-  return { setSeverity, dismiss, api: client?.api ?? null, connection: client?.connection ?? null, issues, stats, error, lastUpdated, freshIds, setStatus, refresh };
+  const assign = useCallback(async (id: string, department: DepartmentId | null) => {
+    if (!client) return;
+    setIssues((prev) => prev.map((i) => {
+      if (i.id !== id) return i;
+      const next = { ...i, assignedTo: department ?? undefined, assignedAt: department ? new Date().toISOString() : undefined };
+      return department && i.status === 'open' ? { ...next, status: 'in_progress' as const } : next;
+    })); // optimistic
+    try {
+      await client.api.assignIssue(id, department);
+    } finally {
+      await refresh();
+    }
+  }, [client, refresh]);
+
+  /** Bulk version of assign: one optimistic update, then all requests, then a single refresh. */
+  const assignMany = useCallback(async (pairs: { id: string; department: DepartmentId }[]) => {
+    if (!client || !pairs.length) return;
+    const byId = new Map(pairs.map((p) => [p.id, p.department]));
+    const now = new Date().toISOString();
+    setIssues((prev) => prev.map((i) => {
+      const department = byId.get(i.id);
+      if (!department) return i;
+      return { ...i, assignedTo: department, assignedAt: now, status: i.status === 'open' ? ('in_progress' as const) : i.status };
+    })); // optimistic
+    try {
+      await Promise.all(pairs.map((p) => client.api.assignIssue(p.id, p.department)));
+    } finally {
+      await refresh();
+    }
+  }, [client, refresh]);
+
+  const departmentAction = useCallback(async (id: string, action: DepartmentAction, note?: string) => {
+    if (!client) return;
+    setIssues((prev) => prev.map((i) => {
+      if (i.id !== id) return i;
+      return action === 'resolve' ? { ...i, status: 'resolved' as const } : { ...i, status: 'open' as const, assignedTo: undefined };
+    })); // optimistic
+    try {
+      await client.api.departmentAction(id, action, note);
+    } finally {
+      await refresh();
+    }
+  }, [client, refresh]);
+
+  const markRead = useCallback(async (ids?: string[]) => {
+    if (!client) return;
+    setNotifications((prev) => prev.map((n) => (!ids || ids.includes(n.id) ? { ...n, read: true } : n))); // optimistic
+    await client.api.markNotificationsRead(audience, ids);
+  }, [client, audience]);
+
+  const scoped = useMemo(
+    () => (audience === 'admin' ? issues : issues.filter((i) => (i as Issue & ProposedIssueFields).assignedTo === audience)),
+    [issues, audience],
+  );
+
+  return {
+    api: client?.api ?? null,
+    connection: client?.connection ?? null,
+    issues: scoped,
+    stats,
+    error,
+    lastUpdated,
+    freshIds,
+    notifications,
+    setStatus,
+    setSeverity,
+    dismiss,
+    assign,
+    assignMany,
+    departmentAction,
+    markRead,
+    refresh,
+  };
 }
 
 /** Loads issue + merged reports; reloads whenever the list is refreshed. */
 export function useIssueDetail(api: Api | null, id: string | null, tick: number | null) {
-  const [detail, setDetail] = useState<IssueDetail | null>(null);
+  const [detail, setDetail] = useState<(IssueDetail & { history: IssueEvent[] }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!api || !id) return; // stale detail is hidden below by the id check
     let cancelled = false;
-    api.getIssue(id)
-      .then((d) => { if (!cancelled) { setDetail(d); setError(null); } })
+    Promise.all([api.getIssue(id), api.getIssueHistory(id).catch(() => [])])
+      .then(([d, history]) => { if (!cancelled) { setDetail({ ...d, history }); setError(null); } })
       .catch((e: Error) => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
   }, [api, id, tick]);

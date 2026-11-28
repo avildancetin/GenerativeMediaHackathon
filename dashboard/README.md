@@ -39,8 +39,24 @@ The pill in the top-right corner shows which source is active.
 | `src/hooks/useDashboard.ts` | Connection, polling, optimistic status updates, "new report" highlighting |
 | `src/components/` | Icon side rail (with system status and shortcut popovers), floating worklist card with status chips, filter panel, ranked table, Leaflet map, floating issue detail card |
 | `src/lib/ui.ts` | Shared class strings (card, buttons) |
-| `src/auth/session.ts`, `src/components/LoginScreen.tsx` | **Demo login only.** The contract has no authentication, so any well-formed email and non-empty password signs in; the session (email and name, never the password) is kept in local or session storage. Replace `signIn()` with a real backend call once the contract defines one. |
-| `src/types/proposed.ts` | **Proposed, not in the contract yet:** (1) resolution notice: staff send a photo of the repaired spot to everyone who reported a resolved issue (`POST/GET /api/issues/:id/resolution-notice`); (2) staff overrides: change the AI's severity or revert to it (`PATCH { severity }`, with `aiSeverity` on `Issue`) and a required reason when dismissing (`PATCH { status: 'dismissed', dismissReason }`). All of it works in fixture mode. Against the real API, severity editing and notices are disabled, and dismissing sends only the status, until the contract adds them and `supportsResolutionNotice` / `supportsStaffOverrides` are switched on in `src/api/client.ts`. |
+| `src/auth/session.ts`, `src/components/LoginScreen.tsx` | **Demo accounts only.** The contract has no authentication, so seven accounts live in the client with one shared demo password (`DEMO_PASSWORD` in `session.ts`); the login screen has one-click buttons that fill them in. `admin@bel.tr` is the coordinator (sees everything, assigns). `iski@`, `fen@`, `destek@`, `trafik@`, `park@`, `temizlik@bel.tr` are departments. The session (email, name, role, never the password) is kept in local or session storage. Replace `signIn()` with a real backend call once the contract defines one. |
+| `src/lib/departments.ts` | Departments and the category → department suggestion: pothole and sidewalk → Fen İşleri, drainage → İSKİ, streetlight → Destek Hizmetleri, road sign → Trafik, fallen tree → Park ve Bahçeler, garbage and graffiti → Temizlik İşleri, other → no suggestion. No suggestion is shown when the suggested department already sent the issue back as not theirs. |
+| `src/types/proposed.ts` | **Proposed, not in the contract yet** (the shapes and endpoints are documented in the file): (1) staff overrides: severity override with `aiSeverity`, and a dismiss reason; (2) assignment: `PATCH { assignedTo }`, an open issue goes straight to `in_progress` on the department's list; (3) department actions: resolve, or send back with "Başka bir birimin sorumluluk alanı" or "Onarılamadı" plus a note (`returned` on `Issue`); (4) login, roles and notifications; (5) issue history (`GET /api/issues/:id/history`), shown as the "Zaman çizelgesi" timeline in the issue card together with report arrivals. All of it works in fixture mode. Against the real API these are disabled (`supportsStaffOverrides`, `supportsAssignment`, `supportsDepartments` in `src/api/client.ts`) until the contract adds them; the suggested department is still shown. |
+
+## Roles
+
+| | Coordinator (`admin@bel.tr`) | Department (e.g. `iski@bel.tr`) |
+| --- | --- | --- |
+| Sees | Every issue, a "Birim" column and filter, "Geri gönderildi" / "Onarılamadı" tags | Only issues assigned to it (client-side filter; the backend must enforce this) |
+| Assign / reassign | Yes, with the suggested department one click away, or "Önerileri uygula" in the worklist header to assign every open, unassigned issue in view to its suggestion (after a confirm that shows the count per department) | No |
+| Severity, dismiss, reopen | Yes | No |
+| Resolve | Yes | Yes |
+| Send back | | "Başka bir birimin sorumluluk alanı" (note optional) or "Onarılamadı" (note required); the issue returns to the coordinator as open |
+| Notifications (bell in the side rail) | Department resolved / sent back, with the note | New assignment, assignment taken back |
+
+A sent-back reason stays on the issue after reassignment ("Daha önce … geri gönderdi") and in the timeline.
+
+In fixture mode the data lives in memory, so sign out and sign in as another account in the same tab to see both sides; a page reload resets it.
 
 ## Design rules
 

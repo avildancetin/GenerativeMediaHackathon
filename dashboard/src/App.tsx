@@ -6,18 +6,20 @@ import { Worklist } from './components/Worklist';
 import { IssueMap, MapLegend, type MapInsets } from './components/IssueMap';
 import { DRAWER_WIDTH, IssueDrawer } from './components/IssueDrawer';
 import { applyFilters, DEFAULT_FILTERS, sortIssues, type FilterState, type Sort } from './lib/filters';
-import { CATEGORY_IDS } from './types/contract';
+import { CATEGORY_IDS, type Issue } from './types/contract';
 import { LoginScreen } from './components/LoginScreen';
-import { loadSession, signOut, type Session } from './auth/session';
+import { departmentOf, loadSession, signOut, type Session } from './auth/session';
+import { DEPARTMENT_LABELS, suggestFor } from './lib/departments';
+import type { DepartmentId, ProposedIssueFields } from './types/proposed';
 
 const GAP = 16;
-const LIST_WIDTH = 640;
+const LIST_WIDTH = 720;
 const FILTER_WIDTH = 272;
 
 function countActiveFilters(f: FilterState): number {
   const statusesDefault =
     f.statuses.size === DEFAULT_FILTERS.statuses.size && [...f.statuses].every((s) => DEFAULT_FILTERS.statuses.has(s));
-  return [f.query.trim() !== '', !statusesDefault, f.categories.size !== CATEGORY_IDS.length, f.minSeverity > 1].filter(Boolean).length;
+  return [f.query.trim() !== '', !statusesDefault, f.categories.size !== CATEGORY_IDS.length, f.minSeverity > 1, f.departments.size !== DEFAULT_FILTERS.departments.size].filter(Boolean).length;
 }
 
 export default function App() {
@@ -36,7 +38,13 @@ export default function App() {
 
 /** The signed-in console. Data loading and polling start only once this mounts. */
 function Console({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
-  const { api, connection, issues, stats, error, lastUpdated, freshIds, setStatus, setSeverity, dismiss } = useDashboard();
+  const department = departmentOf(session);
+  const admin = department === null;
+  const listWidth = admin ? LIST_WIDTH : 640;
+  const {
+    api, connection, issues, stats, error, lastUpdated, freshIds, notifications,
+    setStatus, setSeverity, dismiss, assign, assignMany, departmentAction, markRead,
+  } = useDashboard(department ?? 'admin');
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [sort, setSort] = useState<Sort>({ key: 'priority', dir: -1 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -49,15 +57,23 @@ function Console({ session, onSignOut }: { session: Session; onSignOut: () => vo
   const visible = useMemo(() => sortIssues(applyFilters(issues, filters), sort), [issues, filters, sort]);
   const selected = issues.find((i) => i.id === selectedId) ?? null;
   const { detail, error: detailError } = useIssueDetail(api, drawerOpen ? selectedId : null, lastUpdated);
+  // Open, unassigned issues in the current view that have a suggested department.
+  const suggestions = useMemo(() => {
+    if (!admin || !api?.supportsAssignment) return [];
+    return visible.flatMap((i) => {
+      const department = (i as Issue & ProposedIssueFields).assignedTo ? null : i.status === 'open' ? suggestFor(i) : null;
+      return department ? [{ id: i.id, department: department as DepartmentId }] : [];
+    });
+  }, [visible, admin, api]);
   const criticalNotStarted = issues.filter((i) => i.status === 'open' && i.severity >= 4).length;
   const showDrawer = drawerOpen && !!selected;
 
   const insets: MapInsets = useMemo(
     () => ({
-      left: GAP + (filtersOpen ? FILTER_WIDTH + GAP : 0) + (listOpen ? LIST_WIDTH + GAP : 0),
+      left: GAP + (filtersOpen ? FILTER_WIDTH + GAP : 0) + (listOpen ? listWidth + GAP : 0),
       right: showDrawer ? DRAWER_WIDTH + GAP * 2 : 0,
     }),
-    [filtersOpen, listOpen, showDrawer],
+    [filtersOpen, listOpen, showDrawer, listWidth],
   );
 
   const open = (id: string) => {
@@ -106,13 +122,16 @@ function Console({ session, onSignOut }: { session: Session; onSignOut: () => vo
         lastUpdated={lastUpdated}
         session={session}
         onSignOut={onSignOut}
+        notifications={notifications}
+        onMarkRead={markRead}
+        onOpenIssue={open}
       />
 
       <main className="relative min-w-0 flex-1">
         <IssueMap issues={visible} selectedId={selectedId} hoveredId={hoveredId} insets={insets} onSelect={open} />
 
         <div className="pointer-events-none absolute inset-y-4 left-4 z-[700] flex gap-4">
-          {filtersOpen && <FilterPanel issues={issues} value={filters} onChange={setFilters} onClose={() => setFiltersOpen(false)} />}
+          {filtersOpen && <FilterPanel issues={issues} value={filters} onChange={setFilters} onClose={() => setFiltersOpen(false)} showDepartments={admin} />}
           {listOpen && (
             <Worklist
               issues={issues}
@@ -128,11 +147,17 @@ function Console({ session, onSignOut }: { session: Session; onSignOut: () => vo
               searchRef={searchRef}
               criticalNotStarted={criticalNotStarted}
               error={error}
+              title={admin ? 'İş listesi' : `${DEPARTMENT_LABELS[department]} · iş listesi`}
+              width={listWidth}
+              showDepartment={admin}
+              suggestions={admin && api?.supportsAssignment ? suggestions : null}
+              onApplySuggestions={() => assignMany(suggestions)}
             />
           )}
         </div>
 
-        <MapLegend right={insets.right} />
+        {/* The legend sits where the issue card opens, so it steps aside while the card is shown. */}
+        {!showDrawer && <MapLegend right={insets.right} />}
 
         {showDrawer && api && (
           <IssueDrawer
@@ -140,11 +165,15 @@ function Console({ session, onSignOut }: { session: Session; onSignOut: () => vo
             key={selected.id}
             issue={selected}
             detail={detail}
+            history={detail?.history ?? []}
             error={detailError}
             onClose={() => setDrawerOpen(false)}
             onSetStatus={setStatus}
             onSetSeverity={setSeverity}
             onDismiss={dismiss}
+            onAssign={assign}
+            department={department}
+            onDepartmentAction={departmentAction}
           />
         )}
       </main>

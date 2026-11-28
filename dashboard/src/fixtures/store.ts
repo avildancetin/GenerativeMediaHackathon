@@ -16,7 +16,8 @@ import {
 import { placeholderPhoto } from '../lib/placeholder';
 import { CATEGORY_LABELS } from '../lib/labels';
 import { exampleIssue, exampleReport } from './contractExample';
-import type { DismissReason, ProposedIssueFields, ResolutionNotice } from '../types/proposed';
+import { DISMISS_REASONS, type Audience, type DepartmentAction, type DepartmentId, type DismissReason, type IssueEvent, type IssueEventKind, type Notification, type NotificationKind, type ProposedIssueFields } from '../types/proposed';
+import { DEPARTMENT_IDS, suggestDepartment } from '../lib/departments';
 
 // Neighbourhood centres around the contract example (Şişli / Beşiktaş, Istanbul).
 const AREAS: [number, number][] = [
@@ -32,7 +33,7 @@ const AREAS: [number, number][] = [
 ];
 
 const CATEGORY_MIX: [CategoryId, number][] = [
-  ['pothole', 28], ['sidewalk', 18], ['streetlight', 12], ['drainage', 9], ['garbage', 11],
+  ['pothole', 24], ['sidewalk', 16], ['streetlight', 12], ['drainage', 15], ['garbage', 11],
   ['road_sign', 8], ['fallen_tree', 4], ['graffiti', 7], ['other', 3],
 ];
 const SEVERITY_BIAS: Record<CategoryId, number> = {
@@ -96,6 +97,26 @@ const newId = (prefix: string) => `${prefix}_${(0x1a2b3c + ++idCounter * 7919).t
 
 const issues = new Map<string, Issue & ProposedIssueFields>();
 const reports = new Map<string, Report>();
+const notifications: Notification[] = [];
+const events: IssueEvent[] = [];
+
+function record(issue: Issue, kind: IssueEventKind, actor: Audience, extra: Partial<IssueEvent> = {}) {
+  events.push({ id: newId('evt'), issueId: issue.id, at: new Date().toISOString(), kind, actor, ...extra });
+}
+
+function notify(audience: Audience, kind: NotificationKind, issue: Issue, department: DepartmentId, opts: { note?: string; at?: string; read?: boolean } = {}) {
+  notifications.push({
+    id: newId('ntf'),
+    createdAt: opts.at ?? new Date().toISOString(),
+    audience,
+    kind,
+    issueId: issue.id,
+    issueTitle: CATEGORY_LABELS[issue.category],
+    department,
+    note: opts.note,
+    read: opts.read ?? false,
+  });
+}
 
 function makeReport(issue: Issue, at: number, merged: boolean, seed: number): Report {
   const [description, severityRationale] = pick(DESCRIPTIONS[issue.category]);
@@ -223,9 +244,57 @@ function seed() {
     const extra = Math.round(Math.pow(r(), 2.3) * 14);
     for (let k = 0; k < extra; k++) addMergedReport(issue, createdAt + r() * age);
     const roll = r();
-    issue.status = roll < 0.6 ? 'open' : roll < 0.8 ? 'in_progress' : roll < 0.94 ? 'resolved' : 'dismissed';
-    if (issue.status === 'resolved') issue.resolvedAt = new Date(createdAt + r() * age).toISOString();
+    issue.status = roll < 0.5 ? 'open' : roll < 0.76 ? 'in_progress' : roll < 0.94 ? 'resolved' : 'dismissed';
+    const stored = issues.get(issue.id)!;
+    // Issues already being worked on were assigned to the suggested department (or Fen İşleri).
+    if (issue.status === 'in_progress' || issue.status === 'resolved') {
+      const department = suggestDepartment(issue.category) ?? 'fen_isleri';
+      const assignedAt = createdAt + r() * age * 0.5;
+      stored.assignedTo = department;
+      stored.assignedAt = new Date(assignedAt).toISOString();
+      record(issue, 'assigned', 'admin', { department, at: stored.assignedAt });
+      notify(department, 'assigned', issue, department, { at: stored.assignedAt, read: r() < 0.75 });
+      if (issue.status === 'resolved') {
+        issue.resolvedAt = new Date(assignedAt + r() * (now - assignedAt)).toISOString();
+        record(issue, 'resolved', department, { department, at: issue.resolvedAt });
+        notify('admin', 'resolved', issue, department, { at: issue.resolvedAt, read: true });
+      }
+    }
+    if (issue.status === 'dismissed') {
+      stored.dismissReason = pick(DISMISS_REASONS);
+      record(issue, 'dismissed', 'admin', { dismissReason: stored.dismissReason, at: new Date(createdAt + r() * age).toISOString() });
+    }
   }
+
+  // Every department starts with a few jobs on its worklist, so each demo account has work.
+  for (const d of DEPARTMENT_IDS) {
+    const mine = [...issues.values()].filter((i) => i.assignedTo === d && i.status === 'in_progress').length;
+    const candidates = [...issues.values()].filter((i) => i.id !== exampleIssue.id && i.status === 'open' && suggestDepartment(i.category) === d);
+    for (const issue of candidates.slice(0, Math.max(0, 4 - mine))) {
+      issue.status = 'in_progress';
+      issue.assignedTo = d;
+      issue.assignedAt = new Date(now - between(2, 72) * 3_600_000).toISOString();
+      record(issue, 'assigned', 'admin', { department: d, at: issue.assignedAt });
+      notify(d, 'assigned', issue, d, { at: issue.assignedAt, read: r() < 0.5 });
+    }
+  }
+
+  // Two issues a department sent back, waiting for the admin.
+  const returnSeed = (category: CategoryId, department: DepartmentId, reason: 'other_department' | 'cannot_repair', note: string, hoursAgo: number) => {
+    const issue = [...issues.values()].find((i) => i.id !== exampleIssue.id && i.category === category && i.status === 'open' && !i.returned);
+    if (!issue) return;
+    const at = new Date(now - hoursAgo * 3_600_000).toISOString();
+    const assignedAt = new Date(now - (hoursAgo + 20) * 3_600_000).toISOString();
+    issue.returned = { department, reason, note, at };
+    record(issue, 'assigned', 'admin', { department, at: assignedAt });
+    record(issue, reason, department, { department, note, at });
+    notify(department, 'assigned', issue, department, { at: assignedAt, read: true });
+    notify('admin', reason, issue, department, { note, at });
+  };
+  returnSeed('pothole', 'fen_isleri', 'other_department', 'Çukur İSKİ kazısından kalmış, onarım İSKİ’nin sorumluluğunda.', 3);
+  returnSeed('sidewalk', 'fen_isleri', 'cannot_repair', 'Altından doğalgaz hattı geçiyor; İGDAŞ çalışması bitmeden onarılamıyor.', 26);
+  notifications.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   for (let i = 0; i < 24; i++) addRejected(now - r() * 30 * 86_400_000);
 }
 seed();
@@ -247,8 +316,6 @@ export function startFixtureSimulation(intervalMs = 15_000) {
 
 const clone = <T,>(x: T): T => structuredClone(x);
 
-// Proposed resolution notices (types/proposed.ts), kept in memory for the fixture backend.
-const notices = new Map<string, ResolutionNotice>();
 
 export const fixtureApi = {
   async listIssues(): Promise<Issue[]> {
@@ -267,12 +334,15 @@ export const fixtureApi = {
     if (status === 'resolved') issue.resolvedAt = issue.updatedAt;
     else delete issue.resolvedAt;
     if (status !== 'dismissed') delete issue.dismissReason;
+    const kind = ({ resolved: 'resolved', open: 'reopened', in_progress: 'started', dismissed: null } as const)[status];
+    if (kind) record(issue, kind, 'admin');
     return clone(issue);
   },
   supportsStaffOverrides: true,
   async setSeverity(id: string, severity: Severity | null): Promise<Issue> {
     const issue = issues.get(id);
     if (!issue) throw new Error(`Issue ${id} not found`);
+    const severityFrom = issue.severity;
     if (severity == null) {
       if (issue.aiSeverity) issue.severity = issue.aiSeverity;
       delete issue.aiSeverity;
@@ -283,34 +353,66 @@ export const fixtureApi = {
     }
     issue.updatedAt = new Date().toISOString();
     refreshPriority(issue);
+    if (issue.severity !== severityFrom) record(issue, 'severity_changed', 'admin', { severityFrom, severityTo: issue.severity });
     return clone(issue);
   },
   async dismissIssue(id: string, reason: DismissReason): Promise<Issue> {
     const updated = await fixtureApi.patchIssue(id, 'dismissed');
     const issue = issues.get(id)!;
     issue.dismissReason = reason;
+    record(issue, 'dismissed', 'admin', { dismissReason: reason });
     return { ...updated, dismissReason: reason } as Issue;
   },
-  supportsResolutionNotice: true,
-  async getResolutionNotice(id: string): Promise<ResolutionNotice | null> {
-    return clone(notices.get(id) ?? null);
-  },
-  async sendResolutionNotice(id: string, photo: File, message: string): Promise<ResolutionNotice> {
+  supportsAssignment: true,
+  async assignIssue(id: string, department: DepartmentId | null): Promise<Issue> {
     const issue = issues.get(id);
     if (!issue) throw new Error(`Issue ${id} not found`);
-    if (!photo.type.startsWith('image/')) throw new Error('Photo must be an image');
-    const reporters = new Set(
-      issue.reportIds.map((rid) => reports.get(rid)?.reporterId).filter((x): x is string => !!x && x !== 'anonymous'),
-    );
-    const notice: ResolutionNotice = {
-      issueId: id,
-      photoUrl: URL.createObjectURL(photo),
-      message,
-      recipients: reporters.size,
-      sentAt: new Date().toISOString(),
-    };
-    notices.set(id, notice);
-    return clone(notice);
+    const previous = issue.assignedTo;
+    issue.updatedAt = new Date().toISOString();
+    if (department) {
+      issue.assignedTo = department;
+      issue.assignedAt = issue.updatedAt;
+      if (issue.status === 'open') issue.status = 'in_progress';
+    } else {
+      delete issue.assignedTo;
+      delete issue.assignedAt;
+    }
+    if (department && department !== previous) record(issue, 'assigned', 'admin', { department, fromDepartment: previous });
+    if (!department && previous) record(issue, 'unassigned', 'admin', { department: previous });
+    if (previous && previous !== department) notify(previous, 'unassigned', issue, previous);
+    if (department && department !== previous) notify(department, 'assigned', issue, department);
+    return clone(issue);
+  },
+  supportsDepartments: true,
+  async departmentAction(id: string, action: DepartmentAction, note?: string): Promise<Issue> {
+    const issue = issues.get(id);
+    if (!issue) throw new Error(`Issue ${id} not found`);
+    const department = issue.assignedTo;
+    if (!department) throw new Error('Bu iş artık biriminize atanmış değil.');
+    const now = new Date().toISOString();
+    issue.updatedAt = now;
+    if (action === 'resolve') {
+      issue.status = 'resolved';
+      issue.resolvedAt = now;
+    } else {
+      delete issue.assignedTo;
+      delete issue.assignedAt;
+      delete issue.resolvedAt;
+      issue.status = 'open';
+      issue.returned = { department, reason: action, note: note || undefined, at: now };
+    }
+    record(issue, action === 'resolve' ? 'resolved' : action, department, { department, note: note || undefined });
+    notify('admin', action === 'resolve' ? 'resolved' : action, issue, department, { note: note || undefined });
+    return clone(issue);
+  },
+  async getIssueHistory(id: string): Promise<IssueEvent[]> {
+    return clone(events.filter((e) => e.issueId === id));
+  },
+  async listNotifications(audience: Audience): Promise<Notification[]> {
+    return clone(notifications.filter((n) => n.audience === audience).reverse());
+  },
+  async markNotificationsRead(audience: Audience, ids?: string[]): Promise<void> {
+    for (const n of notifications) if (n.audience === audience && (!ids || ids.includes(n.id))) n.read = true;
   },
   async getStats(): Promise<Stats> {
     const all = [...issues.values()];

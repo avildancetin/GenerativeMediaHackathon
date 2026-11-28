@@ -48,3 +48,13 @@ export function percent(n: number): string {
 export function formatNumber(n: number): string {
   return new Intl.NumberFormat('tr-TR').format(n);
 }
+
+/** "24 Kasım" */
+export function formatDay(iso: string): string {
+  return new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+}
+
+/** "14:21" */
+export function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+}
