@@ -12,7 +12,7 @@ type Props = TextProps & {
 export function AppText({ variant = 'body', color, muted, style, ...rest }: Props) {
   return (
     <Text
-      style={[Typography[variant], { color: color ?? (muted ? Colors.textMuted : Colors.text) }, style]}
+      style={[Typography[variant], { color: color ?? (muted ? Colors.textMuted : Colors.ink) }, style]}
       {...rest}
     />
   );

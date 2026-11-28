@@ -13,7 +13,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
+    borderColor: Colors.hairline,
     padding: Spacing.lg,
     gap: Spacing.sm,
   },

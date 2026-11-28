@@ -13,7 +13,7 @@ export function Placeholder({ items }: { items: string[] }) {
   return (
     <Card>
       <View style={styles.tag}>
-        <AppText variant="caption" color={Colors.primary}>
+        <AppText variant="caption" color={Colors.ink}>
           YAPILACAK
         </AppText>
       </View>
@@ -29,7 +29,7 @@ export function Placeholder({ items }: { items: string[] }) {
 const styles = StyleSheet.create({
   tag: {
     alignSelf: 'flex-start',
-    backgroundColor: Colors.primarySoft,
+    backgroundColor: Colors.surfaceMuted,
     borderRadius: Radius.sm,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 2,

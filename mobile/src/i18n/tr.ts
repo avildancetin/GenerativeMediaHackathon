@@ -16,8 +16,15 @@ export const tr = {
 
   screens: {
     map: {
-      title: 'Yakınımdaki sorunlar',
-      subtitle: 'Mahallenizde bildirilmiş ve henüz çözülmemiş altyapı sorunları.',
+      title: 'Açık sorunlar',
+      filterAll: 'Tümü',
+      tiers: { high: 'Yüksek', medium: 'Orta', low: 'Düşük' },
+      loading: 'Sorunlar yükleniyor…',
+      empty: 'Bu filtrede açık sorun yok.',
+      error: 'Sorunlar yüklenemedi.',
+      locate: 'Konumuma git',
+      openDetail: 'Sorun detayını aç',
+      filterA11y: (label: string, n: number) => `${label}: ${n} sorun`,
     },
     report: {
       title: 'Sorun bildir',

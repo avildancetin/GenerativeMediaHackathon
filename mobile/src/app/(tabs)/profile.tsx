@@ -1,3 +1,4 @@
+import { DevStatus } from '@/components/dev-status';
 import { Placeholder } from '@/components/placeholder';
 import { Screen } from '@/components/screen';
 import { tr } from '@/i18n/tr';
@@ -14,6 +15,7 @@ export default function ProfileScreen() {
           'Çözülen sorunlar için "Gerçekten düzeldi mi?" teyidi',
         ]}
       />
+      <DevStatus />
     </Screen>
   );
 }

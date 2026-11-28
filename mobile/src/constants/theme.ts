@@ -2,47 +2,56 @@
  * Design tokens. Light theme only: the app never follows the system dark mode
  * (app.json has "userInterfaceStyle": "light").
  *
- * Tone: serious, calm, trustworthy public service. One deep blue as the brand colour,
- * neutral greys for structure, colour only where it carries meaning (severity, status).
+ * Tone: an official public-service app. Neutral, slightly cool greys; one ink colour for text and
+ * primary actions; colour is reserved for meaning, and only two signal colours exist (amber, red),
+ * both tied to severity.
  */
+import { Platform } from 'react-native';
+
 import type { IssueStatus, Severity } from '@/api/types';
 
 export const Colors = {
-  background: '#F4F6F8',
+  background: '#F3F4F6',
   surface: '#FFFFFF',
-  surfaceMuted: '#EEF1F4',
-  border: '#D9DEE4',
+  surfaceMuted: '#F1F2F4',
+  hairline: '#E4E6EA',
 
-  text: '#12202E',
-  textMuted: '#5A6675',
-  textOnPrimary: '#FFFFFF',
+  ink: '#15181D', // text + primary actions
+  inkPressed: '#2B2F36',
+  textMuted: '#5D6470', // 6.0:1 on white
+  textFaint: '#8A909A', // only for non-essential meta, ≥ 14 px
 
-  primary: '#0E3A5B',
-  primaryPressed: '#0A2B44',
-  primarySoft: '#E3ECF4',
+  onInk: '#FFFFFF',
 
-  success: '#1E6E47',
-  warning: '#A86A0C',
-  danger: '#A8261B',
+  amber: '#B26B00',
+  red: '#C2372B',
+  green: '#2E7D4F', // resolved status only
 } as const;
 
-/** Severity 1..5. Always shown together with the number, never colour alone. */
-export const SeverityColors: Record<Severity, string> = {
-  1: '#6B7A8C',
-  2: '#2F6E9E',
-  3: '#A86A0C',
-  4: '#C2531A',
-  5: '#A8261B',
+/** Severity is grouped into three tiers. The tier decides the colour; the number is always shown too. */
+export type SeverityTier = 'high' | 'medium' | 'low';
+
+export function severityTier(severity: Severity): SeverityTier {
+  if (severity >= 4) return 'high';
+  if (severity === 3) return 'medium';
+  return 'low';
+}
+
+export const TierColors: Record<SeverityTier, string> = {
+  high: Colors.red,
+  medium: Colors.amber,
+  low: '#9AA0A9',
 };
 
 export const StatusColors: Record<IssueStatus, string> = {
-  open: Colors.primary,
-  in_progress: Colors.warning,
-  resolved: Colors.success,
-  dismissed: '#6B7280',
+  open: Colors.ink,
+  in_progress: Colors.amber,
+  resolved: Colors.green,
+  dismissed: Colors.textFaint,
 };
 
 export const Spacing = {
+  xxs: 2,
   xs: 4,
   sm: 8,
   md: 12,
@@ -52,18 +61,46 @@ export const Spacing = {
 } as const;
 
 export const Radius = {
-  sm: 6,
-  md: 10,
-  lg: 14,
+  sm: 8,
+  md: 12,
+  lg: 18,
+  pill: 999,
+} as const;
+
+/**
+ * Floating surfaces over the map get a soft shadow and no border (one edge treatment, not two).
+ * `boxShadow` is supported natively on iOS and Android in this React Native version.
+ */
+export const Elevation = {
+  floating: { boxShadow: '0 1px 2px rgba(21, 24, 29, 0.06), 0 6px 20px rgba(21, 24, 29, 0.08)' },
+  raised: { boxShadow: '0 1px 2px rgba(21, 24, 29, 0.08), 0 2px 8px rgba(21, 24, 29, 0.06)' },
+} as const;
+
+/**
+ * Public Sans: an open typeface made for government interfaces (USWDS), full Turkish support.
+ * Loaded in app/_layout.tsx. Custom fonts select weight by family, so every variant names its family.
+ */
+export const Fonts = {
+  regular: 'PublicSans_400Regular',
+  medium: 'PublicSans_500Medium',
+  semibold: 'PublicSans_600SemiBold',
+  bold: 'PublicSans_700Bold',
 } as const;
 
 export const Typography = {
-  title: { fontSize: 26, lineHeight: 32, fontWeight: '700' },
-  heading: { fontSize: 18, lineHeight: 24, fontWeight: '600' },
-  body: { fontSize: 16, lineHeight: 22, fontWeight: '400' },
-  bodyStrong: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
-  small: { fontSize: 14, lineHeight: 20, fontWeight: '400' },
-  caption: { fontSize: 12, lineHeight: 16, fontWeight: '500', letterSpacing: 0.3 },
+  title: { fontFamily: Fonts.bold, fontSize: 26, lineHeight: 32, letterSpacing: -0.3 },
+  heading: { fontFamily: Fonts.semibold, fontSize: 17, lineHeight: 22, letterSpacing: -0.1 },
+  body: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 21 },
+  bodyStrong: { fontFamily: Fonts.semibold, fontSize: 15, lineHeight: 21 },
+  small: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 19 },
+  smallStrong: { fontFamily: Fonts.medium, fontSize: 14, lineHeight: 19 },
+  caption: { fontFamily: Fonts.medium, fontSize: 12, lineHeight: 16 },
 } as const;
 
 export type TypographyVariant = keyof typeof Typography;
+
+/**
+ * Space the bottom tab bar takes over full-bleed screens (the map draws under it).
+ * Values are estimates for the native tab bar; adjust after checking on both phones.
+ */
+export const TabBarOverlap = Platform.select({ ios: 56, android: 80, default: 64 });

@@ -5,7 +5,7 @@ import { AppText } from '@/components/app-text';
 import { Card } from '@/components/card';
 import { Placeholder } from '@/components/placeholder';
 import { Screen } from '@/components/screen';
-import { Colors, SeverityColors } from '@/constants/theme';
+import { Colors, severityTier, TierColors } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { categoryLabel, tr } from '@/i18n/tr';
 
@@ -17,12 +17,12 @@ export default function IssueScreen() {
   return (
     <Screen>
       {loading ? <AppText muted>{tr.common.loading}</AppText> : null}
-      {error ? <AppText color={Colors.danger}>{tr.common.errorGeneric}</AppText> : null}
+      {error ? <AppText color={Colors.red}>{tr.common.errorGeneric}</AppText> : null}
       {data ? (
         <Card>
           <AppText variant="heading">{categoryLabel(data.issue.category)}</AppText>
           <AppText muted>{data.issue.description}</AppText>
-          <AppText variant="small" color={SeverityColors[data.issue.severity]}>
+          <AppText variant="small" color={TierColors[severityTier(data.issue.severity)]}>
             {tr.common.severityOf(data.issue.severity)} · {tr.severity[data.issue.severity]}
           </AppText>
           <AppText variant="small" muted>

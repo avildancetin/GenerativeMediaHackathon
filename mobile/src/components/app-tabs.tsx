@@ -8,10 +8,10 @@ export default function AppTabs() {
   return (
     <NativeTabs
       backgroundColor={Colors.surface}
-      tintColor={Colors.primary}
-      iconColor={{ default: Colors.textMuted, selected: Colors.primary }}
-      indicatorColor={Colors.primarySoft}
-      labelStyle={{ default: { color: Colors.textMuted }, selected: { color: Colors.primary } }}>
+      tintColor={Colors.ink}
+      iconColor={{ default: Colors.textMuted, selected: Colors.ink }}
+      indicatorColor={Colors.surfaceMuted}
+      labelStyle={{ default: { color: Colors.textMuted }, selected: { color: Colors.ink } }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>{tr.tabs.map}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'map', selected: 'map.fill' }} md="map" />

@@ -22,7 +22,7 @@ export function Button({ label, variant = 'primary', style, ...rest }: Props) {
         typeof style === 'function' ? style(state) : style,
       ]}
       {...rest}>
-      <AppText variant="bodyStrong" color={primary ? Colors.textOnPrimary : Colors.primary}>
+      <AppText variant="bodyStrong" color={primary ? Colors.onInk : Colors.ink}>
         {label}
       </AppText>
     </Pressable>
@@ -37,8 +37,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: Spacing.lg,
   },
-  primary: { backgroundColor: Colors.primary },
-  primaryPressed: { backgroundColor: Colors.primaryPressed },
-  secondary: { backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border },
+  primary: { backgroundColor: Colors.ink },
+  primaryPressed: { backgroundColor: Colors.inkPressed },
+  secondary: { backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.hairline },
   secondaryPressed: { backgroundColor: Colors.surfaceMuted },
 });

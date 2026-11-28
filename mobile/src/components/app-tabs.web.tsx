@@ -33,7 +33,7 @@ export default function AppTabs() {
 function TabButton({ children, isFocused, ref: _ref, ...props }: TabTriggerSlotProps) {
   return (
     <Pressable {...props} style={styles.button}>
-      <AppText variant="bodyStrong" color={isFocused ? Colors.primary : Colors.textMuted}>
+      <AppText variant="bodyStrong" color={isFocused ? Colors.ink : Colors.textMuted}>
         {children}
       </AppText>
     </Pressable>
@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     backgroundColor: Colors.surface,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.border,
+    borderTopColor: Colors.hairline,
     paddingVertical: Spacing.md,
   },
   button: { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.xs },

@@ -14,16 +14,38 @@ The app should feel like a **trustworthy public service**, not a game.
   showing backend text.
 - **Light theme only, never dark mode.** `app.json` has `"userInterfaceStyle": "light"`; do not read
   `useColorScheme()`. All colours come from `src/constants/theme.ts`.
-- **Serious visual tone:** neutral greys, one deep blue (`Colors.primary`), colour only where it
-  means something (severity 1–5, status). Severity is always shown as colour **and** number.
-  No confetti, no emoji-heavy UI, subtle motion only.
+- **Serious visual tone:** neutral, slightly cool greys and one ink colour (`Colors.ink`) for text and
+  primary actions. Only two signal colours exist, both for severity: amber (medium) and red (high);
+  low severity is grey (`severityTier()` + `TierColors`). Severity is always colour **and** text.
+- **Typography:** Public Sans (made for government interfaces, full Turkish glyphs), loaded in
+  `app/_layout.tsx`. Use `AppText` variants only; never set `fontWeight` (custom fonts pick weight by
+  family, see `Fonts`).
 - **Must work on both iPhone and Android** (we demo on both). Test every screen on both in Expo Go.
+
+## Design rules (Impeccable anti-slop checklist, applied)
+
+The UI follows the [Impeccable](https://impeccable.style/slop) anti-pattern catalog. In practice:
+
+- Floating surfaces over the map: `Elevation.floating` shadow and **no border**. In-page cards: a
+  hairline border and **no shadow**. Never both on one surface.
+- No cards inside cards, no small label above a heading, no glassmorphism/blur panels, no gradients,
+  no pulsing dots, no bounce/elastic motion, no emoji in UI, no decorative icons.
+- Radius scale is `Radius` (8 / 12 / 18); keep big radii for big surfaces only.
+- Scrolling rows get the same inset as their container (no content flush against the edge).
+- Group by spacing: tighter inside a group than between groups.
+- Copy says one thing once, in plain Turkish. No marketing tone.
 
 ## Status
 
 Structure, navigation, theme, Turkish strings and the data layer (with an offline mock) are in place.
-Screens are placeholders: each shows a "YAPILACAK" card listing what it will contain. Replace the
-placeholder when you build a screen.
+**Harita is designed** (v1, awaiting device feedback). The other screens are placeholders with a
+"YAPILACAK" card listing what they will contain.
+
+Harita: full-bleed map (iOS Apple Maps `mutedStandard` + 3D buildings at 45° pitch; Android Google
+Maps with a light grey style; POIs hidden), one floating header with the severity filter, quiet pins
+that turn into an ink pill when selected, a swipeable card per issue synced with the map, and a
+locate button. Files: `src/app/(tabs)/index.tsx`, `src/components/map/*`.
+`TabBarOverlap` in `theme.ts` is an estimate: tune it after checking the bottom spacing on both phones.
 
 | Route | File | Screen |
 | ----- | ---- | ------ |
@@ -45,14 +67,16 @@ src/
     types.ts           mirror of docs/API_CONTRACT.md (swap for @shared later)
     http.ts            real backend client
     mock/              offline backend: seed issues around Vadistanbul, fake pipeline
-  components/          AppText, Screen, Card, Button, Placeholder, DevStatus, app-tabs(.web)
+  components/          AppText, Screen, Card, Button, Icon, Placeholder, DevStatus, app-tabs(.web)
+    map/               IssueMap (+ .web stand-in), IssueMarker, IssueCard, MapHeader
   constants/theme.ts   colours, severity/status colours, spacing, radius, typography
-  hooks/use-async.ts   tiny data-loading hook (data, error, loading, reload)
+  hooks/               use-async (data loading), use-user-location (permission + position)
   i18n/tr.ts           all Turkish strings + enum → label maps
   lib/
     config.ts          EXPO_PUBLIC_* env
     photo.ts           resize to 1024 px + JPEG before upload
     reporter-id.ts     anonymous device id (AsyncStorage)
+    format.ts          distance ("120 m", "1,2 km") and age ("6 gün önce")
 ```
 
 Navigation: native tab bar on iOS/Android (`components/app-tabs.tsx`, SF Symbols on iOS via `sf`,
@@ -116,9 +140,10 @@ markdown) or the index at `https://docs.expo.dev/llms.txt`.
 
 - **Never call `toUpperCase()` / `toLowerCase()` on Turkish UI text**: JS does not map i ↔ İ and
   ı ↔ I ("GELIŞTIRICI" instead of "GELİŞTİRİCİ"). Write uppercase strings directly in `tr.ts`.
-- `react-native-maps` does not render on web; give map components a `.web.tsx` fallback if you need
-  the browser preview.
-- `DevStatus` and the "Örnek…/önizle" buttons are development aids: remove before the demo.
+- `react-native-maps` does not render on web. `components/map/issue-map.web.tsx` is a flat
+  stand-in for layout checks only; judge the real map on a phone.
+- Custom marker views are snapshotted: keep `tracksViewChanges` on until they render (see `IssuePin`).
+- `DevStatus` (now on Profil) and the "önizle" buttons are development aids: remove before the demo.
 
 ## Done when
 

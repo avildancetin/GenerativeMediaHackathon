@@ -26,13 +26,13 @@ export function DevStatus() {
       <AppText variant="small">{config.useMock ? tr.dev.modeMock : tr.dev.modeHttp(config.apiUrl)}</AppText>
       {loading ? <AppText variant="small" muted>{tr.common.loading}</AppText> : null}
       {error ? (
-        <AppText variant="small" color={Colors.danger}>
+        <AppText variant="small" color={Colors.red}>
           {error.message}
         </AppText>
       ) : null}
       {data ? (
         <>
-          <AppText variant="small" color={Colors.success}>
+          <AppText variant="small" color={Colors.green}>
             {tr.dev.openIssues(data.openIssues)}
           </AppText>
           <AppText variant="small" muted>
