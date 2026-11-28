@@ -68,8 +68,11 @@ export const httpApi: Api = {
       // Browser preview: FormData needs a real Blob.
       form.append('photo', await (await fetch(input.photoUri)).blob(), 'photo.jpg');
     } else {
-      // React Native's FormData accepts a { uri, name, type } file descriptor (iOS + Android).
-      form.append('photo', { uri: input.photoUri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+      // Expo's fetch (the global fetch since SDK 52) does not take React Native's { uri, name, type }
+      // descriptor ("Unsupported FormDataPart implementation"): it needs a Blob-like with bytes().
+      // expo-file-system's File is one, read straight from the local photo.
+      const { File } = require('expo-file-system') as typeof import('expo-file-system');
+      form.append('photo', new File(input.photoUri) as unknown as Blob, 'photo.jpg');
     }
     form.append('lat', String(input.location.lat));
     form.append('lng', String(input.location.lng));

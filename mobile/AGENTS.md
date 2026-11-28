@@ -187,6 +187,9 @@ markdown) or the index at `https://docs.expo.dev/llms.txt`.
   does not know (e.g. made in mock mode) is dropped. A failed submit says why (401 → sign in,
   403 without a name → name step, any other HTTP error → the backend's own message, no answer →
   "Sunucuya ulaşılamadı" with the address in dev builds). Submit times out after 90 s.
+- The global `fetch` is Expo's (SDK 52+): FormData parts must be Blob-like. React Native's
+  `{ uri, name, type }` file descriptor fails with "Unsupported FormDataPart implementation"; the photo
+  is sent as `new File(uri)` from expo-file-system (`api/http.ts`), the browser preview sends a Blob.
 - `lib/push.ts` loads expo-notifications lazily (never at module load): the root layout imports it,
   and a native module failing there leaves Expo Router with no initial state at launch.
 
