@@ -153,7 +153,9 @@ async function saveAndPublish(next: Issue, change: IssueChange, statusChanged: b
  * PATCH /api/issues/:id { status?, dismissReason?, severity?, assignedTo? } → Issue.
  * Any dashboard account except department accounts (they use department-action).
  */
-issues.patch('/:id', requireRole('staff', 'coordinator', 'admin'), async (c) => {
+// Read-modify-write under the same lock as merges, confirmations and the privacy cover update, so a
+// concurrent writer cannot be overwritten (e.g. a cover photo published while staff assign).
+issues.patch('/:id', requireRole('staff', 'coordinator', 'admin'), (c) => store.withDedupeLock(async () => {
   const user = c.get('user'); // null only when DISABLE_STAFF_AUTH=true
   if (isDepartmentAccount(user)) return c.json({ error: ERR.departmentAccountNoPatch }, 403);
   const issue = await store.getIssue(c.req.param('id'));
@@ -172,6 +174,8 @@ issues.patch('/:id', requireRole('staff', 'coordinator', 'admin'), async (c) => 
   if (has('severity') && severity !== null && !(Number.isInteger(severity) && (severity as number) >= 1 && (severity as number) <= 5)) {
     return c.json({ error: ERR.badSeverity }, 400);
   }
+  // Contract: severity overrides are coordinator+ (plain staff only change status and assignment).
+  if (has('severity') && user?.role === 'staff') return c.json({ error: ERR.severityCoordinatorOnly }, 403);
   if (has('assignedTo') && body.assignedTo !== null && !isOneOf(body.assignedTo, DEPARTMENT_IDS)) {
     return c.json({ error: ERR.badAssignedTo(DEPARTMENT_IDS) }, 400);
   }
@@ -241,13 +245,13 @@ issues.patch('/:id', requireRole('staff', 'coordinator', 'admin'), async (c) => 
   if (acts.length) next.activity = [...(next.activity ?? []), ...acts];
   const change: IssueChange = statusChanged || reasonChanged ? 'status' : assignmentChanged ? 'assignment' : 'severity';
   return c.json(await saveAndPublish(next, change, statusChanged));
-});
+}));
 
 /**
  * POST /api/issues/:id/department-action { action, note? } → Issue. Department accounts only, on
  * issues assigned to their department: resolve, or send it back (other_department / cannot_repair).
  */
-issues.post('/:id/department-action', requireRole('staff'), async (c) => {
+issues.post('/:id/department-action', requireRole('staff'), (c) => store.withDedupeLock(async () => {
   const user = c.get('user');
   if (!isDepartmentAccount(user)) return c.json({ error: ERR.departmentAccountRequired }, 403);
   const issue = await store.getIssue(c.req.param('id'));
@@ -259,6 +263,11 @@ issues.post('/:id/department-action', requireRole('staff'), async (c) => {
   const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : '';
   if (action === 'cannot_repair' && !note) return c.json({ error: ERR.noteRequired }, 400);
   if (issue.assignedTo !== user.department) return c.json({ error: ERR.notYourDepartment }, 409);
+  // A closed issue is the coordinators' decision: a department cannot reopen or re-resolve it.
+  if (issue.status === 'resolved' || issue.status === 'dismissed') {
+    if (action === 'resolve' && issue.status === 'resolved') return c.json(withFreshPriority(issue)); // retry / double click
+    return c.json({ error: ERR.issueClosedForDepartment }, 409);
+  }
 
   const now = new Date().toISOString();
   const next: Issue = structuredClone(issue);
@@ -285,4 +294,4 @@ issues.post('/:id/department-action', requireRole('staff'), async (c) => {
   const fresh = await saveAndPublish(next, statusChanged ? 'status' : 'assignment', statusChanged);
   if (!statusChanged) publish({ type: 'stats.updated', stats: await computeStats() });
   return c.json(fresh);
-});
+}));

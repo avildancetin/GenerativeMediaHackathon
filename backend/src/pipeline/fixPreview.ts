@@ -19,13 +19,16 @@ async function runFixPreview(issue: Issue, reportId: string) {
   for (const endpoint of [config.models.fixPreview, config.models.fixPreviewFallback]) {
     try {
       const { url, ms } = await callImageEdit({ endpoint, prompt, imageUrl: issue.coverPhotoUrl });
-      const current = await store.getIssue(issue.id);
       await store.appendStage(reportId, { stage: 'fix_preview', ms, model: endpoint, note: NOTE_TR.fixPreview });
-      if (current) {
-        const next = { ...current, fixPreviewUrl: url };
-        await store.upsertIssue(next);
-        publish({ type: 'issue.updated', change: 'fix_preview', issue: withFreshPriority(next) });
-      }
+      // Same lock as every other issue writer, so a status change made meanwhile is not overwritten.
+      const next = await store.withDedupeLock(async () => {
+        const current = await store.getIssue(issue.id);
+        if (!current) return undefined;
+        const updated = { ...current, fixPreviewUrl: url };
+        await store.upsertIssue(updated);
+        return updated;
+      });
+      if (next) publish({ type: 'issue.updated', change: 'fix_preview', issue: withFreshPriority(next) });
       console.log(`[fix_preview] ${issue.id} via ${endpoint} in ${ms} ms`);
       return;
     } catch (err) {

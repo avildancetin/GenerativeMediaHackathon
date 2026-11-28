@@ -8,6 +8,8 @@ process.env.NODE_ENV = 'test';
 // Never run tests against the real database (backend/.env DATABASE_URL). Postgres only when asked
 // explicitly with SMOKE_DATABASE_URL, which must point to an empty, throwaway database.
 process.env.DATABASE_URL = process.env.SMOKE_DATABASE_URL ?? '';
+// Never spend fal credits from a test run, even when backend/.env has a FAL_KEY.
+process.env.FAL_KEY = '';
 process.env.DATA_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), 'civic-smoke-'));
 process.env.MOCK_LATENCY_MS ??= '50';
 process.env.ADMIN_EMAIL = 'admin@smoke.test';
@@ -523,6 +525,7 @@ if (config.mode === 'mock') {
   // Severity override + revert.
   const sevBefore: number = resolved.body.severity;
   const newSev = sevBefore === 1 ? 2 : 1;
+  check('plain staff cannot override severity → 403', (await json(`/api/issues/${issueId}`, 'PATCH', { severity: newSev }, staffToken)).status === 403);
   check('severity out of range → 400', (await json(`/api/issues/${issueId}`, 'PATCH', { severity: 7 }, bossToken)).status === 400);
   const sev = await json(`/api/issues/${issueId}`, 'PATCH', { severity: newSev }, bossToken);
   check('severity override keeps aiSeverity', sev.body.severity === newSev && sev.body.aiSeverity === sevBefore && sev.body.priorityScore !== resolved.body.priorityScore, sev.body);
@@ -536,6 +539,9 @@ if (config.mode === 'mock') {
   const dis = await json(`/api/issues/${issueId}`, 'PATCH', { status: 'dismissed', dismissReason: 'private_property' }, staffToken);
   check('dismiss with reason', dis.body.status === 'dismissed' && dis.body.dismissReason === 'private_property' &&
     dis.body.activity.at(-1)?.kind === 'dismissed' && dis.body.activity.at(-1)?.dismissReason === 'private_property', dis.body);
+  check('department cannot resolve a dismissed issue → 409', (await json(`/api/issues/${issueId}/department-action`, 'POST', { action: 'resolve' }, iskiToken)).status === 409);
+  check('department cannot send back a dismissed issue → 409', (await json(`/api/issues/${issueId}/department-action`, 'POST', { action: 'other_department' }, iskiToken)).status === 409);
+  check('  issue stays dismissed', (await json(`/api/issues/${issueId}`, 'GET')).body.issue.status === 'dismissed');
   const reopen = await json(`/api/issues/${issueId}`, 'PATCH', { status: 'open' }, staffToken);
   check('  reopen clears dismissReason, activity reopened', reopen.body.dismissReason === undefined && reopen.body.activity.at(-1)?.kind === 'reopened', reopen.body);
   const un = await json(`/api/issues/${issueId}`, 'PATCH', { assignedTo: null }, bossToken);

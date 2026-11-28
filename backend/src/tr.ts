@@ -175,6 +175,8 @@ export const ERR = {
   dismissReasonNeedsDismissed: 'dismissReason yalnızca "dismissed" (Geçersiz) durumundaki işler için gönderilebilir.',
   departmentAccountRequired: 'Bu işlem yalnızca birim hesaplarına açıktır.',
   notYourDepartment: 'Bu iş sizin biriminize atanmamış.',
+  issueClosedForDepartment: 'Bu iş kapatılmış (çözüldü ya da geçersiz). Yeniden açmak koordinatörün kararı.',
+  severityCoordinatorOnly: 'Önem derecesini yalnızca koordinatör ve yönetici değiştirebilir.',
   noteRequired: '"Onarılamadı" seçeneği için bir açıklama (note) yazın.',
   badNotificationIds: 'ids bir metin dizisi olmalıdır.',
 };

@@ -1,3 +1,4 @@
+import { getConnInfo } from '@hono/node-server/conninfo';
 import { randomBytes } from 'node:crypto';
 import { ERR } from '../tr.ts';
 import { Hono } from 'hono';
@@ -93,7 +94,14 @@ auth.post('/login', async (c) => {
   const body = await readBody(c);
   const email = normalizeEmail(str(body.email));
   const password = str(body.password);
-  const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local';
+  // The socket address, not X-Forwarded-For: that header is client-controlled and would let anyone
+  // dodge the brute-force brake by sending a new value per try.
+  let ip = 'local';
+  try {
+    ip = getConnInfo(c).remote.address ?? 'local';
+  } catch {
+    /* in-process requests (smoke) have no socket */
+  }
   const key = `${email}|${ip}`;
   if (loginBlocked(key)) return c.json({ error: ERR.tooManyAttempts }, 429);
 
@@ -116,7 +124,11 @@ auth.post('/logout', async (c) => {
 });
 
 /** GET /api/auth/me → { user }. */
-auth.get('/me', requireRole('citizen', 'staff', 'coordinator', 'admin'), (c) => c.json({ user: publicUser(c.get('user')!) }));
+auth.get('/me', requireRole('citizen', 'staff', 'coordinator', 'admin'), (c) => {
+  const user = c.get('user');
+  // null only with DISABLE_STAFF_AUTH and no token: there is no "me" then.
+  return user ? c.json({ user: publicUser(user) }) : c.json({ error: ERR.loginRequired }, 401);
+});
 
 /** PATCH /api/auth/me { displayName?, currentPassword?, newPassword? } → { user }. */
 auth.patch('/me', requireRole('citizen', 'staff', 'coordinator', 'admin'), async (c) => {

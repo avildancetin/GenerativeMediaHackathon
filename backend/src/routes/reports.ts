@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { ERR } from '../tr.ts';
 import { requireCitizen, type AuthVars } from '../auth.ts';
 import { config } from '../config.ts';
@@ -11,7 +12,8 @@ export const reports = new Hono<AuthVars>();
 const tooLarge = () => ERR.photoTooLarge(config.maxUploadBytes / 1024 / 1024);
 
 // Creating a report needs a logged-in citizen with a name (viewing stays public).
-reports.post('/', requireCitizen({ needsName: true }), async (c) => {
+// bodyLimit also stops chunked uploads (no Content-Length) while streaming, before formData() buffers them.
+reports.post('/', requireCitizen({ needsName: true }), bodyLimit({ maxSize: config.maxUploadBytes + 64 * 1024, onError: (c) => c.json({ error: tooLarge() }, 413) }), async (c) => {
   const len = Number(c.req.header('content-length') ?? 0);
   if (len > config.maxUploadBytes + 64 * 1024) return c.json({ error: tooLarge() }, 413);
 
