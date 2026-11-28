@@ -15,6 +15,7 @@ export const CATEGORY_LABELS: Record<CategoryId, string> = {
   garbage: 'Çöp ve kaçak döküm',
   graffiti: 'Grafiti',
   other: 'Diğer sorun',
+  public_property: 'Hasarlı kent mobilyası',
 };
 
 export const CATEGORY_CODES: Record<CategoryId, string> = {
@@ -27,6 +28,7 @@ export const CATEGORY_CODES: Record<CategoryId, string> = {
   garbage: 'ÇP',
   graffiti: 'GR',
   other: 'DĞ',
+  public_property: 'KM',
 };
 
 export const STATUS_LABELS: Record<IssueStatus, string> = {

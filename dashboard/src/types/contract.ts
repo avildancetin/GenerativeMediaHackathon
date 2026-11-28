@@ -12,6 +12,8 @@ export const CATEGORY_IDS = [
   'garbage',
   'graffiti',
   'other',
+  // Added later; new categories always go at the end.
+  'public_property',
 ] as const;
 export type CategoryId = (typeof CATEGORY_IDS)[number];
 
@@ -161,6 +163,7 @@ export const CATEGORY_WEIGHTS: Record<CategoryId, number> = {
   garbage: 0.5,
   other: 0.4,
   graffiti: 0.3,
+  public_property: 0.6,
 };
 
 /** Priority score (0–100) exactly as defined in the contract. The backend is the authority;
