@@ -121,7 +121,7 @@ curl -s localhost:8787/api/reports -H "Authorization: Bearer $TOKEN" -F photo=@p
 ```
 
 Photos up to 12 MB (`MAX_UPLOAD_MB`); shrink larger ones first (macOS: `sips -Z 1600 photo.jpg`). One
-number can ask for a new code every 30 s. The report appears live on the dashboard.
+number can ask for a new code every 60 s. The report appears live on the dashboard.
 
 ### Checks
 
@@ -155,7 +155,7 @@ Details, measurements and prompts: [docs/PIPELINE.md](docs/PIPELINE.md).
 | Voice note to text | `fal-ai/elevenlabs/speech-to-text/scribe-v2` (Turkish) | Accurate Turkish transcription for the report note |
 | "After repair" preview (optional, `ENABLE_FIX_PREVIEW`) | `google/nano-banana-2.1/edit` (fallback `fal-ai/flux-2/klein/9b/edit`) | Image edit of the blurred cover showing the fixed street; off the critical path, so nobody waits for it |
 
-Looked at and not used: `fal-ai/imageutils/depth` (considered as a depth cue for pothole severity). Model choices were checked with fal Agent and compared
+Model choices were checked with fal Agent and compared
 on our own photos with `npm run bench` and `npm run consistency` in `backend/`.
 
 ## Team
