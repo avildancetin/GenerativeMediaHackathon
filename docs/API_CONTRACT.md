@@ -1,0 +1,235 @@
+# API contract (v0, draft)
+
+Source of truth between `backend/`, `dashboard/` and `mobile/`. Agree on it in the first hour,
+then change it only additively (see root `AGENTS.md`, rule 3). `shared/` mirrors it in TypeScript.
+
+Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors: any non-2xx with
+`{ "error": "human readable message" }`. Timestamps: ISO 8601 strings. Coordinates: WGS84 decimals.
+
+## Endpoints
+
+| Method | Path                         | Used by          | Request                          | Response               |
+| ------ | ---------------------------- | ---------------- | -------------------------------- | ---------------------- |
+| GET    | `/api/health`                | all              | –                                | `Health`               |
+| POST   | `/api/reports`               | mobile           | multipart, see below             | `SubmitReportResponse` |
+| GET    | `/api/reports/:id`           | mobile           | –                                | `Report`               |
+| GET    | `/api/issues`                | dashboard, mobile| query: `status`, `category`, `limit`, `near=lat,lng`, `radius` (m) | `{ issues: Issue[] }` sorted by `priorityScore` desc |
+| GET    | `/api/issues/:id`            | dashboard, mobile| –                                | `{ issue: Issue, reports: Report[] }` |
+| PATCH  | `/api/issues/:id`            | dashboard        | `{ "status": IssueStatus }`      | `Issue`                |
+| GET    | `/api/stats`                 | dashboard        | –                                | `Stats`                |
+| GET    | `/api/reporters/:reporterId` | mobile           | –                                | `ReporterProfile`      |
+
+### `POST /api/reports` (multipart/form-data)
+
+| Field        | Type   | Required | Notes                                      |
+| ------------ | ------ | -------- | ------------------------------------------ |
+| `photo`      | file   | yes      | JPEG/PNG, resized on device to ~1024 px    |
+| `lat`, `lng` | number | yes      | device GPS                                 |
+| `reporterId` | string | no       | anonymous device id; `"anonymous"` if absent |
+| `note`       | string | no       | free text from the citizen                 |
+
+The call is **synchronous**: it returns after the pipeline finishes (target < 4 s), so the app can show
+the verdict immediately. Slow optional steps (fix preview) run afterwards and update the issue later.
+
+## Enumerations
+
+```ts
+type CategoryId =
+  | 'pothole' | 'sidewalk' | 'drainage' | 'streetlight' | 'road_sign'
+  | 'fallen_tree' | 'garbage' | 'graffiti' | 'other';
+
+type Severity = 1 | 2 | 3 | 4 | 5;          // 1 cosmetic … 5 dangerous to people/vehicles
+type IssueStatus = 'open' | 'in_progress' | 'resolved' | 'dismissed';
+type ReportVerdict = 'accepted'  // valid, created a new issue
+                   | 'merged'    // valid, duplicate of an existing issue
+                   | 'rejected'; // failed verification
+type RejectReason = 'not_infrastructure' | 'blurry' | 'unsafe_content'
+                  | 'not_a_real_photo'   // screenshot, drawing, photo of a screen
+                  | 'low_confidence';
+```
+
+Category weights for priority (also in `shared/`): pothole 1.0, drainage 0.9, fallen_tree 0.9,
+sidewalk 0.8, road_sign 0.8, streetlight 0.7, garbage 0.5, other 0.4, graffiti 0.3.
+New categories go at the end; existing ids are never renamed.
+
+## Objects
+
+```ts
+interface GeoPoint { lat: number; lng: number }
+
+interface Analysis {
+  isValid: boolean;
+  rejectReason?: RejectReason;
+  imageQuality: number;        // 0..1
+  category: CategoryId;
+  categoryConfidence: number;  // 0..1
+  severity: Severity;
+  severityRationale: string;   // one sentence, shown to staff
+  description: string;         // one line, shown to everyone
+}
+
+interface PipelineStage {
+  stage: 'upload' | 'analyze' | 'dedupe' | 'priority' | 'fix_preview' | string;
+  ms: number;
+  model?: string;              // fal endpoint / model id used
+  costUsd?: number;
+  note?: string;               // e.g. "pothole, severity 4" / "matched iss_ab12"
+}
+
+interface Report {
+  id: string;                  // "rep_…"
+  createdAt: string;
+  reporterId: string;
+  photoUrl: string;
+  location: GeoPoint;
+  note?: string;
+  verdict: ReportVerdict;
+  analysis: Analysis;
+  issueId: string | null;      // null when rejected
+  pipeline: { mode: 'fal' | 'mock'; totalMs: number; totalCostUsd: number; stages: PipelineStage[] };
+}
+
+interface Issue {
+  id: string;                  // "iss_…"
+  category: CategoryId;
+  status: IssueStatus;
+  location: GeoPoint;          // mean of merged reports
+  severity: Severity;          // max over merged reports
+  reportCount: number;
+  priorityScore: number;       // 0..100, see below
+  priorityBreakdown: { severity: number; reports: number; category: number; age: number };
+  title: string;
+  description: string;
+  coverPhotoUrl: string;
+  fixPreviewUrl?: string;      // optional generated "after repair" image
+  reportIds: string[];
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt?: string;
+}
+
+interface SubmitReportResponse {
+  verdict: ReportVerdict;
+  report: Report;
+  issue: Issue | null;
+  message: string;             // friendly sentence for the citizen
+  pointsEarned: number;
+}
+
+interface Stats {
+  issues: Record<IssueStatus, number>;
+  reports: { total: number; accepted: number; merged: number; rejected: number };
+  byCategory: Partial<Record<CategoryId, number>>;
+  pipeline: { avgMs: number; p95Ms: number; totalCostUsd: number; avgCostUsd: number };
+}
+
+interface ReporterProfile {
+  reporterId: string;
+  points: number;
+  reportsSubmitted: number;
+  reportsAccepted: number;
+  reportsMerged: number;
+  issuesResolved: number;
+  badges: { id: string; label: string; emoji: string; description: string }[];
+}
+
+interface Health { ok: true; pipelineMode: 'fal' | 'mock'; models: Record<string, string> }
+```
+
+## Rules both sides rely on
+
+**Priority score (0–100)**, computed by the backend, explained by the dashboard:
+
+| Part     | Range | Formula                                       |
+| -------- | ----- | --------------------------------------------- |
+| severity | 0–50  | `(severity - 1) / 4 * 50`                     |
+| reports  | 0–25  | `min(25, log10(reportCount) * 25)`            |
+| category | 0–15  | `categoryWeight * 15`                         |
+| age      | 0–10  | `min(10, days open)`                          |
+
+**Points**: new issue +10, confirmed existing issue (merged) +5, rejected 0, bonus +20 when an issue
+you reported is resolved.
+
+## Example: `POST /api/reports` → 200 (merged)
+
+Copy this into fixtures while the backend is not ready.
+
+```json
+{
+  "verdict": "merged",
+  "message": "Thanks! 6 neighbours reported this too. You raised its priority.",
+  "pointsEarned": 5,
+  "report": {
+    "id": "rep_7f3a91c2d0",
+    "createdAt": "2026-11-28T14:05:12.000Z",
+    "reporterId": "dev_4b1e",
+    "photoUrl": "https://v3b.fal.media/files/example/pothole.jpg",
+    "location": { "lat": 41.0662, "lng": 29.0098 },
+    "verdict": "merged",
+    "analysis": {
+      "isValid": true,
+      "imageQuality": 0.86,
+      "category": "pothole",
+      "categoryConfidence": 0.94,
+      "severity": 4,
+      "severityRationale": "Deep pothole in the right lane, wide enough to damage a tyre.",
+      "description": "Large pothole in the right lane of a two-lane street."
+    },
+    "issueId": "iss_19c0a7e4b2",
+    "pipeline": {
+      "mode": "fal",
+      "totalMs": 2710,
+      "totalCostUsd": 0.0013,
+      "stages": [
+        { "stage": "upload", "ms": 420 },
+        { "stage": "analyze", "ms": 1480, "model": "google/gemini-2.5-flash", "costUsd": 0.0007, "note": "pothole, severity 4" },
+        { "stage": "dedupe", "ms": 790, "model": "google/gemini-2.5-flash", "costUsd": 0.0006, "note": "matched iss_19c0a7e4b2 (12 m)" },
+        { "stage": "priority", "ms": 1, "note": "78" }
+      ]
+    }
+  },
+  "issue": {
+    "id": "iss_19c0a7e4b2",
+    "category": "pothole",
+    "status": "open",
+    "location": { "lat": 41.06615, "lng": 29.00988 },
+    "severity": 4,
+    "reportCount": 7,
+    "priorityScore": 78,
+    "priorityBreakdown": { "severity": 37.5, "reports": 21.1, "category": 15, "age": 4.2 },
+    "title": "Pothole",
+    "description": "Large pothole in the right lane of a two-lane street.",
+    "coverPhotoUrl": "https://v3b.fal.media/files/example/pothole-first.jpg",
+    "reportIds": ["rep_01", "rep_02", "rep_03", "rep_04", "rep_05", "rep_06", "rep_7f3a91c2d0"],
+    "createdAt": "2026-11-24T09:12:00.000Z",
+    "updatedAt": "2026-11-28T14:05:12.000Z"
+  }
+}
+```
+
+## Example: rejected
+
+```json
+{
+  "verdict": "rejected",
+  "message": "We couldn't see a street problem in this photo. Try again closer, in daylight.",
+  "pointsEarned": 0,
+  "issue": null,
+  "report": {
+    "id": "rep_aa01b2c3d4",
+    "verdict": "rejected",
+    "issueId": null,
+    "analysis": {
+      "isValid": false,
+      "rejectReason": "not_infrastructure",
+      "imageQuality": 0.9,
+      "category": "other",
+      "categoryConfidence": 0.2,
+      "severity": 1,
+      "severityRationale": "",
+      "description": "A plate of food on a table."
+    },
+    "…": "other Report fields as above"
+  }
+}
+```

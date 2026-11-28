@@ -1,0 +1,9 @@
+# Who reviews what. Fill in GitHub usernames (see docs/TEAM.md), then uncomment.
+# Later rules win, so the specific folders come after the catch-all.
+#
+# *                    @person1 @person2 @person3
+# /backend/            @person1
+# /shared/             @person1 @person2 @person3
+# /docs/API_CONTRACT.md @person1 @person2 @person3
+# /dashboard/          @person2
+# /mobile/             @person3

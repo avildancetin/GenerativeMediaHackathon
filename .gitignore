@@ -1,0 +1,37 @@
+# dependencies
+node_modules/
+
+# secrets (only backend/.env.example is committed)
+.env
+.env.*
+!.env.example
+
+# build output
+dist/
+build/
+web-build/
+*.tsbuildinfo
+
+# backend local data (db file, uploaded photos)
+backend/data/
+
+# Expo (native folders are generated, see mobile/AGENTS.md)
+.expo/
+mobile/ios/
+mobile/android/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# python (if the backend owner goes with Python)
+__pycache__/
+.venv/
+
+# misc
+.DS_Store
+*.log
+.vscode/*
+!.vscode/extensions.json
+.idea/
