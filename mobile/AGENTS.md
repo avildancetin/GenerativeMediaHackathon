@@ -68,7 +68,8 @@ The app should feel like a **trustworthy public service**, not a game.
 
 - Ground `#F3F2EF`, ink `#141414`, hairline-separated lists, no card grids, no nested boxes.
 - **Report entry**: the camera button in the middle of the tab bar (`lib/start-report.ts`) → our own camera screen `app/report/camera.tsx` (expo-camera; no system
-  "Retake / Use Photo", no gallery) → location → details.
+  "Retake / Use Photo", no gallery; full-bleed preview with no aiming frame, the tray holds
+  "Yakınlaştır" (about 2×, for a problem across the road), the shutter and "Işık") → location → details.
 - **Glass** (`components/glass.tsx`, expo-glass-effect) only for controls floating over imagery (map, Home hero).
   Every floating capsule (Geri, Şimdi değil, status, step label, place chip) is liquid glass; only the
   camera screen's uses `solid`, because glass flips light/dark over the live camera image.

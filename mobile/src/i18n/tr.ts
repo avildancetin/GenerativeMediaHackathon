@@ -38,9 +38,9 @@ export const tr = {
   },
 
   camera: {
-    hint: 'Sorunu çerçevenin içine al',
     shoot: 'Fotoğraf çek',
     torch: 'Işık',
+    zoom: 'Yakınlaştır',
     close: 'Vazgeç',
     usePhoto: 'Fotoğrafı kullan',
     confirmQuestion: 'Sorun net görünüyor mu?',
