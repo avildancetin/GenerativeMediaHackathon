@@ -43,6 +43,14 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 The call is **synchronous**: it returns after the pipeline finishes (target < 4 s), so the app can show
 the verdict immediately. Slow optional steps (fix preview) run afterwards and update the issue later.
 
+## Language
+
+**All human-readable text is Turkish (tr-TR):** `analysis.description`, `analysis.severityRationale`,
+`issue.title`, `issue.description`, `message`, stage `note`s, badge labels, `{ error }` messages
+and the CSV export. **Ids and enum values stay English** (`pothole`, `in_progress`,
+`not_infrastructure`, …): they are keys, never shown to users. To display an enum, use the Turkish
+label tables in `shared/` (`CATEGORIES[].tr`, `STATUS_TR`, `SEVERITY_TR`, `REJECT_REASON_TR`).
+
 ## Enumerations
 
 ```ts
@@ -273,7 +281,7 @@ Copy this into fixtures while the backend is not ready.
 ```json
 {
   "verdict": "merged",
-  "message": "Thanks! 6 neighbours reported this too. You raised its priority.",
+  "message": "Teşekkürler! 6 komşunuz da bu sorunu bildirdi. Önceliğini artırdınız.",
   "pointsEarned": 5,
   "report": {
     "id": "rep_7f3a91c2d0",
@@ -288,8 +296,8 @@ Copy this into fixtures while the backend is not ready.
       "category": "pothole",
       "categoryConfidence": 0.94,
       "severity": 4,
-      "severityRationale": "Deep pothole in the right lane, wide enough to damage a tyre.",
-      "description": "Large pothole in the right lane of a two-lane street."
+      "severityRationale": "Sağ şeritte, lastiğe zarar verecek genişlikte derin bir çukur.",
+      "description": "İki şeritli caddenin sağ şeridinde büyük bir çukur."
     },
     "issueId": "iss_19c0a7e4b2",
     "pipeline": {
@@ -298,8 +306,8 @@ Copy this into fixtures while the backend is not ready.
       "totalCostUsd": 0.0013,
       "stages": [
         { "stage": "upload", "ms": 420 },
-        { "stage": "analyze", "ms": 1480, "model": "google/gemini-2.5-flash", "costUsd": 0.0007, "note": "pothole, severity 4" },
-        { "stage": "dedupe", "ms": 790, "model": "google/gemini-2.5-flash", "costUsd": 0.0006, "note": "matched iss_19c0a7e4b2 (12 m)" },
+        { "stage": "analyze", "ms": 1480, "model": "google/gemini-2.5-flash", "costUsd": 0.0007, "note": "Çukur, şiddet 4" },
+        { "stage": "dedupe", "ms": 790, "model": "google/gemini-2.5-flash", "costUsd": 0.0006, "note": "iss_19c0a7e4b2 ile eşleşti (12 m, güven 0.94): Aynı çukur, farklı açıdan." },
         { "stage": "priority", "ms": 1, "note": "78" }
       ]
     }
@@ -313,8 +321,8 @@ Copy this into fixtures while the backend is not ready.
     "reportCount": 7,
     "priorityScore": 78,
     "priorityBreakdown": { "severity": 37.5, "reports": 21.1, "category": 15, "age": 4.2 },
-    "title": "Pothole",
-    "description": "Large pothole in the right lane of a two-lane street.",
+    "title": "Çukur",
+    "description": "İki şeritli caddenin sağ şeridinde büyük bir çukur.",
     "coverPhotoUrl": "https://v3b.fal.media/files/example/pothole-first.jpg",
     "reportIds": ["rep_01", "rep_02", "rep_03", "rep_04", "rep_05", "rep_06", "rep_7f3a91c2d0"],
     "createdAt": "2026-11-24T09:12:00.000Z",
@@ -328,7 +336,7 @@ Copy this into fixtures while the backend is not ready.
 ```json
 {
   "verdict": "rejected",
-  "message": "We couldn't see a street problem in this photo. Try again closer, in daylight.",
+  "message": "Bu fotoğrafta bir sokak sorunu göremedik. Gün ışığında, daha yakından tekrar deneyin.",
   "pointsEarned": 0,
   "issue": null,
   "report": {
@@ -343,7 +351,7 @@ Copy this into fixtures while the backend is not ready.
       "categoryConfidence": 0.2,
       "severity": 1,
       "severityRationale": "",
-      "description": "A plate of food on a table."
+      "description": "Masada bir tabak yemek."
     },
     "…": "other Report fields as above"
   }

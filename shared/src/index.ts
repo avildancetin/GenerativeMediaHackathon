@@ -6,11 +6,11 @@
 export const CATEGORIES = [
   { id: 'pothole', en: 'Pothole', tr: 'Çukur', emoji: '🕳️', weight: 1.0 },
   { id: 'sidewalk', en: 'Broken sidewalk', tr: 'Bozuk kaldırım', emoji: '🧱', weight: 0.8 },
-  { id: 'drainage', en: 'Blocked drain', tr: 'Tıkalı rögar', emoji: '💧', weight: 0.9 },
+  { id: 'drainage', en: 'Blocked drain', tr: 'Tıkalı rögar / su birikintisi', emoji: '💧', weight: 0.9 },
   { id: 'streetlight', en: 'Broken streetlight', tr: 'Arızalı sokak lambası', emoji: '💡', weight: 0.7 },
   { id: 'road_sign', en: 'Damaged road sign', tr: 'Hasarlı trafik levhası', emoji: '🪧', weight: 0.8 },
   { id: 'fallen_tree', en: 'Fallen tree', tr: 'Devrilmiş ağaç', emoji: '🌳', weight: 0.9 },
-  { id: 'garbage', en: 'Illegal dumping', tr: 'Kaçak çöp', emoji: '🗑️', weight: 0.5 },
+  { id: 'garbage', en: 'Illegal dumping', tr: 'Çöp ve kaçak döküm', emoji: '🗑️', weight: 0.5 },
   { id: 'graffiti', en: 'Graffiti', tr: 'Grafiti', emoji: '🎨', weight: 0.3 },
   { id: 'other', en: 'Other problem', tr: 'Diğer sorun', emoji: '❓', weight: 0.4 },
 ] as const;
@@ -37,6 +37,42 @@ export const REJECT_REASONS = [
 export type RejectReason = (typeof REJECT_REASONS)[number];
 
 export type PipelineMode = 'fal' | 'mock';
+
+// ---------------------------------------------------------------- Turkish display labels
+// The API sends enum ids in English; show these to users. Same text the backend uses.
+
+export const STATUS_TR: Record<IssueStatus, string> = {
+  open: 'Açık',
+  in_progress: 'İşlemde',
+  resolved: 'Çözüldü',
+  dismissed: 'Geçersiz',
+};
+
+export const SEVERITY_TR: Record<Severity, string> = {
+  1: 'Kozmetik',
+  2: 'Küçük',
+  3: 'Orta',
+  4: 'Ciddi',
+  5: 'Acil tehlike',
+};
+
+export const VERDICT_TR: Record<ReportVerdict, string> = {
+  accepted: 'Kabul edildi',
+  merged: 'Birleştirildi',
+  rejected: 'Reddedildi',
+};
+
+export const REJECT_REASON_TR: Record<RejectReason, string> = {
+  not_infrastructure: 'Altyapı sorunu değil',
+  blurry: 'Bulanık veya karanlık',
+  unsafe_content: 'Uygunsuz içerik',
+  not_a_real_photo: 'Gerçek fotoğraf değil',
+  low_confidence: 'Emin olunamadı',
+};
+
+export const ROLE_TR = { citizen: 'Vatandaş', staff: 'Belediye personeli', admin: 'Yönetici' } as const;
+
+export const categoryLabelTr = (id: CategoryId) => CATEGORIES.find((c) => c.id === id)!.tr;
 
 // ---------------------------------------------------------------- objects
 
