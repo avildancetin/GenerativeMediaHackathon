@@ -2,7 +2,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -22,10 +22,10 @@ import { exitReportFlow, reportSession } from '@/lib/report-session';
  */
 export default function CameraScreen() {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const camera = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [shot, setShot] = useState<string | null>(null);
   const [focused, setFocused] = useState(true);
@@ -64,8 +64,6 @@ export default function CameraScreen() {
     router.push('/report/location');
   };
 
-  const frameW = width - Gutter * 2 - Space[2] * 2;
-
   if (Platform.OS !== 'web' && !permission) return <View style={styles.root} />;
 
   if (Platform.OS !== 'web' && permission && !permission.granted) {
@@ -98,24 +96,13 @@ export default function CameraScreen() {
           style={StyleSheet.absoluteFill}
           facing="back"
           enableTorch={torch && !shot}
+          zoom={zoomed ? ZOOM_IN : 0}
           active={focused && !shot}
           animateShutter
         />
       )}
 
       {shot ? <Image source={shot} style={StyleSheet.absoluteFill} contentFit="cover" transition={120} /> : null}
-
-      {/* Aiming frame: four corner marks, only while aiming. */}
-      {shot ? null : (
-        <View style={[styles.frameZone, { top: insets.top + HEADER_CLEAR }]} pointerEvents="none">
-          <View style={{ width: frameW, height: frameW * 1.2 }}>
-            <Corner style={styles.tl} />
-            <Corner style={[styles.tr, { transform: [{ rotate: '90deg' }] }]} />
-            <Corner style={[styles.br, { transform: [{ rotate: '180deg' }] }]} />
-            <Corner style={[styles.bl, { transform: [{ rotate: '270deg' }] }]} />
-          </View>
-        </View>
-      )}
 
       <TopBar top={insets.top} />
 
@@ -133,9 +120,21 @@ export default function CameraScreen() {
             </View>
           ) : (
             <View style={styles.shootRow}>
-              <AppText variant="sub" style={styles.hint} numberOfLines={2}>
-                {tr.camera.hint}
-              </AppText>
+              <View style={styles.sideStart}>
+                {Platform.OS === 'web' ? null : (
+                  <Pressable
+                    onPress={() => setZoomed((z) => !z)}
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: zoomed }}
+                    accessibilityLabel={tr.camera.zoom}
+                    style={[styles.toggle, zoomed && styles.toggleOn]}>
+                    <Icon name="zoom" size={16} color={zoomed ? Colors.onInk : Colors.ink} />
+                    <AppText variant="label" color={zoomed ? Colors.onInk : Colors.ink}>
+                      {tr.camera.zoom}
+                    </AppText>
+                  </Pressable>
+                )}
+              </View>
               <Pressable
                 onPress={
                   Platform.OS === 'web'
@@ -158,7 +157,7 @@ export default function CameraScreen() {
                     accessibilityRole="switch"
                     accessibilityState={{ checked: torch }}
                     accessibilityLabel={tr.camera.torch}
-                    style={[styles.torch, torch && styles.torchOn]}>
+                    style={[styles.toggle, torch && styles.toggleOn]}>
                     <Icon name={torch ? 'flashOn' : 'flashOff'} size={16} color={torch ? Colors.onInk : Colors.ink} />
                     <AppText variant="label" color={torch ? Colors.onInk : Colors.ink}>
                       {tr.camera.torch}
@@ -193,13 +192,11 @@ function TopBar({ top }: { top: number }) {
   );
 }
 
-function Corner({ style }: { style: object }) {
-  return <View style={[styles.corner, style]} />;
-}
-
-const CORNER = 34;
-/** The Vazgeç row above the aiming frame. */
-const HEADER_CLEAR = 60;
+/**
+ * Zoom for a problem across the road, so nobody has to step into traffic. expo-camera's zoom is 0..1
+ * over the lens's whole range; this is about 2× on current phones.
+ */
+const ZOOM_IN = 0.07;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
@@ -210,23 +207,16 @@ const styles = StyleSheet.create({
 
   capsule: { flexDirection: 'row', alignItems: 'center', gap: Space[1], height: 44, paddingHorizontal: Space[2], borderRadius: Radius.pill, overflow: 'hidden' },
 
-  frameZone: { position: 'absolute', left: 0, right: 0, bottom: 150, alignItems: 'center', justifyContent: 'center' },
-  corner: { position: 'absolute', width: CORNER, height: CORNER, borderTopWidth: 3, borderLeftWidth: 3, borderColor: '#fff', borderTopLeftRadius: 12 },
-  tl: { top: 0, left: 0 },
-  tr: { top: 0, right: 0 },
-  br: { bottom: 0, right: 0 },
-  bl: { bottom: 0, left: 0 },
-
   trayWrap: { position: 'absolute', left: Space[1.5], right: Space[1.5], bottom: 0 },
   tray: { borderRadius: Radius.hero + 4, overflow: 'hidden', paddingHorizontal: Space[2], paddingVertical: Space[2] },
   shootRow: { flexDirection: 'row', alignItems: 'center' },
-  hint: { flex: 1, paddingRight: Space[1] },
+  sideStart: { flex: 1, alignItems: 'flex-start' },
   side: { flex: 1, alignItems: 'flex-end' },
   shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
   shutterPressed: { transform: [{ scale: 0.94 }] },
   shutterCore: { width: 60, height: 60, borderRadius: 30, backgroundColor: Colors.action },
-  torch: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: Space[1.5], borderRadius: Radius.pill, backgroundColor: 'rgba(20,20,20,0.06)' },
-  torchOn: { backgroundColor: Colors.ink },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: Space[1.5], borderRadius: Radius.pill, backgroundColor: 'rgba(20,20,20,0.06)' },
+  toggleOn: { backgroundColor: Colors.ink },
 
   confirm: { gap: Space[1.5] },
   confirmRow: { flexDirection: 'row', gap: Space[1] },

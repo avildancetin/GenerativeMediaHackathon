@@ -12,6 +12,7 @@ const ICONS = {
   viewfinder: { ios: 'camera.viewfinder', android: 'center_focus_strong', web: 'center_focus_strong' },
   flashOn: { ios: 'bolt.fill', android: 'flash_on', web: 'flash_on' },
   flashOff: { ios: 'bolt.slash', android: 'flash_off', web: 'flash_off' },
+  zoom: { ios: 'plus.magnifyingglass', android: 'zoom_in', web: 'zoom_in' },
   location: { ios: 'location.fill', android: 'location_on', web: 'location_on' },
   locate: { ios: 'location.fill', android: 'my_location', web: 'my_location' },
   directions: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
