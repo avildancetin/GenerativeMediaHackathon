@@ -1,4 +1,5 @@
-import type { Health, Issue, IssueDetail, IssueStatus, Stats } from '../types/contract';
+import type { Health, Issue, IssueDetail, IssueStatus, Severity, Stats } from '../types/contract';
+import type { Audience, DepartmentAction, DepartmentId, DismissReason, IssueEvent, Notification } from '../types/proposed';
 
 // Data source selection (env vars, see .env.example):
 //   VITE_DATA_SOURCE = auto (default) | api | fixtures
@@ -19,7 +20,31 @@ export interface Api {
   getIssue(id: string): Promise<IssueDetail>;
   patchIssue(id: string, status: IssueStatus): Promise<Issue>;
   getStats(): Promise<Stats>;
+
+  /** Proposed staff overrides (see types/proposed.ts). */
+  supportsStaffOverrides: boolean;
+  /** Staff severity override; null reverts to the AI's value. */
+  setSeverity(id: string, severity: Severity | null): Promise<Issue>;
+  /** Dismiss with a reason. Without contract support only the status change is sent. */
+  dismissIssue(id: string, reason: DismissReason): Promise<Issue>;
+
+  /** Proposed department assignment (see types/proposed.ts). */
+  supportsAssignment: boolean;
+  /** Assign to a department (an open issue moves to in_progress); null unassigns. */
+  assignIssue(id: string, department: DepartmentId | null): Promise<Issue>;
+
+  /** Proposed department workflow and notifications (see types/proposed.ts). */
+  supportsDepartments: boolean;
+  /** Department user: resolve, or send back ("başka birimin alanı" / "onarılamadı"). */
+  departmentAction(id: string, action: DepartmentAction, note?: string): Promise<Issue>;
+  /** The caller's notifications. The real backend would take the audience from the auth token. */
+  listNotifications(audience: Audience): Promise<Notification[]>;
+  markNotificationsRead(audience: Audience, ids?: string[]): Promise<void>;
+  /** Staff and department actions on one issue, oldest first (empty until the backend has it). */
+  getIssueHistory(id: string): Promise<IssueEvent[]>;
 }
+
+const notInContract = () => Promise.reject(new Error('This action is not in the API contract yet'));
 
 async function request<T>(path: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
   const ctrl = new AbortController();
@@ -44,6 +69,18 @@ const httpApi: Api = {
   patchIssue: (id, status) =>
     request<Issue>(`/api/issues/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   getStats: () => request<Stats>('/api/stats'),
+  // Switch on (and call the endpoints in types/proposed.ts) once the contract PR lands.
+  supportsStaffOverrides: false,
+  setSeverity: notInContract,
+  // Contract only accepts { status } today, so the reason is not sent (see types/proposed.ts).
+  dismissIssue: (id) => httpApi.patchIssue(id, 'dismissed'),
+  supportsAssignment: false,
+  assignIssue: notInContract,
+  supportsDepartments: false,
+  departmentAction: notInContract,
+  listNotifications: async () => [],
+  markNotificationsRead: async () => {},
+  getIssueHistory: async () => [],
 };
 
 export async function connect(): Promise<{ api: Api; connection: Connection }> {
