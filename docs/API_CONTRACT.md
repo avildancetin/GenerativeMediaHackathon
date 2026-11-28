@@ -318,7 +318,7 @@ type ServerEvent =
 Query parameters (all optional):
 
 - `types=issue.updated,stats.updated`: only these event types (default: all).
-- `reporterId=dev_4b1e`: `report.created` only for this reporter's reports. Issue and stats events
+- `reporterId=usr_ab12cd34ef`: `report.created` only for this citizen's reports (their `user.id`). Issue and stats events
   stay public, because they power the public map.
 - `Last-Event-ID` header (browsers send it automatically on reconnect) or `?lastEventId=`: replays
   missed events from a short in-memory buffer (last 200). After a server restart, refetch over REST.
@@ -339,7 +339,7 @@ es.addEventListener('stats.updated', (e) => setStats(JSON.parse(e.data).stats));
 
 ```ts
 import EventSource from 'react-native-sse';
-const es = new EventSource(`${API}/api/events?reporterId=${deviceId}&types=report.created,issue.updated`);
+const es = new EventSource(`${API}/api/events?reporterId=${user.id}&types=report.created,issue.updated`);
 es.addEventListener('issue.updated' as any, (e: any) => upsertIssue(JSON.parse(e.data).issue));
 ```
 
