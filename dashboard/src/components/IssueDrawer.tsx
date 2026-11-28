@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowUpRight, ChevronDown, Pencil, RotateCcw, X } from 'lucide-react';
 import { PRIORITY_MAX, type Issue, type IssueDetail, type IssueStatus, type Report, type Severity } from '../types/contract';
-import { DISMISS_REASONS, type IssueEvent, type DepartmentAction, type DepartmentId, type DismissReason, type ProposedIssueFields } from '../types/proposed';
+import { DISMISS_REASONS, type DepartmentAction, type DepartmentId, type DismissReason, type ProposedIssueFields } from '../types/proposed';
 import {
   CATEGORY_LABELS,
   DISMISS_REASON_LABELS,
@@ -34,11 +34,10 @@ const ACTION_CLASS = {
   danger: `${secondaryButton} text-[#c4343a]`,
 };
 
-export function IssueDrawer({ api, issue: baseIssue, detail, history, error, onClose, onSetStatus, onSetSeverity, onDismiss, onAssign, department, onDepartmentAction }: {
+export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onSetStatus, onSetSeverity, onDismiss, onAssign, department, onDepartmentAction }: {
   api: Api;
   issue: Issue;
   detail: IssueDetail | null;
-  history: IssueEvent[];
   error: string | null;
   onClose: () => void;
   onSetStatus: (id: string, status: IssueStatus) => void;
@@ -182,13 +181,10 @@ export function IssueDrawer({ api, issue: baseIssue, detail, history, error, onC
           ) : (
             <p className="m-0 text-[12px] text-ink-3">{error ?? 'Yükleniyor…'}</p>
           )}
-          <p className="m-0 mt-3 rounded-xl bg-subtle px-3 py-2 text-[12px] text-ink-2">
-            {reports.length} birleştirilmiş fotoğrafın ortalaması. Personelin kararları AI'ın önüne geçer.
-          </p>
         </Section>
 
         <Section title="Zaman çizelgesi">
-          {detail ? <Timeline issue={issue} reports={reports} history={history} /> : <p className="m-0 text-[12px] text-ink-3">{error ?? 'Yükleniyor…'}</p>}
+          {detail ? <Timeline issue={detail.issue} reports={reports} /> : <p className="m-0 text-[12px] text-ink-3">{error ?? 'Yükleniyor…'}</p>}
         </Section>
 
         {reports.length > 0 && (

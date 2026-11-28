@@ -14,9 +14,11 @@ import {
   type Stats,
 } from '../types/contract';
 import { placeholderPhoto } from '../lib/placeholder';
+import * as accounts from './accounts';
+import type { CreateUserRequest, UpdateUserRequest } from '../types/contract';
 import { CATEGORY_LABELS } from '../lib/labels';
 import { exampleIssue, exampleReport } from './contractExample';
-import { DISMISS_REASONS, type Audience, type DepartmentAction, type DepartmentId, type DismissReason, type IssueEvent, type IssueEventKind, type Notification, type NotificationKind, type ProposedIssueFields } from '../types/proposed';
+import { DISMISS_REASONS, type Audience, type DepartmentAction, type DepartmentId, type DismissReason, type IssueActivity, type IssueActivityKind, type Notification, type NotificationKind, type ProposedIssueFields } from '../types/proposed';
 import { DEPARTMENT_IDS, DEPARTMENT_LABELS, suggestDepartment } from '../lib/departments';
 
 // Neighbourhood centres around the contract example (Şişli / Beşiktaş, Istanbul).
@@ -100,19 +102,32 @@ const newId = (prefix: string) => `${prefix}_${(0x1a2b3c + ++idCounter * 7919).t
 
 const issues = new Map<string, Issue & ProposedIssueFields>();
 const reports = new Map<string, Report>();
-const notifications: Notification[] = [];
-const events: IssueEvent[] = [];
+/** Fixture-only: the backend derives notifications from issue activity per caller. */
+type FixtureNotification = Notification & { audience: Audience };
+const notifications: FixtureNotification[] = [];
+
+const actorOf = (actor: Audience) =>
+  actor === 'admin' ? { id: 'usr_demo_admin', displayName: 'Belediye Koordinatörü' } : { id: `usr_demo_${actor}`, displayName: DEPARTMENT_LABELS[actor] };
 
 /** Contract statusHistory entry, attributed to the demo coordinator or a department. */
 function changeStatus(issue: Issue, to: IssueStatus, actor: Audience | null, at = new Date().toISOString()) {
   if (issue.status === to) return;
-  const by = !actor ? null : actor === 'admin' ? { id: 'usr_demo_admin', displayName: 'Belediye Koordinatörü' } : { id: `usr_demo_${actor}`, displayName: DEPARTMENT_LABELS[actor] };
+  const by = actor ? actorOf(actor) : null;
   issue.statusHistory.push({ from: issue.status, to, at, by });
   issue.status = to;
 }
 
-function record(issue: Issue, kind: IssueEventKind, actor: Audience, extra: Partial<IssueEvent> = {}) {
-  events.push({ id: newId('evt'), issueId: issue.id, at: new Date().toISOString(), kind, actor, ...extra });
+/** Contract issue.activity entry (docs/API_CONTRACT.md "Departments"). */
+function record(issue: Issue, kind: IssueActivityKind, actor: Audience, extra: Partial<IssueActivity> = {}) {
+  const entry: IssueActivity = {
+    id: newId('act'),
+    at: new Date().toISOString(),
+    kind,
+    by: actorOf(actor),
+    ...(actor !== 'admin' ? { actorDepartment: actor } : {}),
+    ...extra,
+  };
+  issue.activity = [...(issue.activity ?? []), entry];
 }
 
 function notify(audience: Audience, kind: NotificationKind, issue: Issue, department: DepartmentId, opts: { note?: string; at?: string; read?: boolean } = {}) {
@@ -310,7 +325,7 @@ function seed() {
   returnSeed('pothole', 'fen_isleri', 'other_department', 'Çukur İSKİ kazısından kalmış, onarım İSKİ’nin sorumluluğunda.', 3);
   returnSeed('sidewalk', 'fen_isleri', 'cannot_repair', 'Altından doğalgaz hattı geçiyor; İGDAŞ çalışması bitmeden onarılamıyor.', 26);
   notifications.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-  events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  for (const issue of issues.values()) issue.activity?.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   for (let i = 0; i < 24; i++) addRejected(now - r() * 30 * 86_400_000);
 }
 seed();
@@ -421,11 +436,20 @@ export const fixtureApi = {
     notify('admin', action === 'resolve' ? 'resolved' : action, issue, department, { note: note || undefined });
     return clone(issue);
   },
-  async getIssueHistory(id: string): Promise<IssueEvent[]> {
-    return clone(events.filter((e) => e.issueId === id));
+  async listUsers() {
+    return accounts.listUsers();
+  },
+  async createUser(req: CreateUserRequest) {
+    return accounts.createUser(req);
+  },
+  async updateUser(id: string, req: UpdateUserRequest) {
+    return accounts.updateUser(id, req);
+  },
+  async resetPassword(id: string, newPassword: string) {
+    accounts.resetPassword(id, newPassword);
   },
   async listNotifications(audience: Audience): Promise<Notification[]> {
-    return clone(notifications.filter((n) => n.audience === audience).reverse());
+    return clone(notifications.filter((n) => n.audience === audience).reverse().map(({ audience: _a, ...n }) => n));
   },
   async markNotificationsRead(audience: Audience, ids?: string[]): Promise<void> {
     for (const n of notifications) if (n.audience === audience && (!ids || ids.includes(n.id))) n.read = true;

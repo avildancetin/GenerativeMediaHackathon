@@ -8,7 +8,8 @@ import { DRAWER_WIDTH, IssueDrawer } from './components/IssueDrawer';
 import { applyFilters, DEFAULT_FILTERS, sortIssues, type FilterState, type Sort } from './lib/filters';
 import { CATEGORY_IDS, type Issue } from './types/contract';
 import { LoginScreen } from './components/LoginScreen';
-import { departmentOf, loadSession, signOut, type Session } from './auth/session';
+import { canManageAccounts, departmentOf, loadSession, signOut, type Session } from './auth/session';
+import { AccountsPanel } from './components/AccountsPanel';
 import { setUnauthorizedHandler } from './api/client';
 import { DEPARTMENT_LABELS, suggestFor } from './lib/departments';
 import type { DepartmentId, ProposedIssueFields } from './types/proposed';
@@ -69,10 +70,11 @@ function Console({ session, onSignOut, onNeedsBackendLogin }: { session: Session
   const admin = department === null;
   const listWidth = admin ? LIST_WIDTH : 640;
   const {
-    api, connection, issues, stats, error, lastUpdated, freshIds, notifications,
+    api, connection, live, issues, stats, error, lastUpdated, freshIds, notifications,
     setStatus, setSeverity, dismiss, assign, assignMany, departmentAction, markRead,
   } = useDashboard(department ?? 'admin');
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
+  const [accountsOpen, setAccountsOpen] = useState(false);
 
   // A demo (fixture) session cannot act on the real backend: it has no token. Ask for a real login.
   useEffect(() => {
@@ -157,7 +159,10 @@ function Console({ session, onSignOut, onNeedsBackendLogin }: { session: Session
         notifications={notifications}
         onMarkRead={markRead}
         onOpenIssue={open}
+        live={live}
+        onOpenAccounts={canManageAccounts(session) ? () => setAccountsOpen(true) : undefined}
       />
+      {accountsOpen && api && <AccountsPanel api={api} currentEmail={session.email} onClose={() => setAccountsOpen(false)} />}
 
       <main className="relative min-w-0 flex-1">
         <IssueMap issues={visible} selectedId={selectedId} hoveredId={hoveredId} insets={insets} onSelect={open} />
@@ -197,7 +202,6 @@ function Console({ session, onSignOut, onNeedsBackendLogin }: { session: Session
             key={selected.id}
             issue={selected}
             detail={detail}
-            history={detail?.history ?? []}
             error={detailError}
             onClose={() => setDrawerOpen(false)}
             onSetStatus={setStatus}

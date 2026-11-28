@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Activity, Bell, CircleCheck, Inbox, Keyboard, LayoutList, LogOut, MapPinned, SlidersHorizontal, Undo2, UserMinus, UserRound, Wrench } from 'lucide-react';
+import { Activity, Bell, CircleCheck, Inbox, Keyboard, LayoutList, LogOut, MapPinned, SlidersHorizontal, Undo2, UserMinus, UserRound, UsersRound, Wrench } from 'lucide-react';
 import { API_URL, type Connection } from '../api/client';
 import { ROLE_TR, type Stats } from '../types/contract';
 import { initials, type Session } from '../auth/session';
@@ -12,7 +12,7 @@ import { Kbd, SectionLabel } from './badges';
 type PopoverId = 'notifications' | 'system' | 'keys' | 'profile';
 
 /** Slim icon rail on the left: panel toggles on top, system status, help and profile below. */
-export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, onToggleFilters, stats, connection, error, lastUpdated, session, onSignOut, notifications, onMarkRead, onOpenIssue }: {
+export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, onToggleFilters, stats, connection, error, lastUpdated, session, onSignOut, notifications, onMarkRead, onOpenIssue, live, onOpenAccounts }: {
   listOpen: boolean;
   filtersOpen: boolean;
   activeFilters: number;
@@ -27,6 +27,10 @@ export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, o
   notifications: Notification[];
   onMarkRead: (ids?: string[]) => void;
   onOpenIssue: (id: string) => void;
+  /** Connected to GET /api/events. */
+  live: boolean;
+  /** Admin only: opens account management. */
+  onOpenAccounts?: () => void;
 }) {
   const [popover, setPopover] = useState<PopoverId | null>(null);
   const root = useRef<HTMLElement>(null);
@@ -54,7 +58,7 @@ export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, o
   const admin = session.role.kind === 'admin';
   const unread = notifications.filter((n) => !n.read).length;
   const mode = connection?.mode ?? null;
-  const statusDot = error ? 'var(--color-red)' : mode === 'api' ? 'var(--color-green)' : 'var(--color-amber)';
+  const statusDot = error ? 'var(--color-red)' : mode === 'api' && live ? 'var(--color-green)' : 'var(--color-amber)';
 
   return (
     <nav ref={root} className="relative z-[1100] flex w-[64px] shrink-0 flex-col items-center gap-1.5 border-r border-line bg-surface py-3" aria-label="Ana menü">
@@ -89,6 +93,12 @@ export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, o
         )}
       </div>
 
+      {onOpenAccounts && (
+        <RailButton label="Hesap yönetimi" active={false} onClick={onOpenAccounts}>
+          <UsersRound size={19} />
+        </RailButton>
+      )}
+
       {admin && (
         <div className="relative">
           <RailButton label="Sistem durumu" active={popover === 'system'} onClick={() => toggle('system')} dot={statusDot}>
@@ -96,7 +106,7 @@ export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, o
           </RailButton>
           {popover === 'system' && (
             <Popover title="Sistem durumu">
-              <SystemStatus stats={stats} connection={connection} error={error} lastUpdated={lastUpdated} />
+              <SystemStatus stats={stats} connection={connection} error={error} lastUpdated={lastUpdated} live={live} />
             </Popover>
           )}
         </div>
@@ -140,7 +150,7 @@ export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, o
                 <span className="block truncate font-semibold">{session.name}</span>
                 <span className="block truncate text-[12px] text-ink-3">{session.email}</span>
                 <span className="mt-1 inline-block rounded-full bg-hover px-2 py-px text-[11px] font-medium text-ink-2">
-                  {session.backendRole ? `${ROLE_TR[session.backendRole]} · sunucu hesabı` : admin ? 'Koordinatör · tüm birimler' : 'Birim hesabı'}
+                  {admin ? ROLE_TR[session.userRole] : 'Birim hesabı'}{session.token ? '' : ' · çevrimdışı demo'}
                 </span>
               </span>
             </div>
@@ -203,18 +213,19 @@ function Shortcut({ keys, children }: { keys: string[]; children: ReactNode }) {
   );
 }
 
-function SystemStatus({ stats, connection, error, lastUpdated }: {
+function SystemStatus({ stats, connection, error, lastUpdated, live }: {
   stats: Stats | null;
   connection: Connection | null;
   error: string | null;
   lastUpdated: number | null;
+  live: boolean;
 }) {
   const mode = connection?.mode ?? null;
   const p = stats?.pipeline;
   const label = !mode
     ? 'Bağlanıyor…'
     : mode === 'api'
-      ? `Canlı API · ${connection?.health?.pipelineMode === 'fal' ? 'fal hattı' : 'mock hat'}`
+      ? `${live ? 'Canlı bağlantı' : 'API · canlı akış bekleniyor'} · ${connection?.health?.pipelineMode === 'fal' ? 'fal hattı' : 'mock hat'}`
       : 'Test verisi · backend kapalı';
 
   return (
