@@ -445,6 +445,108 @@ if (config.mode === 'mock') {
   check('POST /api/transcribe → Turkish text', said.status === 200 && typeof said.body.text === 'string' && said.body.text.length > 0, said.body);
 }
 
+// ---- departments: assignment, department actions, overrides, notifications (contract "Departments")
+{
+  check('health lists the departments feature', Array.isArray(health.body.features) && health.body.features.includes('departments'), health.body);
+  const boss = await json('/api/admin/users', 'POST', { email: 'boss@smoke.test', password: 'boss-pass-1', displayName: 'Boss', role: 'coordinator' }, adminToken);
+  const bossToken: string = (await json('/api/auth/login', 'POST', { email: 'boss@smoke.test', password: 'boss-pass-1' })).body.token;
+  check('department only for staff → 400', (await json('/api/admin/users', 'POST', { email: 'k9@smoke.test', password: 'koord-pass-9', role: 'coordinator', department: 'iski' }, adminToken)).status === 400);
+  check('unknown department → 400', (await json('/api/admin/users', 'POST', { email: 'x9@smoke.test', password: 'staff-pass-9', role: 'staff', department: 'polis' }, bossToken)).status === 400);
+  const fen = await json('/api/admin/users', 'POST', { email: 'fen@smoke.test', password: 'fen-pass-1', displayName: 'Fen İşleri', role: 'staff', department: 'fen_isleri' }, bossToken);
+  check('coordinator creates a department account', fen.status === 201 && fen.body.user.department === 'fen_isleri' && fen.body.user.role === 'staff', fen.body);
+  const fenLogin = await json('/api/auth/login', 'POST', { email: 'fen@smoke.test', password: 'fen-pass-1' });
+  check('  login returns user.department', fenLogin.body.user?.department === 'fen_isleri', fenLogin.body.user);
+  const fenToken: string = fenLogin.body.token;
+  const iski = await json('/api/admin/users', 'POST', { email: 'iski@smoke.test', password: 'iski-pass-1', displayName: 'İSKİ', role: 'staff' }, adminToken);
+  const iskiToken0: string = (await json('/api/auth/login', 'POST', { email: 'iski@smoke.test', password: 'iski-pass-1' })).body.token;
+  const setDept = await json(`/api/admin/users/${iski.body.user.id}`, 'PATCH', { department: 'iski' }, bossToken);
+  check('PATCH user department (coordinator, staff target)', setDept.status === 200 && setDept.body.user.department === 'iski', setDept.body);
+  check('  department change logs the user out', (await json('/api/auth/me', 'GET', undefined, iskiToken0)).status === 401);
+  check('  department on a coordinator → 400', (await json(`/api/admin/users/${boss.body.user.id}`, 'PATCH', { department: 'iski' }, adminToken)).status === 400);
+  const iskiToken: string = (await json('/api/auth/login', 'POST', { email: 'iski@smoke.test', password: 'iski-pass-1' })).body.token;
+
+  const feed = listen('/api/events?types=issue.updated');
+  await new Promise((r) => setTimeout(r, 50));
+  const rep = await submit({ lat: '40.95', lng: '29.20', note: 'çukur' }, C.token);
+  const issueId: string = rep.body.issue.id;
+  check('department account cannot PATCH → 403', (await json(`/api/issues/${issueId}`, 'PATCH', { status: 'resolved' }, fenToken)).status === 403);
+  check('PATCH bad assignedTo → 400', (await json(`/api/issues/${issueId}`, 'PATCH', { assignedTo: 'polis' }, bossToken)).status === 400);
+  check('PATCH empty body → 400', (await json(`/api/issues/${issueId}`, 'PATCH', {}, bossToken)).status === 400);
+  const outboxBefore = outbox.length;
+  const assigned = await json(`/api/issues/${issueId}`, 'PATCH', { assignedTo: 'fen_isleri' }, bossToken);
+  const a = assigned.body;
+  check('assign as coordinator → in_progress', assigned.status === 200 && a.assignedTo === 'fen_isleri' && !!a.assignedAt && a.status === 'in_progress', a);
+  check('  statusHistory entry by the coordinator', a.statusHistory.at(-1)?.to === 'in_progress' && a.statusHistory.at(-1)?.by?.id === boss.body.user.id, a.statusHistory);
+  check('  activity assigned', a.activity?.length === 1 && a.activity[0].kind === 'assigned' && a.activity[0].department === 'fen_isleri' && a.activity[0].id.startsWith('act_'), a.activity);
+  await settle(outboxBefore + 1);
+  check('  citizen push for in_progress', outbox.length === outboxBefore + 1 && outbox.at(-1)?.data.status === 'in_progress', outbox.slice(outboxBefore));
+  const again = await json(`/api/issues/${issueId}`, 'PATCH', { assignedTo: 'fen_isleri' }, bossToken);
+  check('  same department again → no-op', again.body.activity.length === 1 && again.body.statusHistory.length === a.statusHistory.length);
+
+  const fenNotes = await json('/api/notifications', 'GET', undefined, fenToken);
+  const fenNote = fenNotes.body.notifications?.find((n: any) => n.issueId === issueId);
+  check('department sees an assigned notification', fenNotes.status === 200 && fenNote?.kind === 'assigned' && fenNote?.department === 'fen_isleri' && fenNote?.read === false && !!fenNote?.issueTitle, fenNotes.body);
+  check('  other department does not', !(await json('/api/notifications', 'GET', undefined, iskiToken)).body.notifications.some((n: any) => n.issueId === issueId));
+  check('notifications need a dashboard login', (await json('/api/notifications', 'GET')).status === 401 && (await json('/api/notifications', 'GET', undefined, C.token)).status === 403);
+
+  check('department-action by another department → 409', (await json(`/api/issues/${issueId}/department-action`, 'POST', { action: 'resolve' }, iskiToken)).status === 409);
+  check('department-action by a coordinator → 403', (await json(`/api/issues/${issueId}/department-action`, 'POST', { action: 'resolve' }, bossToken)).status === 403);
+  check('department-action bad action → 400', (await json(`/api/issues/${issueId}/department-action`, 'POST', { action: 'nope' }, fenToken)).status === 400);
+  check('cannot_repair without note → 400', (await json(`/api/issues/${issueId}/department-action`, 'POST', { action: 'cannot_repair', note: '  ' }, fenToken)).status === 400);
+  const back = await json(`/api/issues/${issueId}/department-action`, 'POST', { action: 'cannot_repair', note: ' Doğalgaz hattı var. ' }, fenToken);
+  const b = back.body;
+  check('cannot_repair → open, unassigned, returned set', back.status === 200 && b.status === 'open' && !b.assignedTo && !b.assignedAt &&
+    b.returned?.reason === 'cannot_repair' && b.returned?.department === 'fen_isleri' && b.returned?.note === 'Doğalgaz hattı var.', b);
+  check('  activity cannot_repair with actorDepartment', b.activity.at(-1)?.kind === 'cannot_repair' && b.activity.at(-1)?.actorDepartment === 'fen_isleri' && b.activity.at(-1)?.by?.id === fen.body.user.id, b.activity);
+  const bossNotes = await json('/api/notifications', 'GET', undefined, bossToken);
+  const bossNote = bossNotes.body.notifications?.find((n: any) => n.issueId === issueId);
+  check('coordinator gets the cannot_repair notification', bossNote?.kind === 'cannot_repair' && bossNote?.note === 'Doğalgaz hattı var.' && bossNote?.read === false, bossNotes.body);
+  check('mark one read', (await json('/api/notifications/read', 'POST', { ids: [bossNote?.id] }, bossToken)).body.ok === true &&
+    (await json('/api/notifications', 'GET', undefined, bossToken)).body.notifications.find((n: any) => n.id === bossNote?.id)?.read === true);
+  check('mark read bad ids → 400', (await json('/api/notifications/read', 'POST', { ids: 'all' }, fenToken)).status === 400);
+  await json('/api/notifications/read', 'POST', {}, fenToken);
+  check('mark all read', (await json('/api/notifications', 'GET', undefined, fenToken)).body.notifications.every((n: any) => n.read), undefined);
+  check('  read state is per user', (await json('/api/notifications', 'GET', undefined, adminToken)).body.notifications.find((n: any) => n.id === bossNote?.id)?.read === false);
+
+  // Reassign to İSKİ (returned stays), İSKİ resolves.
+  const re = await json(`/api/issues/${issueId}`, 'PATCH', { assignedTo: 'iski' }, bossToken);
+  check('reassign keeps returned', re.body.assignedTo === 'iski' && re.body.status === 'in_progress' && re.body.returned?.reason === 'cannot_repair', re.body);
+  const moved = await json(`/api/issues/${re.body.id}`, 'PATCH', { assignedTo: 'fen_isleri' }, bossToken);
+  check('  move between departments → fromDepartment', moved.body.activity.at(-1)?.fromDepartment === 'iski', moved.body.activity.at(-1));
+  const iskiNotes = (await json('/api/notifications', 'GET', undefined, iskiToken)).body.notifications.filter((n: any) => n.issueId === issueId);
+  check('  old department gets unassigned', iskiNotes.some((n: any) => n.kind === 'unassigned' && n.id.endsWith(':from')), iskiNotes);
+  await json(`/api/issues/${issueId}`, 'PATCH', { assignedTo: 'iski' }, bossToken);
+  const resolved = await json(`/api/issues/${issueId}/department-action`, 'POST', { action: 'resolve' }, iskiToken);
+  check('department resolves → resolved, stays assigned', resolved.status === 200 && resolved.body.status === 'resolved' && !!resolved.body.resolvedAt && resolved.body.assignedTo === 'iski', resolved.body);
+  check('  coordinator gets resolved notification', (await json('/api/notifications', 'GET', undefined, bossToken)).body.notifications.some((n: any) => n.issueId === issueId && n.kind === 'resolved' && n.department === 'iski'));
+
+  // Severity override + revert.
+  const sevBefore: number = resolved.body.severity;
+  const newSev = sevBefore === 1 ? 2 : 1;
+  check('severity out of range → 400', (await json(`/api/issues/${issueId}`, 'PATCH', { severity: 7 }, bossToken)).status === 400);
+  const sev = await json(`/api/issues/${issueId}`, 'PATCH', { severity: newSev }, bossToken);
+  check('severity override keeps aiSeverity', sev.body.severity === newSev && sev.body.aiSeverity === sevBefore && sev.body.priorityScore !== resolved.body.priorityScore, sev.body);
+  check('  activity severity_changed', sev.body.activity.at(-1)?.kind === 'severity_changed' && sev.body.activity.at(-1)?.severityFrom === sevBefore && sev.body.activity.at(-1)?.severityTo === newSev);
+  const rev = await json(`/api/issues/${issueId}`, 'PATCH', { severity: null }, bossToken);
+  check('severity null → back to the AI value', rev.body.severity === sevBefore && rev.body.aiSeverity === undefined, rev.body);
+
+  // Dismiss with reason; reopening clears it.
+  check('dismissReason without dismissed → 400', (await json(`/api/issues/${issueId}`, 'PATCH', { status: 'open', dismissReason: 'already_fixed' }, bossToken)).status === 400);
+  check('bad dismissReason → 400', (await json(`/api/issues/${issueId}`, 'PATCH', { status: 'dismissed', dismissReason: 'meh' }, bossToken)).status === 400);
+  const dis = await json(`/api/issues/${issueId}`, 'PATCH', { status: 'dismissed', dismissReason: 'private_property' }, staffToken);
+  check('dismiss with reason', dis.body.status === 'dismissed' && dis.body.dismissReason === 'private_property' &&
+    dis.body.activity.at(-1)?.kind === 'dismissed' && dis.body.activity.at(-1)?.dismissReason === 'private_property', dis.body);
+  const reopen = await json(`/api/issues/${issueId}`, 'PATCH', { status: 'open' }, staffToken);
+  check('  reopen clears dismissReason, activity reopened', reopen.body.dismissReason === undefined && reopen.body.activity.at(-1)?.kind === 'reopened', reopen.body);
+  const un = await json(`/api/issues/${issueId}`, 'PATCH', { assignedTo: null }, bossToken);
+  check('unassign → activity unassigned', !un.body.assignedTo && un.body.activity.at(-1)?.kind === 'unassigned' && un.body.activity.at(-1)?.department === 'iski', un.body.activity?.at(-1));
+
+  await new Promise((r) => setTimeout(r, 50));
+  const ch = feed.got.filter((x) => x.event === 'issue.updated' && x.data.issue.id === issueId).map((x) => x.data.change).filter((c: string) => c !== 'photo_ready');
+  check('SSE: assignment / severity / status changes', ch.includes('assignment') && ch.includes('severity') && ch.filter((c: string) => c === 'status').length >= 3, ch);
+  feed.close();
+}
+
 const photo = await app.request(new URL(firstNow.body.photoUrl).pathname);
 if (config.mode === 'mock') check('mock photo served from /uploads', photo.status === 200);
 check('path traversal blocked', (await app.request('/uploads/..%2F..%2Fpackage.json')).status === 404);

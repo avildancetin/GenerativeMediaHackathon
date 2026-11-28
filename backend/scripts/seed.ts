@@ -10,11 +10,18 @@ import { UPLOADS_DIR } from '../src/pipeline/mock.ts';
 import { computePriority, newId } from '../src/rules.ts';
 import { store, type StoredUser } from '../src/store.ts';
 import {
+  CATEGORY_DEPARTMENT,
   CATEGORY_IDS,
+  DEPARTMENT_IDS,
+  DEPARTMENTS,
+  departmentLabelTr,
   type CategoryId,
+  type DepartmentId,
   type Issue,
+  type IssueActivity,
   type IssueStatus,
   type Report,
+  type ReturnReason,
   type Severity,
 } from '../src/types.ts';
 
@@ -93,6 +100,9 @@ const MIX: CategoryId[] = [
   ...Array(8).fill('pothole'), ...Array(5).fill('sidewalk'), ...Array(3).fill('drainage'),
   ...Array(3).fill('streetlight'), ...Array(3).fill('road_sign'), ...Array(2).fill('fallen_tree'),
   ...Array(3).fill('garbage'), ...Array(5).fill('public_property'), 'other',
+  // Added with departments (appended so the earlier issues keep their places): open garbage issues
+  // that applyDepartmentWorkflow() assigns to Temizlik İşleri.
+  'garbage', 'garbage',
 ];
 const STATUS_MIX: IssueStatus[] = [
   ...Array(18).fill('open'), ...Array(6).fill('in_progress'), ...Array(5).fill('resolved'), 'dismissed',
@@ -100,11 +110,22 @@ const STATUS_MIX: IssueStatus[] = [
 // Demo accounts. Local demo only: the staff password is printed below and must never be used in a
 // real deployment. Staff/admin log in with email + password; citizens by phone (code = devCode).
 const DEMO_PASSWORD = process.env.SEED_PASSWORD ?? 'demo12345';
-type SeedAccount = { id: string; email: string; phone?: string; displayName: string; role: StoredUser['role'] };
+type SeedAccount = { id: string; email: string; phone?: string; displayName: string; role: StoredUser['role']; department?: DepartmentId };
+/** Department accounts ("birim hesapları"): staff with a department, one per department. */
+const DEPARTMENT_EMAIL: Record<DepartmentId, string> = {
+  iski: 'iski@demo.city',
+  fen_isleri: 'fen@demo.city',
+  destek_hizmetleri: 'destek@demo.city',
+  trafik: 'trafik@demo.city',
+  park_bahce: 'park@demo.city',
+  temizlik: 'temizlik@demo.city',
+};
+const deptUserId = (d: DepartmentId) => `usr_demo_dept_${d}`;
 const ACCOUNTS: SeedAccount[] = [
   { id: 'usr_demo_admin', email: 'admin@demo.city', displayName: 'Demo Yönetici', role: 'admin' },
   { id: 'usr_demo_coordinator', email: 'koordinator@demo.city', displayName: 'Demo Koordinatör', role: 'coordinator' },
   { id: 'usr_demo_staff', email: 'staff@demo.city', displayName: 'Yol Bakım Ekibi (demo)', role: 'staff' },
+  ...DEPARTMENTS.map((d) => ({ id: deptUserId(d.id), email: DEPARTMENT_EMAIL[d.id], displayName: d.tr, role: 'staff' as const, department: d.id })),
   ...['Ayşe', 'Mehmet', 'Zeynep', 'Can', 'Elif', 'Emre'].map((name, k) => ({
     id: `usr_demo_${name.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}`,
     email: '',
@@ -114,7 +135,102 @@ const ACCOUNTS: SeedAccount[] = [
   })),
 ];
 const STAFF = { id: 'usr_demo_staff', displayName: 'Yol Bakım Ekibi (demo)' };
+const COORDINATOR = { id: 'usr_demo_coordinator', displayName: 'Demo Koordinatör' };
+const deptActor = (d: DepartmentId) => ({ id: deptUserId(d), displayName: departmentLabelTr(d) });
 const REPORTERS = ACCOUNTS.filter((a) => a.role === 'citizen').map((a) => a.id);
+
+/**
+ * Makes the seeded issues show the department workflow (contract "Departments"):
+ * - started issues were assigned by the coordinator to the suggested department, resolved ones
+ *   were resolved by that department; the dismissed one has a reason;
+ * - every department has at least two issues in progress (open issues are assigned if needed);
+ * - two open potholes were sent back by Fen İşleri (other_department, cannot_repair).
+ * Timestamps stay ordered and in the past. Mutates `issues`.
+ */
+function applyDepartmentWorkflow(issues: Issue[], now: number) {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const act = (at: string, kind: IssueActivity['kind'], by: IssueActivity['by'], extra: Partial<IssueActivity> = {}): IssueActivity => ({
+    id: newId('act'),
+    at,
+    kind,
+    by,
+    ...extra,
+  });
+  const touch = (i: Issue, at: string) => {
+    if (at > i.updatedAt) i.updatedAt = at;
+  };
+  /** A point in the issue's life: createdAt + share × (now − createdAt). */
+  const lifeAt = (i: Issue, share: number) => {
+    const created = new Date(i.createdAt).getTime();
+    return iso(created + Math.floor((now - 60_000 - created) * share));
+  };
+
+  // 1. Issues the loop above already started (by STAFF) get the department story.
+  for (const issue of issues) {
+    const start = issue.statusHistory.find((h) => h.to === 'in_progress');
+    if (!start) continue;
+    start.by = COORDINATOR;
+    const end = issue.statusHistory.at(-1)!;
+    if (issue.status === 'dismissed') {
+      end.by = COORDINATOR;
+      issue.dismissReason = 'already_fixed';
+      issue.activity = [act(start.at, 'started', COORDINATOR), act(end.at, 'dismissed', COORDINATOR, { dismissReason: 'already_fixed' })];
+      continue;
+    }
+    const d = CATEGORY_DEPARTMENT[issue.category] ?? 'fen_isleri';
+    issue.assignedTo = d;
+    issue.assignedAt = start.at;
+    issue.activity = [act(start.at, 'assigned', COORDINATOR, { department: d })];
+    if (issue.status === 'resolved') {
+      end.by = deptActor(d);
+      issue.activity.push(act(end.at, 'resolved', deptActor(d), { actorDepartment: d }));
+    }
+    touch(issue, end.at);
+  }
+
+  // 2. Two open potholes are kept aside for the send-back examples.
+  const openPotholes = issues.filter((i) => i.status === 'open' && i.category === 'pothole');
+  const sentBack = openPotholes.slice(-2);
+
+  // 3. At least two issues in progress per department.
+  for (const d of DEPARTMENT_IDS) {
+    let have = issues.filter((i) => i.status === 'in_progress' && i.assignedTo === d).length;
+    for (const issue of issues) {
+      if (have >= 2) break;
+      if (issue.status !== 'open' || sentBack.includes(issue) || CATEGORY_DEPARTMENT[issue.category] !== d) continue;
+      const at = lifeAt(issue, 0.4);
+      issue.status = 'in_progress';
+      issue.statusHistory.push({ from: 'open', to: 'in_progress', at, by: COORDINATOR });
+      issue.assignedTo = d;
+      issue.assignedAt = at;
+      issue.activity = [act(at, 'assigned', COORDINATOR, { department: d })];
+      touch(issue, at);
+      have++;
+    }
+  }
+
+  // 4. Sent back by Fen İşleri: open again, unassigned, `returned` kept.
+  const backs: [ReturnReason, string][] = [
+    ['other_department', 'Çukur İSKİ kazısından kalmış, onarım İSKİ’nin sorumluluğunda.'],
+    ['cannot_repair', 'Altından doğalgaz hattı geçiyor; İGDAŞ çalışması bitmeden onarılamıyor.'],
+  ];
+  sentBack.forEach((issue, k) => {
+    const [reason, note] = backs[k]!;
+    const d: DepartmentId = 'fen_isleri';
+    const assignedAt = lifeAt(issue, 0.3);
+    const returnedAt = lifeAt(issue, 0.6);
+    issue.statusHistory.push(
+      { from: 'open', to: 'in_progress', at: assignedAt, by: COORDINATOR },
+      { from: 'in_progress', to: 'open', at: returnedAt, by: deptActor(d) },
+    );
+    issue.activity = [
+      act(assignedAt, 'assigned', COORDINATOR, { department: d }),
+      act(returnedAt, reason, deptActor(d), { actorDepartment: d, department: d, note }),
+    ];
+    issue.returned = { department: d, reason, note, at: returnedAt };
+    touch(issue, returnedAt);
+  });
+}
 
 function svg(category: CategoryId, variant: number): string {
   const label = CATEGORY_TR[category];
@@ -216,6 +332,8 @@ async function main() {
     });
   });
 
+  applyDepartmentWorkflow(issues, now);
+
   // A few rejected reports so the dashboard's stats have all three verdicts.
   for (const [reason, description] of [
     ['not_infrastructure', 'Bir kafenin önünde çekilmiş bir özçekim.'],
@@ -262,7 +380,10 @@ async function main() {
   await store.replaceAll({ reports, issues, users });
   console.log(`seeded ${issues.length} issues and ${reports.length} reports around ${cLat},${cLng}`);
   console.log(`db: ${store.describe}`);
-  const staffList = accounts.filter((a) => a.role !== 'citizen').map((a) => `${a.email} [${a.role}]`).join(', ');
+  const staffList = accounts
+    .filter((a) => a.role !== 'citizen')
+    .map((a) => `${a.email} [${a.role}${a.department ? `, birim: ${departmentLabelTr(a.department)}` : ''}]`)
+    .join(', ');
   const citizens = ACCOUNTS.filter((a) => a.phone).map((a) => a.phone).join(', ');
   console.log(`staff login (password "${DEMO_PASSWORD}"): ${staffList}`);
   console.log(`citizen phone logins (SMS code shown in the app in dev mode): ${citizens}`);

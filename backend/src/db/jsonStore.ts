@@ -12,9 +12,11 @@ interface Db {
   sessions: Session[];
   pushTokens: (PushRegistration & { updatedAt: string })[];
   confirmations: { issueId: string; reporterId: string; createdAt: string }[];
+  /** userId → notification ids that user has read. */
+  notificationReads: Record<string, string[]>;
 }
 
-const empty = (): Db => ({ version: 1, reports: [], issues: [], users: [], sessions: [], pushTokens: [], confirmations: [] });
+const empty = (): Db => ({ version: 1, reports: [], issues: [], users: [], sessions: [], pushTokens: [], confirmations: [], notificationReads: {} });
 const clone = <T>(x: T): T => structuredClone(x); // callers must not mutate the in-memory db
 
 export function createJsonStore(dataDir: string): Store {
@@ -179,6 +181,18 @@ export function createJsonStore(dataDir: string): Store {
       if (db.pushTokens.length !== before) persist();
     },
 
+    async listNotificationReads(userId) {
+      return [...(db.notificationReads[userId] ?? [])];
+    },
+    async addNotificationReads(userId, ids) {
+      const have = new Set(db.notificationReads[userId] ?? []);
+      const before = have.size;
+      for (const id of ids) have.add(id);
+      if (have.size === before) return;
+      db.notificationReads[userId] = [...have];
+      persist();
+    },
+
     async replaceAll(next) {
       db = {
         version: 1,
@@ -188,6 +202,7 @@ export function createJsonStore(dataDir: string): Store {
         sessions: next.users ? [] : db.sessions,
         pushTokens: db.pushTokens,
         confirmations: [], // they belong to the replaced issues
+        notificationReads: next.users ? {} : db.notificationReads,
       };
       persist();
     },
