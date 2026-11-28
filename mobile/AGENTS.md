@@ -37,7 +37,8 @@ The app should feel like a **trustworthy public service**, not a game.
   status bar; the page scrolls up over it. The glass place chip opens `components/place-picker.tsx`
   (İl | İlçe fields, search, neighbourhood list; demo data in `lib/locations.ts`, choice in `lib/place.ts`;
   each district has an approximate centre used until/unless the geocoder resolves the neighbourhood).
-  The list below is "<mahalle> çevresinde" (open issues within 1.5 km of the chosen place). "Haritada gör"
+  The headline count and the list below ("<mahalle> çevresinde") are the open issues within 1.5 km of
+  the chosen place (or the citizen's position), not the whole city. "Haritada gör"
   opens the map on that place; the map's count chip counts only the issues on screen.
 - "Ben de gördüm" joins without a photo (`hooks/use-join-issue.ts`, proposed confirm endpoint). Joined
   issues are stored with a timestamp (`lib/my-reports.ts`) and listed in Bildirimlerim like own reports.
@@ -174,8 +175,13 @@ markdown) or the index at `https://docs.expo.dev/llms.txt`.
 - react-native-maps (Fabric) re-sends `initialRegion` / `region` / `camera` on every render and applies
   them before the view has a size (city-wide zoom, maps snapping back). Use a stable `initialCamera`
   (`streetCamera()` in `map/location-preview.tsx`) plus `setCamera` in `onMapReady`; move with `animateCamera`.
-- Apple Maps fires `onMapReady` again whenever new tiles load (after every pan): do one-time work there
-  behind a ref, or the map snaps back under the finger (this froze the report pin).
+- Keep maps from re-rendering while they are dragged: `IssueMap` and `PinMap` are `memo` with a
+  stable `initialCamera` (state) and stable handlers (`useCallback`, latest state via a ref). A parent
+  update per region change (count chip, pin lift) used to reach the native map mid-gesture.
+- Do one-time map work in `onMapReady` behind a ref. The report pin step has no swipe-back gesture
+  (iOS 26 content swipe competes with horizontal drags on the map).
+- `lib/push.ts` loads expo-notifications lazily (never at module load): the root layout imports it,
+  and a native module failing there leaves Expo Router with no initial state at launch.
 
 ## Done when
 

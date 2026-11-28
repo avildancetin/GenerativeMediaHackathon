@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { memo, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Dimensions, Platform, StyleSheet } from 'react-native';
 import MapView, { Marker, type MapStyleElement } from 'react-native-maps';
 
@@ -17,10 +17,15 @@ const SCREEN_LAT_SPAN = 0.0062;
  * Android: Google Maps with a light grey style. Points of interest are hidden on both so the only
  * coloured things on the map are our issues.
  */
-export function IssueMap({ ref, issues, selectedId, onSelect, onMapPress, initialCenter, onBoundsChange, attributionBottom }: IssueMapProps) {
+export const IssueMap = memo(function IssueMap({ ref, issues, selectedId, onSelect, onMapPress, initialCenter, onBoundsChange, attributionBottom }: IssueMapProps) {
   const mapRef = useRef<MapView>(null);
-  const first = issues.find((i) => i.id === selectedId) ?? issues[0];
-  const start = initialCenter ?? first?.location ?? { lat: 41.1068, lng: 28.9896 };
+  // Fixed at the first render: the camera is the citizen's from then on (moves go through focus()).
+  // Memoised and with a stable initial camera, the map does not re-render while it is being dragged.
+  const [initialCamera] = useState(() => {
+    const first = issues.find((i) => i.id === selectedId) ?? issues[0];
+    const start = initialCenter ?? first?.location ?? { lat: 41.1068, lng: 28.9896 };
+    return { ...CAMERA, center: { latitude: start.lat, longitude: start.lng } };
+  });
 
   const latSpan = useRef(SCREEN_LAT_SPAN);
 
@@ -38,10 +43,7 @@ export function IssueMap({ ref, issues, selectedId, onSelect, onMapPress, initia
     <MapView
       ref={mapRef}
       style={StyleSheet.absoluteFill}
-      initialCamera={{
-        ...CAMERA,
-        center: { latitude: start.lat, longitude: start.lng },
-      }}
+      initialCamera={initialCamera}
       onRegionChangeComplete={(r) => {
         latSpan.current = r.latitudeDelta;
         onBoundsChange?.({
@@ -74,7 +76,7 @@ export function IssueMap({ ref, issues, selectedId, onSelect, onMapPress, initia
       ))}
     </MapView>
   );
-}
+});
 
 /**
  * Custom marker views are snapshotted; `tracksViewChanges` must stay on until the view (and its

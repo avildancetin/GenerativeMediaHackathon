@@ -52,19 +52,21 @@ export default function HomeScreen() {
   const placeName = chosen?.neighbourhood ?? gpsPlace?.primary ?? tr.home.fallbackPlace;
 
   // Around the place on the map: the chosen neighbourhood, or where the citizen stands.
-  const nearby = useMemo(() => {
+  // Everything open around the place on the map (the headline counts it), nearest first.
+  const inArea = useMemo(() => {
     const list = issues.data ?? [];
-    if (!center) return list.slice(0, 5);
+    if (!center) return list;
     return list
       .map((issue) => ({ issue, d: distanceMeters(center, issue.location) }))
       .filter((x) => x.d <= AREA_RADIUS_M)
       .sort((a, b) => a.d - b.d)
-      .slice(0, 6)
       .map((x) => x.issue);
   }, [issues.data, center]);
+  const nearby = inArea.slice(0, 6);
   const areaName = chosen?.neighbourhood ?? gpsPlace?.primary ?? null;
 
-  const openCount = issues.data?.length ?? 0;
+  // The headline is the chosen neighbourhood's (or the citizen's surroundings'), not the whole city's.
+  const openCount = inArea.length;
   const mapHeight = insets.top + MAP_VISIBLE + 120;
   const barSpace = useTabBarSpace();
 

@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -44,6 +44,13 @@ export default function LocationStep() {
     Animated.timing(lift, { toValue: moving ? 1 : 0, duration: 160, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
   }, [moving, lift]);
 
+  // Stable, so the memoised map is never re-rendered while the citizen drags it.
+  const onMoveStart = useCallback(() => setMoving(true), []);
+  const onSettle = useCallback((p: GeoPoint) => {
+    setMoving(false);
+    setPin(p);
+  }, []);
+
   const distance = pin && location ? distanceMeters(location, pin) : null;
   const tooFar = distance !== null && distance > MAX_PIN_DISTANCE_M;
   const canConfirm = !!pin && !!location && !moving && !tooFar;
@@ -59,15 +66,7 @@ export default function LocationStep() {
       <View style={styles.mapArea}>
         {location ? (
           <>
-            <PinMap
-              ref={mapRef}
-              initial={location}
-              onMoveStart={() => setMoving(true)}
-              onSettle={(p) => {
-                setMoving(false);
-                setPin(p);
-              }}
-            />
+            <PinMap ref={mapRef} initial={location} onMoveStart={onMoveStart} onSettle={onSettle} />
             {/* The pin's tip marks the centre of the map. */}
             <View style={styles.pinAnchor} pointerEvents="none">
               <Animated.View style={{ transform: [{ translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }] }}>

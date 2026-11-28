@@ -1,4 +1,4 @@
-import { useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { memo, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import MapView from 'react-native-maps';
 
@@ -27,7 +27,7 @@ const ZOOM = 17.5;
  * Map for placing the report: the pin is fixed in the middle of the screen (drawn by the screen)
  * and the citizen moves the map under it, like choosing a pickup point.
  */
-export function PinMap({ ref, initial, onMoveStart, onSettle }: PinMapProps) {
+export const PinMap = memo(function PinMap({ ref, initial, onMoveStart, onSettle }: PinMapProps) {
   const map = useRef<MapView>(null);
   const moving = useRef(false);
   const settled = useRef<GeoPoint | null>(null);
@@ -81,4 +81,4 @@ export function PinMap({ ref, initial, onMoveStart, onSettle }: PinMapProps) {
       }}
     />
   );
-}
+});

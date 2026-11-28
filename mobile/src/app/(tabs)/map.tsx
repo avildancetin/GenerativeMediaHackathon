@@ -79,14 +79,20 @@ export default function MapScreen() {
   const visible = useMemo(() => (bounds ? ordered.filter((i) => inBounds(bounds, i.location)) : ordered), [ordered, bounds]);
   const sheetIssues = useMemo(() => ordered.filter((i) => sheetIds.includes(i.id)), [ordered, sheetIds]);
 
-  const openSheet = (id: string) => {
+  // Stable handlers (reading the latest state through a ref), so the memoised map is not re-rendered
+  // by every count update while the citizen pans or zooms.
+  const latest = useRef({ selectedId, sheetIds, visible });
+  latest.current = { selectedId, sheetIds, visible };
+  const openSheet = useCallback((id: string) => {
+    const now = latest.current;
     // A pin tapped while the sheet is open stays in the same set unless it was not part of it.
-    if (!selectedId || !sheetIds.includes(id)) {
-      const ids = visible.map((i) => i.id);
+    if (!now.selectedId || !now.sheetIds.includes(id)) {
+      const ids = now.visible.map((i) => i.id);
       setSheetIds(ids.includes(id) ? ids : [id, ...ids]);
     }
     setSelectedId(id);
-  };
+  }, []);
+  const closeSheet = useCallback(() => setSelectedId(null), []);
 
   const onLocate = async () => {
     const p = location ?? (await refresh());
@@ -100,7 +106,7 @@ export default function MapScreen() {
         issues={ordered}
         selectedId={selectedId}
         onSelect={openSheet}
-        onMapPress={() => setSelectedId(null)}
+        onMapPress={closeSheet}
         initialCenter={target}
         onBoundsChange={setBounds}
         attributionBottom={0}

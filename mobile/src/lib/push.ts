@@ -10,7 +10,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
-import * as Notifications from 'expo-notifications';
+import type * as NotificationsModule from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
@@ -21,10 +21,26 @@ import { authStore, canAct } from './auth';
 
 const TOKEN_KEY = 'civiclens.pushToken';
 
-if (Platform.OS !== 'web') {
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
-  });
+/**
+ * expo-notifications, loaded on first use and never at module load: this file is imported by the root
+ * layout, and a native module that fails to initialise there (Expo Go on Android has no remote push)
+ * must not stop the app from starting. Null where push is unavailable.
+ */
+let loaded: typeof NotificationsModule | null | undefined;
+function notifications(): typeof NotificationsModule | null {
+  if (loaded !== undefined) return loaded;
+  loaded = null;
+  if (Platform.OS === 'web' || (Platform.OS === 'android' && Constants.appOwnership === 'expo')) return loaded;
+  try {
+    const mod = require('expo-notifications') as typeof NotificationsModule;
+    mod.setNotificationHandler({
+      handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+    });
+    loaded = mod;
+  } catch (e) {
+    console.info('[push] unavailable:', (e as Error).message);
+  }
+  return loaded;
 }
 
 function projectId(): string | undefined {
@@ -45,6 +61,8 @@ function supported(): boolean {
 export async function registerForPush({ ask }: { ask: boolean }): Promise<void> {
   // Only signed-in citizens with a name report, so only they get notifications (anonymous = 401).
   if (!supported() || !canAct()) return;
+  const Notifications = notifications();
+  if (!Notifications) return;
   try {
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') {
@@ -74,7 +92,7 @@ export async function unregisterPush(): Promise<void> {
   }
 }
 
-function openFrom(response: Notifications.NotificationResponse | null | undefined) {
+function openFrom(response: NotificationsModule.NotificationResponse | null | undefined) {
   const data = response?.notification.request.content.data as { type?: string; issueId?: string } | undefined;
   if (data?.type === 'issue.status' && data.issueId) router.push({ pathname: '/issue/[id]', params: { id: data.issueId } });
 }
@@ -82,7 +100,9 @@ function openFrom(response: Notifications.NotificationResponse | null | undefine
 /** Root layout: re-register silently at start and on sign-in; a tap on a notification opens the issue. */
 export function usePushNotifications(ready: boolean) {
   useEffect(() => {
-    if (!ready || Platform.OS === 'web') return;
+    if (!ready) return;
+    const Notifications = notifications();
+    if (!Notifications) return;
     void registerForPush({ ask: false });
     // Register right after sign-in, once the name is set (the name step comes after the code).
     let wasActive = canAct();
