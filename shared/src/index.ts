@@ -11,7 +11,6 @@ export const CATEGORIES = [
   { id: 'road_sign', en: 'Damaged road sign', tr: 'Hasarlı trafik levhası', emoji: '🪧', weight: 0.8 },
   { id: 'fallen_tree', en: 'Fallen tree', tr: 'Devrilmiş ağaç', emoji: '🌳', weight: 0.9 },
   { id: 'garbage', en: 'Illegal dumping', tr: 'Çöp ve kaçak döküm', emoji: '🗑️', weight: 0.5 },
-  { id: 'graffiti', en: 'Graffiti', tr: 'Grafiti', emoji: '🎨', weight: 0.3 },
   { id: 'other', en: 'Other problem', tr: 'Diğer sorun', emoji: '❓', weight: 0.4 },
   // Added later; new categories always go at the end.
   { id: 'public_property', en: 'Damaged street furniture', tr: 'Hasarlı kent mobilyası', emoji: '🪑', weight: 0.6 },
