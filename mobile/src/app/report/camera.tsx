@@ -1,10 +1,12 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
+import { FlowSteps } from '@/components/flow-steps';
 import { Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
 import { PillButton } from '@/components/pill-button';
@@ -15,24 +17,26 @@ import { preparePhoto } from '@/lib/photo';
 import { exitReportFlow, reportSession } from '@/lib/report-session';
 
 /**
- * Kamera: our own capture screen, so there is no system "Retake / Use Photo" step. One shutter;
- * the photo goes straight to the form, where it can be retaken. Camera only, never the gallery.
+ * Adım 1, Fotoğraf: our own camera. Shoot, then look at the still in place and either use it or
+ * retake (the camera stays live underneath, so retaking is instant). Camera only, never the gallery.
  */
 export default function CameraScreen() {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const camera = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [shot, setShot] = useState<string | null>(null);
+  const [focused, setFocused] = useState(true);
 
-  const { retake } = useLocalSearchParams<{ retake?: string }>();
-
-  // First shot opens the form; a retake returns to the form already open underneath.
-  const toForm = (uri: string) => {
-    reportSession.setPending(uri);
-    if (retake === '1') router.back();
-    else router.replace('/report');
-  };
+  // The camera pauses while the next steps are on top of it.
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
 
   const shoot = async () => {
     if (busy || !camera.current) return;
@@ -45,35 +49,26 @@ export default function CameraScreen() {
       } catch {
         /* keep the original */
       }
-      toForm(uri);
+      setTorch(false);
+      setShot(uri);
+    } catch {
+      /* camera busy or unmounted: the citizen can simply press again */
     } finally {
       setBusy(false);
     }
   };
 
-  // Browser preview has no device camera: fall back to the browser's own capture input.
-  if (Platform.OS === 'web') {
-    return (
-      <View style={[styles.root, styles.center, { paddingTop: insets.top }]}>
-        <AppText color={Colors.onInk}>{tr.camera.webFallback}</AppText>
-        <PillButton
-          label={tr.camera.openWeb}
-          icon="camera"
-          variant="action"
-          onPress={async () => {
-            const shot = await captureIssuePhoto();
-            if (shot && !('denied' in shot)) toForm(shot.uri);
-          }}
-          style={styles.webButton}
-        />
-        <CloseButton top={insets.top} />
-      </View>
-    );
-  }
+  const usePhoto = () => {
+    if (!shot) return;
+    reportSession.setPhoto(shot);
+    router.push('/report/location');
+  };
 
-  if (!permission) return <View style={styles.root} />;
+  const frameW = width - Gutter * 2 - Space[2] * 2;
 
-  if (!permission.granted) {
+  if (Platform.OS !== 'web' && !permission) return <View style={styles.root} />;
+
+  if (Platform.OS !== 'web' && permission && !permission.granted) {
     return (
       <View style={[styles.root, styles.center, { paddingHorizontal: Gutter }]}>
         <AppText variant="title" color={Colors.onInk} style={styles.centerText}>
@@ -86,68 +81,151 @@ export default function CameraScreen() {
           label={permission.canAskAgain ? tr.camera.allow : tr.camera.openSettings}
           variant="action"
           onPress={() => (permission.canAskAgain ? requestPermission() : Linking.openSettings())}
-          style={styles.webButton}
+          style={styles.permissionButton}
         />
-        <CloseButton top={insets.top} />
+        <TopBar top={insets.top} />
       </View>
     );
   }
 
   return (
     <View style={styles.root}>
-      <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} animateShutter />
+      {Platform.OS === 'web' ? (
+        <View style={[StyleSheet.absoluteFill, styles.webStage]} />
+      ) : (
+        <CameraView
+          ref={camera}
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          enableTorch={torch && !shot}
+          active={focused && !shot}
+          animateShutter
+        />
+      )}
 
-      <View style={[styles.topBar, { top: insets.top + Space[1] }]}>
-        <CloseButton inline />
-        <Pressable onPress={() => setTorch((t) => !t)} accessibilityRole="switch" accessibilityState={{ checked: torch }} accessibilityLabel={tr.camera.torch}>
-          <Glass interactive style={styles.round}>
-            <Icon name={torch ? 'flashOn' : 'flashOff'} size={18} />
-          </Glass>
-        </Pressable>
-      </View>
+      {shot ? <Image source={shot} style={StyleSheet.absoluteFill} contentFit="cover" transition={120} /> : null}
 
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + Space[3] }]}>
-        <Glass style={styles.hint}>
-          <AppText variant="sub">{tr.camera.hint}</AppText>
+      {/* Aiming frame: four corner marks, only while aiming. */}
+      {shot ? null : (
+        <View style={styles.frameZone} pointerEvents="none">
+          <View style={{ width: frameW, height: frameW * 1.2 }}>
+            <Corner style={styles.tl} />
+            <Corner style={[styles.tr, { transform: [{ rotate: '90deg' }] }]} />
+            <Corner style={[styles.br, { transform: [{ rotate: '180deg' }] }]} />
+            <Corner style={[styles.bl, { transform: [{ rotate: '270deg' }] }]} />
+          </View>
+        </View>
+      )}
+
+      <TopBar top={insets.top} />
+
+      <View style={[styles.trayWrap, { paddingBottom: insets.bottom + Space[1] }]}>
+        <Glass style={styles.tray}>
+          {shot ? (
+            <View style={styles.confirm}>
+              <AppText variant="bodyMedium" style={styles.centerText}>
+                {tr.camera.confirmQuestion}
+              </AppText>
+              <View style={styles.confirmRow}>
+                <PillButton label={tr.camera.retake} icon="retry" variant="quiet" onPress={() => setShot(null)} style={styles.half} />
+                <PillButton label={tr.camera.usePhoto} icon="check" variant="action" onPress={usePhoto} style={styles.half} />
+              </View>
+            </View>
+          ) : (
+            <View style={styles.shootRow}>
+              <AppText variant="sub" style={styles.hint} numberOfLines={2}>
+                {tr.camera.hint}
+              </AppText>
+              <Pressable
+                onPress={
+                  Platform.OS === 'web'
+                    ? async () => {
+                        const res = await captureIssuePhoto();
+                        if (res && !('denied' in res)) setShot(res.uri);
+                      }
+                    : shoot
+                }
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel={tr.camera.shoot}
+                style={({ pressed }) => [styles.shutter, (pressed || busy) && styles.shutterPressed]}>
+                <View style={styles.shutterCore} />
+              </Pressable>
+              <View style={styles.side}>
+                {Platform.OS === 'web' ? null : (
+                  <Pressable
+                    onPress={() => setTorch((t) => !t)}
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: torch }}
+                    accessibilityLabel={tr.camera.torch}
+                    style={[styles.torch, torch && styles.torchOn]}>
+                    <Icon name={torch ? 'flashOn' : 'flashOff'} size={16} color={torch ? Colors.onInk : Colors.ink} />
+                    <AppText variant="label" color={torch ? Colors.onInk : Colors.ink}>
+                      {tr.camera.torch}
+                    </AppText>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          )}
         </Glass>
-        <Pressable
-          onPress={shoot}
-          disabled={busy}
-          accessibilityRole="button"
-          accessibilityLabel={tr.camera.shoot}
-          style={({ pressed }) => [styles.shutter, (pressed || busy) && styles.shutterPressed]}>
-          <View style={styles.shutterCore} />
-        </Pressable>
       </View>
     </View>
   );
 }
 
-function CloseButton({ top = 0, inline = false }: { top?: number; inline?: boolean }) {
+/** Close on the left as words (not a bare ×), the three-step lane on the right. */
+function TopBar({ top }: { top: number }) {
   return (
-    <Pressable
-      onPress={exitReportFlow}
-      accessibilityRole="button"
-      accessibilityLabel={tr.report.close}
-      style={inline ? undefined : [styles.closeAbs, { top: top + Space[1] }]}>
-      <Glass interactive style={styles.round}>
-        <Icon name="close" size={18} />
+    <View style={[styles.topBar, { top: top + Space[1] }]} pointerEvents="box-none">
+      <Pressable onPress={exitReportFlow} accessibilityRole="button" hitSlop={6}>
+        <Glass interactive style={styles.capsule}>
+          <Icon name="close" size={15} />
+          <AppText variant="label">{tr.camera.close}</AppText>
+        </Glass>
+      </Pressable>
+      <Glass style={styles.capsule}>
+        <FlowSteps step={1} onDark />
       </Glass>
-    </Pressable>
+    </View>
   );
 }
 
+function Corner({ style }: { style: object }) {
+  return <View style={[styles.corner, style]} />;
+}
+
+const CORNER = 34;
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
+  webStage: { backgroundColor: '#2A2B28' },
   center: { alignItems: 'center', justifyContent: 'center', gap: Space[2] },
   centerText: { textAlign: 'center' },
-  webButton: { marginTop: Space[2] },
-  topBar: { position: 'absolute', left: Gutter, right: Gutter, flexDirection: 'row', justifyContent: 'space-between' },
-  closeAbs: { position: 'absolute', left: Gutter },
-  round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', gap: Space[3] },
-  hint: { paddingHorizontal: Space[2], paddingVertical: Space[1], borderRadius: Radius.pill, overflow: 'hidden' },
-  shutter: { width: 80, height: 80, borderRadius: 40, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  permissionButton: { marginTop: Space[2] },
+
+  topBar: { position: 'absolute', left: Gutter, right: Gutter, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  capsule: { flexDirection: 'row', alignItems: 'center', gap: Space[1], height: 44, paddingHorizontal: Space[2], borderRadius: Radius.pill, overflow: 'hidden' },
+
+  frameZone: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 150, alignItems: 'center', justifyContent: 'center' },
+  corner: { position: 'absolute', width: CORNER, height: CORNER, borderTopWidth: 3, borderLeftWidth: 3, borderColor: '#fff', borderTopLeftRadius: 12 },
+  tl: { top: 0, left: 0 },
+  tr: { top: 0, right: 0 },
+  br: { bottom: 0, right: 0 },
+  bl: { bottom: 0, left: 0 },
+
+  trayWrap: { position: 'absolute', left: Space[1.5], right: Space[1.5], bottom: 0 },
+  tray: { borderRadius: Radius.hero + 4, overflow: 'hidden', paddingHorizontal: Space[2], paddingVertical: Space[2] },
+  shootRow: { flexDirection: 'row', alignItems: 'center' },
+  hint: { flex: 1, paddingRight: Space[1] },
+  side: { flex: 1, alignItems: 'flex-end' },
+  shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
   shutterPressed: { transform: [{ scale: 0.94 }] },
-  shutterCore: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#fff' },
+  shutterCore: { width: 60, height: 60, borderRadius: 30, backgroundColor: Colors.action },
+  torch: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: Space[1.5], borderRadius: Radius.pill, backgroundColor: 'rgba(20,20,20,0.06)' },
+  torchOn: { backgroundColor: Colors.ink },
+
+  confirm: { gap: Space[1.5] },
+  confirmRow: { flexDirection: 'row', gap: Space[1] },
+  half: { flex: 1, paddingHorizontal: Space[1] },
 });

@@ -1,8 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated, Easing, StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
@@ -32,7 +31,7 @@ export default function AnalyzingScreen() {
 
   useEffect(() => {
     if (!draft) {
-      router.replace('/report');
+      router.replace('/report/camera');
       return;
     }
     let cancelled = false;
@@ -76,7 +75,6 @@ export default function AnalyzingScreen() {
     <View style={[styles.root, { paddingTop: insets.top + Space[2], paddingBottom: insets.bottom + Space[2] }]}>
       <View style={styles.photoWrap}>
         {draft ? <Image source={draft.photoUri} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-        {failed ? null : <ScanBand />}
         <Glass style={styles.status}>
           {failed ? <Icon name="close" size={14} color={Colors.red} /> : <ActivityIndicator size="small" color={Colors.ink} />}
           <AppText variant="label" numberOfLines={1}>
@@ -126,32 +124,9 @@ export default function AnalyzingScreen() {
   );
 }
 
-/** A soft emerald band sweeping down the photo while it is being analysed (still when Reduce Motion is on). */
-function ScanBand() {
-  const y = useRef(new Animated.Value(0)).current;
-  const [h, setH] = useState(0);
-  useEffect(() => {
-    let loop: Animated.CompositeAnimation | null = null;
-    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      if (reduce) return;
-      loop = Animated.loop(Animated.timing(y, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }));
-      loop.start();
-    });
-    return () => loop?.stop();
-  }, [y]);
-  return (
-    <View style={StyleSheet.absoluteFill} onLayout={(e) => setH(e.nativeEvent.layout.height)} pointerEvents="none">
-      <Animated.View style={[styles.band, { transform: [{ translateY: y.interpolate({ inputRange: [0, 1], outputRange: [-80, h] }) }] }]}>
-        <LinearGradient colors={['rgba(15,123,84,0)', 'rgba(15,123,84,0.35)', 'rgba(255,255,255,0.9)']} style={StyleSheet.absoluteFill} />
-      </Animated.View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.ground, paddingHorizontal: Gutter, gap: Space[3] },
   photoWrap: { width: '100%', aspectRatio: 4 / 3, borderRadius: Radius.hero, overflow: 'hidden', backgroundColor: Colors.sunken, justifyContent: 'flex-end' },
-  band: { position: 'absolute', left: 0, right: 0, height: 80 },
   status: { flexDirection: 'row', alignItems: 'center', gap: Space[1], alignSelf: 'flex-start', margin: Space[1.5], height: 40, paddingHorizontal: Space[1.5], borderRadius: Radius.pill, overflow: 'hidden' },
   text: { gap: Space[1] },
   stage: { flexDirection: 'row', alignItems: 'center', gap: Space[1.5], minHeight: 48 },

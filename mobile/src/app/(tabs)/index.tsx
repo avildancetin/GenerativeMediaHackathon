@@ -14,10 +14,8 @@ import { PlacePicker } from '@/components/place-picker';
 import { ReportButton } from '@/components/report-button';
 import { Section } from '@/components/section';
 import { SeverityDashes } from '@/components/severity-dashes';
-import { StatusLabel } from '@/components/status-label';
 import { Colors, Gutter, Radius, Space } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
-import { useMyReports } from '@/hooks/use-my-reports';
 import { usePlaceName } from '@/hooks/use-place-name';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { categoryLabel, tr } from '@/i18n/tr';
@@ -26,6 +24,8 @@ import { useChosenPlace } from '@/lib/place';
 
 /** Visible map height below the status bar before the page starts. */
 const MAP_VISIBLE = 300;
+/** "Çevresinde" means within this distance of the place on the map. */
+const AREA_RADIUS_M = 1500;
 
 /**
  * Ana sayfa: the neighbourhood map fills the top of the screen (to the very top edge); the page
@@ -38,7 +38,6 @@ export default function HomeScreen() {
   const chosen = useChosenPlace();
   const [pickerOpen, setPickerOpen] = useState(false);
   const issues = useAsync(() => api.getIssues({ status: 'open' }));
-  const mine = useMyReports();
 
   useFocusEffect(
     useCallback(() => {
@@ -50,15 +49,20 @@ export default function HomeScreen() {
   const center = chosen?.point ?? location ?? issues.data?.[0]?.location ?? null;
   const placeName = chosen?.neighbourhood ?? gpsPlace?.primary ?? tr.home.fallbackPlace;
 
+  // Around the place on the map: the chosen neighbourhood, or where the citizen stands.
   const nearby = useMemo(() => {
     const list = issues.data ?? [];
     if (!center) return list.slice(0, 5);
-    return [...list].sort((a, b) => distanceMeters(center, a.location) - distanceMeters(center, b.location)).slice(0, 5);
+    return list
+      .map((issue) => ({ issue, d: distanceMeters(center, issue.location) }))
+      .filter((x) => x.d <= AREA_RADIUS_M)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 6)
+      .map((x) => x.issue);
   }, [issues.data, center]);
+  const areaName = chosen?.neighbourhood ?? gpsPlace?.primary ?? null;
 
   const openCount = issues.data?.length ?? 0;
-  const serious = (issues.data ?? []).filter((i) => i.severity >= 4).length;
-  const recent = mine.data?.items.slice(0, 3) ?? [];
   const mapHeight = insets.top + MAP_VISIBLE + 120;
 
   return (
@@ -77,23 +81,9 @@ export default function HomeScreen() {
         <View style={styles.page}>
           <View style={styles.headline}>
             <AppText variant="display">{issues.data ? tr.home.openCount(openCount) : tr.common.loading}</AppText>
-            <View style={styles.headlineMeta}>
-              {serious > 0 ? (
-                <View style={styles.serious}>
-                  <View style={styles.seriousDot} />
-                  <AppText variant="sub" color={Colors.red}>
-                    {tr.home.seriousNearby(serious)}
-                  </AppText>
-                </View>
-              ) : null}
-              <Pressable onPress={() => router.navigate('/map')} accessibilityRole="button" hitSlop={10} style={styles.mapLink}>
-                <AppText variant="label">{tr.home.seeMap}</AppText>
-                <Icon name="chevron" size={13} />
-              </Pressable>
-            </View>
           </View>
 
-          <Section title={tr.home.nearby}>
+          <Section title={areaName ? tr.home.nearbyIn(areaName) : tr.home.nearby} action={tr.home.seeMap} onAction={() => router.navigate('/map')}>
             <View>
               {nearby.map((issue, i) => (
                 <IssueRow
@@ -102,7 +92,7 @@ export default function HomeScreen() {
                   photoUrl={issue.coverPhotoUrl || undefined}
                   title={categoryLabel(issue.category)}
                   meta={[
-                    location ? formatDistance(distanceMeters(location, issue.location)) : null,
+                    !chosen && location ? formatDistance(distanceMeters(location, issue.location)) : null,
                     tr.common.reports(issue.reportCount),
                     formatAge(issue.createdAt),
                   ]
@@ -114,27 +104,13 @@ export default function HomeScreen() {
                 />
               ))}
             </View>
+            {issues.data && nearby.length === 0 ? (
+              <AppText variant="sub" muted>
+                {tr.home.emptyArea}
+              </AppText>
+            ) : null}
             {issues.error ? <AppText muted>{tr.common.errorGeneric}</AppText> : null}
           </Section>
-
-          {recent.length > 0 ? (
-            <Section title={tr.home.mine} action={tr.home.seeAll} onAction={() => router.navigate('/reports')}>
-              <View>
-                {recent.map(({ key, title, category, photoUrl, date, issue }, i) => (
-                  <IssueRow
-                    key={key}
-                    category={category}
-                    photoUrl={photoUrl}
-                    title={title}
-                    meta={formatAge(date)}
-                    trailing={<StatusLabel status={issue ? issue.status : 'rejected'} />}
-                    divider={i < recent.length - 1}
-                    onPress={issue ? () => router.push({ pathname: '/issue/[id]', params: { id: issue.id } }) : undefined}
-                  />
-                ))}
-              </View>
-            </Section>
-          ) : null}
         </View>
       </ScrollView>
 
@@ -168,10 +144,6 @@ const styles = StyleSheet.create({
   fade: { height: 64 },
   page: { backgroundColor: Colors.ground, paddingHorizontal: Gutter, gap: Space[4], minHeight: 600 },
   headline: { gap: Space[1] },
-  headlineMeta: { flexDirection: 'row', alignItems: 'center' },
-  serious: { flexDirection: 'row', alignItems: 'center', gap: Space[1] },
-  seriousDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.red },
-  mapLink: { flexDirection: 'row', alignItems: 'center', gap: Space[0.5], minHeight: 44, marginLeft: 'auto' },
   top: { position: 'absolute', left: Gutter, right: Gutter, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Space[1.5] },
   placeHit: { flexShrink: 1 },
   place: { flexDirection: 'row', alignItems: 'center', gap: Space[1], height: 48, paddingHorizontal: Space[2], borderRadius: Radius.pill, overflow: 'hidden' },

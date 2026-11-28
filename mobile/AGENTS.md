@@ -19,22 +19,27 @@ The app should feel like a **trustworthy public service**, not a game.
 ## Visual system (shipped)
 
 - **No gamification** (no points, badges) and **no AI assessment / AI preview** shown to citizens.
-- Every report entry opens the **camera directly** (camera only, never the gallery: no old or generated photos), then the form.
+- Every report entry opens the **camera directly** (camera only, never the gallery: no old or generated photos).
+  Report flow, three steps with a `FlowSteps` lane: photo (shoot + confirm on the camera screen) →
+  location (map moves under a fixed pin; pin more than `MAX_PIN_DISTANCE_M` = 100 m from the phone's
+  GPS cannot be confirmed) → note + "Belediyeye bildir".
 - Map: flat camera, pins only; a pin opens `components/map/issue-sheet.tsx`, an in-screen bottom sheet
   (half height, drag down to close, swipe sideways to page; the map follows). Native formSheet was
   tried and rendered blank in Expo Go: do not switch back without testing on device.
 - Home: the hero map (`components/map/hero-map.tsx`) is fixed behind the scroll view and runs under the
   status bar; the page scrolls up over it. The glass place chip opens `components/place-picker.tsx`
   (İl | İlçe fields, search, neighbourhood list; demo data in `lib/locations.ts`, choice in `lib/place.ts`).
+  The list below is "<mahalle> çevresinde" (open issues within 1.5 km of the chosen place). "Haritada gör"
+  opens the map on that place; the map's count chip counts only the issues on screen.
 - "Ben de gördüm" joins without a photo (`hooks/use-join-issue.ts`, proposed confirm endpoint). Joined
   issues are stored with a timestamp (`lib/my-reports.ts`) and listed in Bildirimlerim like own reports.
-- Result screen has a single "Tamam" (plus "Bildirimi aç"): following is automatic, no "Takip et".
+- Result screen has a single "Tamam" (plus "Ayrıntıları gör"): following is automatic, no "Takip et".
 - Bottom sheets that must cover the tab bar use `components/sheet-modal.tsx` (RN Modal + drag to close).
 
 - Ground `#F3F2EF`, ink `#141414`, hairline-separated lists, no card grids, no nested boxes.
 - **Report entry**: emerald-tinted liquid-glass "Bildir" capsule top-right of Home, Map and Bildirimlerim
   (`components/report-button.tsx`) → our own camera screen `app/report/camera.tsx` (expo-camera; no system
-  "Retake / Use Photo", no gallery) → form.
+  "Retake / Use Photo", no gallery) → location → details.
 - **Glass** (`components/glass.tsx`, expo-glass-effect) only for controls floating over imagery (map, Home hero).
 - **Emerald `#0F7B54`** marks send / join actions ("Gönder", "Ben de gördüm", "Tekrar çek"). Every other primary action is a **black pill**; secondary is `quiet`.
 - Severity = five road-marking dashes (`SeverityDashes`): ink, red at 4–5. Status = dot + word (`StatusLabel`).
@@ -49,12 +54,13 @@ The app should feel like a **trustworthy public service**, not a game.
 
 | Route | File | Screen |
 | ----- | ---- | ------ |
-| `/` (tab) | `src/app/(tabs)/index.tsx` | Ana sayfa: hero map under the status bar, place picker, open count, nearby issues, my recent reports |
+| `/` (tab) | `src/app/(tabs)/index.tsx` | Ana sayfa: hero map under the status bar, place picker, open count, issues around the chosen place |
 | `/map` (tab) | `src/app/(tabs)/map.tsx` | Harita: public map; a pin opens the issue bottom sheet |
 | `/reports` (tab) | `src/app/(tabs)/reports.tsx` | Bildirimlerim: my reports and joined issues, filter tabs with counts, mini process line per row |
-| `/report/camera` | `src/app/report/camera.tsx` | Our camera (first step of every report) |
-| `/report` | `src/app/report/index.tsx` | Report form with the photo in place |
-| `/report/analyzing` | `src/app/report/analyzing.tsx` | Submits; photo with scan band and a four-step checklist |
+| `/report/camera` | `src/app/report/camera.tsx` | Step 1: our camera, then confirm the still ("Yeniden çek" / "Fotoğrafı kullan") |
+| `/report/location` | `src/app/report/location.tsx` | Step 2: fixed pin over a movable map, address, distance check |
+| `/report/details` | `src/app/report/details.tsx` | Step 3: optional note, photo + place summary, "Belediyeye bildir" |
+| `/report/analyzing` | `src/app/report/analyzing.tsx` | Submits; photo with a status pill and a four-step checklist |
 | `/report/result` | `src/app/report/result.tsx` | Photo with verdict badge, rows (issue, severity, tracking number), "Tamam" |
 | `/issue/[id]` | `src/app/issue/[id].tsx` | Issue detail: photo, title, severity, process tracker, details; "Ben de gördüm" joins without a photo (hidden on own issue) |
 

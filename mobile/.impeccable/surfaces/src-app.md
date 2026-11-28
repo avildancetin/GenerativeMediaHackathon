@@ -41,6 +41,11 @@ Pinned look (user's reference, quoted: "soft off-white, thin geometric type, bla
   its own sheet page; Bildirimlerim rows carry a mini process line, joined issues ("Ben de gördüm")
   are listed with your reports without a separate tag; filter = text tabs with counts on a hairline.
 
+- Round 8: report flow split into three steps (photo confirm on the camera, Uber-style pin placement
+  with a 100 m on-the-spot check, note + "Belediyeye bildir"); camera controls in one glass tray with
+  an aiming frame; no scan band on analyzing; Home drops the severity line and "Son bildirimlerin",
+  list follows the chosen neighbourhood; map count = issues on screen; map sheet tracker titled "Süreç".
+
 ## Direction contract
 
 THESIS: Reporting a street problem should feel like putting up a roadworks sign: one bright, unmistakable action on a calm, quiet street. Refuses the category default of a grey municipal form wizard with a blue header and a card grid.

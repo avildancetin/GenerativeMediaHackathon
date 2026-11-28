@@ -9,13 +9,14 @@ import { Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
 import { IssueMap } from '@/components/map/issue-map';
 import { IssueSheet, SHEET_SHARE } from '@/components/map/issue-sheet';
-import type { IssueMapHandle } from '@/components/map/types';
+import { inBounds, type IssueMapHandle, type MapBounds } from '@/components/map/types';
 import { ReportButton } from '@/components/report-button';
 import { Colors, Gutter, Radius, Space, TabBarOverlap } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { tr } from '@/i18n/tr';
 import { distanceMeters } from '@/lib/format';
+import { useChosenPlace } from '@/lib/place';
 
 /**
  * Harita: the whole screen is the map, with glass controls floating on it. Tap a pin and the issue
@@ -28,6 +29,8 @@ export default function MapScreen() {
   const { location, refresh } = useUserLocation();
   const { data, reload } = useAsync(() => api.getIssues({ status: 'open' }));
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [bounds, setBounds] = useState<MapBounds | null>(null);
+  const chosen = useChosenPlace();
 
   useFocusEffect(
     useCallback(() => {
@@ -48,16 +51,23 @@ export default function MapScreen() {
     if (issue) mapRef.current?.focus(issue.location, height * SHEET_SHARE);
   }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // First arrival: start on the citizen (or the nearest issue when location is unavailable).
-  const centred = useRef(false);
-  useEffect(() => {
-    if (centred.current) return;
-    const p = location ?? ordered[0]?.location;
-    if (p) {
-      centred.current = true;
-      mapRef.current?.focus(p);
-    }
-  }, [location, ordered]);
+  // Start where Home is looking: the neighbourhood chosen there, else the citizen, else the nearest
+  // issue. Coming back after a different neighbourhood was chosen flies there again.
+  const centredOn = useRef<string | null>(null);
+  const target = chosen?.point ?? location ?? ordered[0]?.location ?? null;
+  const targetKey = chosen ? `place:${chosen.province}/${chosen.district}/${chosen.neighbourhood}` : location ? 'me' : target ? 'issue' : null;
+  const centre = useCallback(() => {
+    if (!target || !targetKey || centredOn.current === targetKey) return;
+    // Upgrade from a fallback (first issue) to the real position, but never override a place choice with GPS.
+    if (centredOn.current?.startsWith('place:') && targetKey === 'me') return;
+    centredOn.current = targetKey;
+    mapRef.current?.focus(target);
+  }, [target, targetKey]);
+  useEffect(centre, [centre]);
+  useFocusEffect(centre);
+
+  // The count is what is on screen: zoom out to the whole city and it grows.
+  const visibleCount = bounds ? (data ?? []).filter((i) => inBounds(bounds, i.location)).length : (data?.length ?? 0);
 
   const onLocate = async () => {
     const p = location ?? (await refresh());
@@ -72,13 +82,15 @@ export default function MapScreen() {
         selectedId={selectedId}
         onSelect={setSelectedId}
         onMapPress={() => setSelectedId(null)}
+        initialCenter={target}
+        onBoundsChange={setBounds}
         attributionBottom={0}
       />
 
       <View style={[styles.top, { top: insets.top + Space[1] }]} pointerEvents="box-none">
         <Glass style={styles.chip}>
           <View style={styles.chipDot} />
-          <AppText variant="label">{data ? tr.map.openCount(data.length) : tr.common.loading}</AppText>
+          <AppText variant="label">{data ? tr.map.openCount(visibleCount) : tr.common.loading}</AppText>
         </Glass>
         <ReportButton />
       </View>

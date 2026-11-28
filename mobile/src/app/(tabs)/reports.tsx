@@ -27,7 +27,6 @@ export default function ReportsScreen() {
     };
   }, [data]);
   const items = groups[filter];
-  const resolvedCount = groups.resolved.length;
 
   const none = data && data.items.length === 0;
 
@@ -35,14 +34,9 @@ export default function ReportsScreen() {
     <SafeAreaView style={styles.root} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <View style={styles.headerTitle}>
-            <AppText variant="display">{tr.reports.title}</AppText>
-            {data && data.items.length > 0 ? (
-              <AppText variant="sub" muted>
-                {tr.reports.summary(data.items.length, resolvedCount)}
-              </AppText>
-            ) : null}
-          </View>
+          <AppText variant="display" style={styles.headerTitle}>
+            {tr.reports.title}
+          </AppText>
           <ReportButton />
         </View>
 
@@ -119,5 +113,5 @@ const styles = StyleSheet.create({
   headerTitle: { flex: 1 },
   root: { flex: 1, backgroundColor: Colors.ground },
   content: { paddingHorizontal: Gutter, paddingTop: Space[2], paddingBottom: Space[6] * 2, gap: Space[3] },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Space[2], marginBottom: Space[1] },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Space[2], marginBottom: -Space[1.5] },
 });

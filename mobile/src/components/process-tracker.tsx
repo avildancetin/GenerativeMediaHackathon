@@ -25,14 +25,19 @@ export function ProcessTracker({ issue, compact = false }: { issue: Issue; compa
 
   return (
     <View style={compact ? styles.flatCompact : styles.flat}>
-      <View style={styles.now}>
-        <AppText variant={compact ? 'label' : 'title'} color={resolved ? Colors.action : Colors.ink}>
-          {now.title}
-        </AppText>
-        <AppText variant={compact ? 'meta' : 'sub'} muted numberOfLines={compact ? 1 : undefined}>
-          {now.body}
-        </AppText>
-      </View>
+      {compact ? (
+        // In the map sheet the track itself says the stage; a plain heading is enough.
+        <AppText variant="label">{dismissed ? now.title : tr.process.heading}</AppText>
+      ) : (
+        <View style={styles.now}>
+          <AppText variant="title" color={resolved ? Colors.action : Colors.ink}>
+            {now.title}
+          </AppText>
+          <AppText variant="sub" muted>
+            {now.body}
+          </AppText>
+        </View>
+      )}
 
       {dismissed ? null : (
         <View style={styles.track} accessible accessibilityLabel={tr.process.a11y(stage + 1, 4, now.title)}>
@@ -48,7 +53,7 @@ export function ProcessTracker({ issue, compact = false }: { issue: Issue; compa
                     { backgroundColor: resolved ? Colors.action : done ? Colors.ink : current ? Colors.action : Colors.sunken },
                   ]}
                 />
-                <AppText variant="meta" color={done || current ? Colors.ink : Colors.faint} numberOfLines={1}>
+                <AppText variant={current ? 'label' : 'meta'} color={done || current ? Colors.ink : Colors.faint} numberOfLines={1} style={current && styles.currentLabel}>
                   {s.short}
                 </AppText>
                 {date ? (
@@ -72,5 +77,6 @@ const styles = StyleSheet.create({
   now: { gap: Space[0.5] },
   track: { flexDirection: 'row', gap: Space[0.5] },
   step: { flex: 1, gap: 6 },
+  currentLabel: { fontSize: 13, lineHeight: 17 },
   segment: { height: 6, borderRadius: 3, marginBottom: 2 },
 });

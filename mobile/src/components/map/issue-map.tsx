@@ -17,9 +17,10 @@ const SCREEN_LAT_SPAN = 0.0062;
  * Android: Google Maps with a light grey style. Points of interest are hidden on both so the only
  * coloured things on the map are our issues.
  */
-export function IssueMap({ ref, issues, selectedId, onSelect, onMapPress, attributionBottom }: IssueMapProps) {
+export function IssueMap({ ref, issues, selectedId, onSelect, onMapPress, initialCenter, onBoundsChange, attributionBottom }: IssueMapProps) {
   const mapRef = useRef<MapView>(null);
   const first = issues.find((i) => i.id === selectedId) ?? issues[0];
+  const start = initialCenter ?? first?.location ?? { lat: 41.1068, lng: 28.9896 };
 
   useImperativeHandle(ref, () => ({
     focus(point, liftFor = 0) {
@@ -37,8 +38,16 @@ export function IssueMap({ ref, issues, selectedId, onSelect, onMapPress, attrib
       style={StyleSheet.absoluteFill}
       initialCamera={{
         ...CAMERA,
-        center: { latitude: first?.location.lat ?? 41.1068, longitude: first?.location.lng ?? 28.9896 },
+        center: { latitude: start.lat, longitude: start.lng },
       }}
+      onRegionChangeComplete={(r) =>
+        onBoundsChange?.({
+          north: r.latitude + r.latitudeDelta / 2,
+          south: r.latitude - r.latitudeDelta / 2,
+          east: r.longitude + r.longitudeDelta / 2,
+          west: r.longitude - r.longitudeDelta / 2,
+        })
+      }
       mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
       customMapStyle={Platform.OS === 'android' ? ANDROID_LIGHT_STYLE : undefined}
       userInterfaceStyle="light"

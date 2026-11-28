@@ -12,14 +12,10 @@ export const tr = {
   home: {
     fallbackPlace: 'Mahallen',
     openCount: (n: number) => `${n} açık sorun`,
-    seriousNearby: (n: number) => `${n} tanesi ciddi`,
-    viewfinderTitle: 'Bir sorun mu var?',
-    viewfinderBody: 'Fotoğrafını çek, gerisini biz hallederiz.',
-    nearbySummary: (open: number, serious: number) => (serious > 0 ? `${open} açık sorun · ${serious} tanesi ciddi` : `${open} açık sorun`),
     seeMap: 'Haritada gör',
     nearby: 'Yakınında',
-    mine: 'Son bildirimlerin',
-    seeAll: 'Tümü',
+    nearbyIn: (place: string) => `${place} çevresinde`,
+    emptyArea: 'Bu çevrede açık sorun yok. Bir sorun görürsen ilk bildiren sen ol.',
   },
 
   map: {
@@ -42,9 +38,13 @@ export const tr = {
   },
 
   camera: {
-    hint: 'Sorunu kadrajın ortasına al',
+    hint: 'Sorunu çerçevenin içine al',
     shoot: 'Fotoğraf çek',
-    torch: 'Flaş',
+    torch: 'Işık',
+    close: 'Vazgeç',
+    usePhoto: 'Fotoğrafı kullan',
+    confirmQuestion: 'Sorun net görünüyor mu?',
+    retake: 'Yeniden çek',
     permissionTitle: 'Kamera izni gerekiyor',
     permissionBody: 'Bildirim, sorunun yerinde çekilmiş bir fotoğrafıyla gönderilir.',
     allow: 'Kameraya izin ver',
@@ -56,6 +56,35 @@ export const tr = {
   sheet: {
     position: (n: number, total: number) => `${n} / ${total}`,
     details: 'Ayrıntılar',
+  },
+
+  flow: {
+    steps: ['Fotoğraf', 'Konum', 'Not'],
+    a11y: (n: number, total: number, label: string) => `Adım ${n} / ${total}: ${label}`,
+  },
+
+  location: {
+    title: 'Sorun tam olarak nerede?',
+    body: 'Haritayı kaydırıp iğneyi sorunun üstüne getir.',
+    fromYou: (distance: string) => `Konumundan ${distance} uzakta`,
+    atYou: 'Tam bulunduğun yerde',
+    tooFarTitle: 'İğne konumundan çok uzakta',
+    tooFarBody: (max: number) => `Bildirim, sorunun yanındayken gönderilir. İğneyi ${max} m içine getir.`,
+    resolving: 'Adres bulunuyor…',
+    confirm: 'Konumu onayla',
+    backToMe: 'Konumuma dön',
+    locating: 'Konumun alınıyor…',
+    denied: 'Bildirimin yerini doğrulamak için konum izni gerekiyor.',
+    allow: 'Konuma izin ver',
+    openSettings: 'Ayarları aç',
+  },
+
+  details: {
+    title: 'Eklemek istediğin bir şey var mı?',
+    body: 'Ekibin sorunu bulmasını kolaylaştıracak bir ayrıntı yazabilirsin. Boş bırakabilirsin.',
+    send: 'Belediyeye bildir',
+    editPhoto: 'Fotoğrafı değiştir',
+    editPlace: 'Konumu değiştir',
   },
 
   report: {
@@ -104,7 +133,7 @@ export const tr = {
     tracking: 'Takip no',
     analysis: 'Analiz',
     analysedIn: (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} sn'de incelendi`,
-    openIssue: 'Bildirimi aç',
+    openIssue: 'Ayrıntıları gör',
     badge: { accepted: 'Alındı', merged: 'Birleştirildi', rejected: 'Kabul edilmedi' },
     done: 'Tamam',
     retake: 'Tekrar çek',
@@ -129,6 +158,7 @@ export const tr = {
   },
 
   process: {
+    heading: 'Süreç',
     stages: [
       { short: 'Bildirildi', title: 'Bildirildi', body: 'Bildirim belediyeye ulaştı.' },
       { short: 'İnceleniyor', title: 'İnceleniyor', body: 'Belediye bildirimi değerlendiriyor ve ekibe yönlendirecek.' },
@@ -146,7 +176,6 @@ export const tr = {
     emptyBody: 'Sağ üstteki Bildir ile bir sorunu çektiğinde, takip numarası ve durumuyla bu listeye eklenir.',
     emptyFilter: 'Bu filtrede bildirimin yok.',
     rejected: 'Kabul edilmedi',
-    summary: (n: number, resolved: number) => (resolved > 0 ? `${n} bildirim · ${resolved} tanesi çözüldü` : `${n} bildirim`),
     joinedOn: (date: string) => `${date} tarihinde katıldın`,
   },
 

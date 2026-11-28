@@ -1,6 +1,6 @@
 /**
- * Hand-off between the report screens (form → analysing → result). One report at a time, in
- * memory: if the app is killed mid-report, the citizen simply starts again.
+ * Hand-off between the report screens (camera → location → details → analysing → result). One
+ * report at a time, in memory: if the app is killed mid-report, the citizen simply starts again.
  */
 import { router } from 'expo-router';
 
@@ -10,18 +10,23 @@ type Draft = { photoUri: string; location: GeoPoint; note?: string };
 
 let draft: Draft | null = null;
 let result: SubmitReportResponse | null = null;
-let pending: { photoUri: string | null; cameraDenied: boolean } | null = null;
+let photo: string | null = null;
+let point: GeoPoint | null = null;
+let address: string | null = null;
 
 export const reportSession = {
-  /** Photo captured before the form opened (the camera opens first, then the form). */
-  setPending(photoUri: string | null, cameraDenied = false) {
-    pending = { photoUri, cameraDenied };
+  /** Step 1: the confirmed photo. */
+  setPhoto(uri: string) {
+    photo = uri;
   },
-  takePending() {
-    const p = pending;
-    pending = null;
-    return p;
+  photo: () => photo,
+  /** Step 2: where the pin was confirmed (checked against the phone's own position). */
+  setPoint(p: GeoPoint, label?: string) {
+    point = p;
+    address = label ?? null;
   },
+  point: () => point,
+  address: () => address,
   setDraft(d: Draft) {
     draft = d;
     result = null;
@@ -37,7 +42,9 @@ export const reportSession = {
   clear() {
     draft = null;
     result = null;
-    pending = null;
+    photo = null;
+    point = null;
+    address = null;
   },
 };
 
