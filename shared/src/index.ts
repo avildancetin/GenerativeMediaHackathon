@@ -105,13 +105,24 @@ export interface Report {
   id: string; // "rep_…"
   createdAt: string;
   reporterId: string;
-  photoUrl: string;
+  photoUrl: string; // the PUBLIC photo (faces and plates blurred); "" until photoStatus is "public"
+  photoStatus?: PhotoStatus; // absent on older data = "public"
   location: GeoPoint;
   note?: string;
   verdict: ReportVerdict;
   analysis: Analysis;
   issueId: string | null; // null when rejected
   pipeline: { mode: PipelineMode; totalMs: number; totalCostUsd: number; stages: PipelineStage[] };
+}
+
+/** Privacy checks on a report photo: running, published (blurred), or kept private. */
+export const PHOTO_STATUSES = ['processing', 'public', 'withheld'] as const;
+export type PhotoStatus = (typeof PHOTO_STATUSES)[number];
+
+/** POST /api/transcribe (citizen login, multipart `audio`). */
+export interface TranscribeResponse {
+  text: string; // Turkish transcript; "" when nothing was said
+  durationSec?: number;
 }
 
 export interface PriorityBreakdown {
@@ -133,7 +144,7 @@ export interface Issue {
   priorityBreakdown: PriorityBreakdown;
   title: string;
   description: string;
-  coverPhotoUrl: string;
+  coverPhotoUrl: string; // "" until the first report's photo is public (photo_ready)
   fixPreviewUrl?: string; // optional generated "after repair" image
   statusHistory: StatusChange[]; // oldest first
   reportIds: string[];
@@ -320,7 +331,7 @@ export interface UsersResponse {
 export const SERVER_EVENT_TYPES = ['hello', 'report.created', 'issue.updated', 'stats.updated'] as const;
 export type ServerEventType = (typeof SERVER_EVENT_TYPES)[number];
 
-export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview';
+export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview' | 'photo_ready';
 
 export type ServerEvent =
   | { type: 'hello'; pipelineMode: PipelineMode; serverTime: string }

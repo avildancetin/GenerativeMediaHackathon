@@ -18,6 +18,7 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | GET    | `/api/issues`                | dashboard, mobile| query: `status`, `category`, `limit`, `near=lat,lng`, `radius` (m) | `{ issues: Issue[] }` sorted by `priorityScore` desc |
 | GET    | `/api/issues/:id`            | dashboard, mobile| –                                | `{ issue: Issue, reports: Report[] }` |
 | POST   | `/api/issues/:id/confirm`    | mobile (**citizen login**) | – (empty body)          | `Issue` (current); 401 not logged in. See **"Ben de gördüm"** |
+| POST   | `/api/transcribe`            | mobile (**citizen login**) | multipart: `audio` file (m4a / aac / mp3 / wav / webm, ≤ 10 MB, ≤ 2 min) | `TranscribeResponse`; 401 not logged in, 413 too large, 415 not audio, 502 transcription failed. See **Voice note** |
 | PATCH  | `/api/issues/:id`            | dashboard (**staff+**) | `{ "status": IssueStatus }`      | `Issue`; 401 without login, 403 for citizens |
 | GET    | `/api/stats`                 | dashboard        | –                                | `Stats`                |
 | GET    | `/api/reporters/:reporterId` | mobile           | –                                | `ReporterProfile`      |
@@ -47,6 +48,9 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 
 The call is **synchronous**: it returns after the pipeline finishes (target < 4 s), so the app can show
 the verdict immediately. Slow optional steps (fix preview) run afterwards and update the issue later.
+Verification, classification and the duplicate check run in **one** vision call, so `pipeline.stages`
+has an `analyze` stage (its `note` includes the duplicate decision) and no separate `dedupe` stage;
+the privacy checks add a `privacy` stage afterwards.
 
 ## Language
 
@@ -111,13 +115,23 @@ interface Report {
   id: string;                  // "rep_…"
   createdAt: string;
   reporterId: string;
-  photoUrl: string;
+  photoUrl: string;            // the PUBLIC photo (faces and plates blurred); "" until photoStatus is "public"
+  photoStatus?: PhotoStatus;   // added; absent on older data = "public". See "Privacy: photos on the public map"
   location: GeoPoint;
   note?: string;
   verdict: ReportVerdict;
   analysis: Analysis;
   issueId: string | null;      // null when rejected
   pipeline: { mode: 'fal' | 'mock'; totalMs: number; totalCostUsd: number; stages: PipelineStage[] };
+}
+
+type PhotoStatus = 'processing'   // privacy checks still running (seconds)
+                 | 'public'       // blurred photo published at photoUrl
+                 | 'withheld';    // a check failed or flagged it: kept private, never published
+
+interface TranscribeResponse {
+  text: string;                // Turkish transcript, trimmed; "" when nothing was said
+  durationSec?: number;
 }
 
 interface Issue {
@@ -132,7 +146,7 @@ interface Issue {
   priorityBreakdown: { severity: number; reports: number; category: number; age: number };
   title: string;
   description: string;
-  coverPhotoUrl: string;
+  coverPhotoUrl: string;       // "" until the first report's photo is public (see photo_ready)
   fixPreviewUrl?: string;      // optional generated "after repair" image
   statusHistory: StatusChange[]; // oldest first; see "Status history and push notifications"
   reportIds: string[];
@@ -268,6 +282,28 @@ send `Authorization: Bearer <token>` on every request. Store it in `SecureStore`
 The CSV export is a file download, so fetch it with the token and save the blob (a plain link
 cannot send the header).
 
+## Privacy: photos on the public map
+
+Report photos are public (map, issue pages), so the original photo is **never** served. After the
+pipeline answers, the backend runs two checks in the background (seconds, off the citizen's wait):
+
+1. **NSFW filter** on the photo. Flagged ⇒ `withheld`.
+2. **Face and licence-plate blur**: segment faces and plates, blur those regions, store the blurred copy.
+
+Only when both succeed is the blurred copy published: `report.photoStatus = "public"`, `photoUrl` set,
+and for a new issue `coverPhotoUrl` set plus `issue.updated` with `change: "photo_ready"`. If either
+check fails or flags the photo, it stays private (`withheld`, `photoUrl` stays ""): the issue itself
+is still valid and listed, just without a photo. Fail closed: never publish an unchecked photo.
+
+The submitting app already has the photo locally, so it can show it on the result screen meanwhile.
+The pipeline appends a `privacy` stage (ms, models, cost, outcome) to `report.pipeline.stages`.
+
+## Voice note
+
+`POST /api/transcribe` (citizen login, multipart field `audio`) turns a short Turkish voice note into
+text for the report's `note` field. The app sends the text with the report as usual; the audio is
+not stored. Speech-to-text runs on fal; the response is synchronous (a few seconds).
+
 ## "Ben de gördüm" (confirm without a photo)
 
 `POST /api/issues/:id/confirm` (empty body, citizen login required) lets a citizen confirm an issue
@@ -309,7 +345,8 @@ JSON below. The objects are exactly the ones the REST endpoints return, so the s
 works for both.
 
 ```ts
-type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview';
+type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview'
+                 | 'photo_ready';   // added: the blurred cover photo was published
 
 type ServerEvent =
   | { type: 'hello'; pipelineMode: 'fal' | 'mock'; serverTime: string }      // first message
@@ -323,6 +360,7 @@ type ServerEvent =
 | `report.created` | a report finished the pipeline | live feed; per-stage ms, model and cost (`report.pipeline`) | own report history (filter with `reporterId`) |
 | `issue.updated` `created` / `merged` / `confirmed` | new issue, or a duplicate report or a "Ben de gördüm" raised `reportCount` / `priorityScore` | re-rank the worklist, add or move map pins | public map pins |
 | `issue.updated` `status` | staff `PATCH`ed the status | keep several open panels in sync | "your pothole is being fixed / was fixed" (+20 bonus via `/api/reporters/:id`) |
+| `issue.updated` `photo_ready` | the privacy checks published the blurred photo (`coverPhotoUrl` set) | show the photo | show the photo on the map and issue page |
 | `issue.updated` `fix_preview` | the async "after repair" image is ready | show `fixPreviewUrl` | show `fixPreviewUrl` on the result card |
 | `stats.updated` | after any of the above | KPI tiles (avg latency, cost per report) | – |
 
