@@ -10,9 +10,12 @@ import { Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
 import { LocationPreview } from '@/components/map/location-preview';
 import { PillButton } from '@/components/pill-button';
+import { VoiceNote } from '@/components/voice-note';
 import { Colors, Fonts, Gutter, Radius, Space } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
 import { reportSession } from '@/lib/report-session';
+
+const NOTE_MAX = 280;
 
 /**
  * Adım 3, Not: an optional note, what is about to be sent (photo and place), and the send action.
@@ -62,12 +65,15 @@ export default function DetailsStep() {
           placeholder={tr.report.notePlaceholder}
           placeholderTextColor={Colors.faint}
           multiline
-          maxLength={280}
+          maxLength={NOTE_MAX}
           style={styles.note}
           selectionColor={Colors.action}
           submitBehavior="blurAndSubmit"
           returnKeyType="done"
         />
+
+        {/* Spoken text is added to whatever is already typed, and can still be edited. */}
+        <VoiceNote onText={(text) => setNote((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text).slice(0, NOTE_MAX))} />
 
         <View style={styles.summary}>
           <View style={styles.tiles}>

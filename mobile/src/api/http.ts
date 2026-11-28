@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
 import { authStore } from '@/lib/auth';
 import { config } from '@/lib/config';
 
-import type { Api, AuthResponse, IssueQuery, NewReport, PhoneStartResponse, Report, User } from './types';
+import type { Api, AuthResponse, IssueQuery, NewReport, PhoneStartResponse, Report, TranscribeResponse, User } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -121,4 +121,22 @@ export const httpApi: Api = {
   },
 
   confirmIssue: (issueId) => request(`/api/issues/${encodeURIComponent(issueId)}/confirm`, { method: 'POST' }),
+
+  async transcribe(audioUri) {
+    const form = new FormData();
+    if (Platform.OS === 'web') {
+      form.append('audio', await (await fetch(audioUri)).blob(), 'note.webm');
+    } else {
+      // Same Blob-like File as the photo upload (see submitReport); the recorder writes .m4a.
+      const { File } = require('expo-file-system') as typeof import('expo-file-system');
+      form.append('audio', new File(audioUri) as unknown as Blob, 'note.m4a');
+    }
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 45_000);
+    try {
+      return await request<TranscribeResponse>('/api/transcribe', { method: 'POST', body: form, signal: abort.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  },
 };

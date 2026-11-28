@@ -33,6 +33,7 @@ const ICONS = {
   personOn: { ios: 'person.fill', android: 'person', web: 'person' },
   shield: { ios: 'lock.shield', android: 'shield', web: 'shield' },
   info: { ios: 'info.circle', android: 'info', web: 'info' },
+  mic: { ios: 'mic.fill', android: 'mic', web: 'mic' },
 } satisfies Record<string, SymbolName>;
 
 const CATEGORY_ICONS: Record<CategoryId, SymbolName> = {

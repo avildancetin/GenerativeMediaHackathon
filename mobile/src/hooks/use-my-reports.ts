@@ -58,7 +58,7 @@ export function useMyReports() {
       // An accepted/merged report whose issue could not be loaded is skipped, not shown as rejected.
       if (report.verdict !== 'rejected' && !issue) return null;
       const category = issue?.category ?? report.analysis.category;
-      return { key: report.id, kind: 'reported', title: categoryLabel(category), category, photoUrl: report.photoUrl, date: report.createdAt, issue, report };
+      return { key: report.id, kind: 'reported', title: categoryLabel(category), category, photoUrl: report.photoUrl || issue?.coverPhotoUrl || undefined, date: report.createdAt, issue, report };
     });
 
     const joined = await Promise.all(

@@ -66,13 +66,25 @@ export interface Report {
   id: string;
   createdAt: string;
   reporterId: string;
+  /** The public photo (faces and plates blurred); "" until photoStatus is "public". */
   photoUrl: string;
+  /** Absent on older data = "public". */
+  photoStatus?: PhotoStatus;
   location: GeoPoint;
   note?: string;
   verdict: ReportVerdict;
   analysis: Analysis;
   issueId: string | null;
   pipeline: PipelineTrace;
+}
+
+/** processing: privacy checks running · public: blurred photo at photoUrl · withheld: never published. */
+export type PhotoStatus = 'processing' | 'public' | 'withheld';
+
+/** POST /api/transcribe */
+export interface TranscribeResponse {
+  text: string;
+  durationSec?: number;
 }
 
 export interface PriorityBreakdown {
@@ -96,6 +108,7 @@ export interface Issue {
   priorityBreakdown: PriorityBreakdown;
   title: string;
   description: string;
+  /** "" until the first report's photo has passed the privacy checks. */
   coverPhotoUrl: string;
   fixPreviewUrl?: string;
   /** Oldest first. Optional here so older payloads (mock, cached) still type-check. */
@@ -213,6 +226,8 @@ export interface Api {
   getReporter(reporterId: string): Promise<ReporterProfile>;
   /** "Ben de gördüm": POST /api/issues/:id/confirm (citizen login, empty body) -> current Issue. */
   confirmIssue(issueId: string): Promise<Issue>;
+  /** Voice note → Turkish text: POST /api/transcribe (citizen login, multipart `audio`). */
+  transcribe(audioUri: string): Promise<TranscribeResponse>;
 
   /**
    * Citizens log in by phone: POST /api/auth/phone/start { phone } -> PhoneStartResponse, then
