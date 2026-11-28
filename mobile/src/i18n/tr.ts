@@ -301,6 +301,10 @@ export const tr = {
     accountLine: (phone: string) => `${phone} · telefonla giriş`,
   },
 
+  mockBanner: {
+    forced: 'Çevrimdışı demo: bildirimler sunucuya gönderilmiyor (EXPO_PUBLIC_USE_MOCK=true).',
+    no_backend_url: 'Sunucu adresi bulunamadı: bildirimler gönderilmiyor. mobile/.env içinde EXPO_PUBLIC_API_URL ayarlayın.',
+  },
   common: {
     loading: 'Yükleniyor…',
     retry: 'Tekrar dene',
