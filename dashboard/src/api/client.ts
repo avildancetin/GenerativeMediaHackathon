@@ -1,4 +1,4 @@
-import type { Health, Issue, IssueDetail, IssueStatus, Severity, Stats } from '../types/contract';
+import type { AuthResponse, Health, Issue, IssueDetail, IssueStatus, Severity, Stats } from '../types/contract';
 import type { Audience, DepartmentAction, DepartmentId, DismissReason, IssueEvent, Notification } from '../types/proposed';
 
 // Data source selection (env vars, see .env.example):
@@ -44,6 +44,17 @@ export interface Api {
   getIssueHistory(id: string): Promise<IssueEvent[]>;
 }
 
+// Bearer token from POST /api/auth/login (set by auth/session.ts). Sent on every request.
+let authToken: string | null = null;
+let onUnauthorized: (() => void) | null = null;
+export function setAuthToken(token: string | null) {
+  authToken = token;
+}
+/** Called when the backend rejects our token (expired, revoked, password reset). */
+export function setUnauthorizedHandler(fn: (() => void) | null) {
+  onUnauthorized = fn;
+}
+
 const notInContract = () => Promise.reject(new Error('This action is not in the API contract yet'));
 
 async function request<T>(path: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
@@ -53,9 +64,14 @@ async function request<T>(path: string, init?: RequestInit & { timeoutMs?: numbe
     const res = await fetch(`${API_URL}${path}`, {
       ...init,
       signal: ctrl.signal,
-      headers: { Accept: 'application/json', ...(init?.body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: {
+        Accept: 'application/json',
+        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+      },
     });
     const body = await res.json().catch(() => ({}));
+    if (res.status === 401 && authToken) onUnauthorized?.();
     if (!res.ok) throw new Error((body as { error?: string }).error || `HTTP ${res.status} on ${path}`);
     return body as T;
   } finally {
@@ -83,15 +99,31 @@ const httpApi: Api = {
   getIssueHistory: async () => [],
 };
 
-export async function connect(): Promise<{ api: Api; connection: Connection }> {
+/** Which data source the panel will use: the backend if it answers, else fixtures (see SOURCE). */
+export async function detectDataMode(): Promise<{ mode: DataMode; health?: Health }> {
   if (SOURCE !== 'fixtures') {
     try {
-      const health = await request<Health>('/api/health', { timeoutMs: 1500 });
-      return { api: httpApi, connection: { mode: 'api', health } };
+      return { mode: 'api', health: await request<Health>('/api/health', { timeoutMs: 1500 }) };
     } catch (err) {
       if (SOURCE === 'api') throw err;
     }
   }
+  return { mode: 'fixtures' };
+}
+
+/** POST /api/auth/login (staff, coordinators, admin). Errors carry the backend's Turkish message. */
+export function apiLogin(email: string, password: string): Promise<AuthResponse> {
+  return request<AuthResponse>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+}
+
+/** POST /api/auth/logout: revokes the current token. */
+export function apiLogout(): Promise<unknown> {
+  return request('/api/auth/logout', { method: 'POST', body: '{}' });
+}
+
+export async function connect(): Promise<{ api: Api; connection: Connection }> {
+  const detected = await detectDataMode();
+  if (detected.mode === 'api') return { api: httpApi, connection: { mode: 'api', health: detected.health } };
   // Loaded lazily so fixture code never ships in an API-only build path.
   const { fixtureApi, startFixtureSimulation } = await import('../fixtures/store');
   if (import.meta.env.VITE_FIXTURE_SIMULATION !== 'false') startFixtureSimulation();

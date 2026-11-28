@@ -17,7 +17,7 @@ import { placeholderPhoto } from '../lib/placeholder';
 import { CATEGORY_LABELS } from '../lib/labels';
 import { exampleIssue, exampleReport } from './contractExample';
 import { DISMISS_REASONS, type Audience, type DepartmentAction, type DepartmentId, type DismissReason, type IssueEvent, type IssueEventKind, type Notification, type NotificationKind, type ProposedIssueFields } from '../types/proposed';
-import { DEPARTMENT_IDS, suggestDepartment } from '../lib/departments';
+import { DEPARTMENT_IDS, DEPARTMENT_LABELS, suggestDepartment } from '../lib/departments';
 
 // Neighbourhood centres around the contract example (Şişli / Beşiktaş, Istanbul).
 const AREAS: [number, number][] = [
@@ -34,11 +34,11 @@ const AREAS: [number, number][] = [
 
 const CATEGORY_MIX: [CategoryId, number][] = [
   ['pothole', 24], ['sidewalk', 16], ['streetlight', 12], ['drainage', 15], ['garbage', 11],
-  ['road_sign', 8], ['fallen_tree', 4], ['graffiti', 7], ['other', 3],
+  ['road_sign', 8], ['fallen_tree', 4], ['public_property', 7], ['other', 3],
 ];
 const SEVERITY_BIAS: Record<CategoryId, number> = {
   pothole: 3.4, sidewalk: 2.9, drainage: 3.5, streetlight: 2.8, road_sign: 2.6,
-  fallen_tree: 4.2, garbage: 2.2, graffiti: 1.3, other: 2,
+  fallen_tree: 4.2, garbage: 2.2, public_property: 2.4, other: 2,
 };
 const DESCRIPTIONS: Record<CategoryId, [string, string][]> = {
   pothole: [
@@ -69,8 +69,11 @@ const DESCRIPTIONS: Record<CategoryId, [string, string][]> = {
     ['Kaldırıma inşaat molozu dökülmüş.', 'Kaldırımın yarısını kapatıyor.'],
     ['Köşede taşan konteynerler ve açık poşetler.', 'Hijyen sorunu, acil tehlike yok.'],
   ],
-  graffiti: [['Kamu duvarında grafiti.', 'Sadece görsel.']],
-  other: [['Yol kenarında hasarlı babası (bollard).', 'Babası sallanıyor ama ayakta.']],
+  public_property: [
+    ['Parktaki bank kırılmış.', 'Oturma yeri çökmüş, kenarında keskin uçlar var.'],
+    ['Yol kenarında hasarlı babası (bollard).', 'Babası sallanıyor ama ayakta.'],
+  ],
+  other: [['Kaldırım kenarında terk edilmiş inşaat bariyeri.', 'Yayaların geçişini kısmen daraltıyor.']],
 };
 const NOTES = [undefined, undefined, undefined, 'Haftalardır böyle', 'Geceleri çok tehlikeli', 'Okul kapısının hemen önünde', 'Her yağmurda daha da kötüleşiyor'];
 const REJECT_REASONS: RejectReason[] = ['not_infrastructure', 'blurry', 'not_a_real_photo', 'low_confidence'];
@@ -99,6 +102,14 @@ const issues = new Map<string, Issue & ProposedIssueFields>();
 const reports = new Map<string, Report>();
 const notifications: Notification[] = [];
 const events: IssueEvent[] = [];
+
+/** Contract statusHistory entry, attributed to the demo coordinator or a department. */
+function changeStatus(issue: Issue, to: IssueStatus, actor: Audience | null, at = new Date().toISOString()) {
+  if (issue.status === to) return;
+  const by = !actor ? null : actor === 'admin' ? { id: 'usr_demo_admin', displayName: 'Belediye Koordinatörü' } : { id: `usr_demo_${actor}`, displayName: DEPARTMENT_LABELS[actor] };
+  issue.statusHistory.push({ from: issue.status, to, at, by });
+  issue.status = to;
+}
 
 function record(issue: Issue, kind: IssueEventKind, actor: Audience, extra: Partial<IssueEvent> = {}) {
   events.push({ id: newId('evt'), issueId: issue.id, at: new Date().toISOString(), kind, actor, ...extra });
@@ -178,6 +189,7 @@ function createIssue(at: number, location?: { lat: number; lng: number }): Issue
     priorityScore: 0,
     priorityBreakdown: { severity: 0, reports: 0, category: 0, age: 0 },
     title: CATEGORY_LABELS[category],
+    statusHistory: [{ from: null, to: 'open', at: new Date(at).toISOString(), by: null }],
     description: '',
     coverPhotoUrl: '',
     reportIds: [],
@@ -244,25 +256,29 @@ function seed() {
     const extra = Math.round(Math.pow(r(), 2.3) * 14);
     for (let k = 0; k < extra; k++) addMergedReport(issue, createdAt + r() * age);
     const roll = r();
-    issue.status = roll < 0.5 ? 'open' : roll < 0.76 ? 'in_progress' : roll < 0.94 ? 'resolved' : 'dismissed';
+    const target: IssueStatus = roll < 0.5 ? 'open' : roll < 0.76 ? 'in_progress' : roll < 0.94 ? 'resolved' : 'dismissed';
     const stored = issues.get(issue.id)!;
     // Issues already being worked on were assigned to the suggested department (or Fen İşleri).
-    if (issue.status === 'in_progress' || issue.status === 'resolved') {
+    if (target === 'in_progress' || target === 'resolved') {
       const department = suggestDepartment(issue.category) ?? 'fen_isleri';
       const assignedAt = createdAt + r() * age * 0.5;
       stored.assignedTo = department;
       stored.assignedAt = new Date(assignedAt).toISOString();
+      changeStatus(issue, 'in_progress', 'admin', stored.assignedAt);
       record(issue, 'assigned', 'admin', { department, at: stored.assignedAt });
       notify(department, 'assigned', issue, department, { at: stored.assignedAt, read: r() < 0.75 });
-      if (issue.status === 'resolved') {
+      if (target === 'resolved') {
         issue.resolvedAt = new Date(assignedAt + r() * (now - assignedAt)).toISOString();
+        changeStatus(issue, 'resolved', department, issue.resolvedAt);
         record(issue, 'resolved', department, { department, at: issue.resolvedAt });
         notify('admin', 'resolved', issue, department, { at: issue.resolvedAt, read: true });
       }
     }
-    if (issue.status === 'dismissed') {
+    if (target === 'dismissed') {
+      const at = new Date(createdAt + r() * age).toISOString();
       stored.dismissReason = pick(DISMISS_REASONS);
-      record(issue, 'dismissed', 'admin', { dismissReason: stored.dismissReason, at: new Date(createdAt + r() * age).toISOString() });
+      changeStatus(issue, 'dismissed', 'admin', at);
+      record(issue, 'dismissed', 'admin', { dismissReason: stored.dismissReason, at });
     }
   }
 
@@ -271,9 +287,9 @@ function seed() {
     const mine = [...issues.values()].filter((i) => i.assignedTo === d && i.status === 'in_progress').length;
     const candidates = [...issues.values()].filter((i) => i.id !== exampleIssue.id && i.status === 'open' && suggestDepartment(i.category) === d);
     for (const issue of candidates.slice(0, Math.max(0, 4 - mine))) {
-      issue.status = 'in_progress';
       issue.assignedTo = d;
       issue.assignedAt = new Date(now - between(2, 72) * 3_600_000).toISOString();
+      changeStatus(issue, 'in_progress', 'admin', issue.assignedAt);
       record(issue, 'assigned', 'admin', { department: d, at: issue.assignedAt });
       notify(d, 'assigned', issue, d, { at: issue.assignedAt, read: r() < 0.5 });
     }
@@ -329,7 +345,7 @@ export const fixtureApi = {
   async patchIssue(id: string, status: IssueStatus): Promise<Issue> {
     const issue = issues.get(id);
     if (!issue) throw new Error(`Issue ${id} not found`);
-    issue.status = status;
+    changeStatus(issue, status, 'admin');
     issue.updatedAt = new Date().toISOString();
     if (status === 'resolved') issue.resolvedAt = issue.updatedAt;
     else delete issue.resolvedAt;
@@ -372,7 +388,7 @@ export const fixtureApi = {
     if (department) {
       issue.assignedTo = department;
       issue.assignedAt = issue.updatedAt;
-      if (issue.status === 'open') issue.status = 'in_progress';
+      if (issue.status === 'open') changeStatus(issue, 'in_progress', 'admin');
     } else {
       delete issue.assignedTo;
       delete issue.assignedAt;
@@ -392,13 +408,13 @@ export const fixtureApi = {
     const now = new Date().toISOString();
     issue.updatedAt = now;
     if (action === 'resolve') {
-      issue.status = 'resolved';
+      changeStatus(issue, 'resolved', department, now);
       issue.resolvedAt = now;
     } else {
       delete issue.assignedTo;
       delete issue.assignedAt;
       delete issue.resolvedAt;
-      issue.status = 'open';
+      changeStatus(issue, 'open', department, now);
       issue.returned = { department, reason: action, note: note || undefined, at: now };
     }
     record(issue, action === 'resolve' ? 'resolved' : action, department, { department, note: note || undefined });
