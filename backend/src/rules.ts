@@ -57,4 +57,4 @@ export function distanceM(a: GeoPoint, b: GeoPoint): number {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-export const newId = (prefix: 'rep' | 'iss') => `${prefix}_${randomBytes(5).toString('hex')}`;
+export const newId = (prefix: 'rep' | 'iss' | 'act') => `${prefix}_${randomBytes(5).toString('hex')}`;

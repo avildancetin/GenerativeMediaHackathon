@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import type { Context, MiddlewareHandler } from 'hono';
 import { config } from './config.ts';
 import { store, type StoredUser } from './store.ts';
-import type { AuthResponse, User, UserRole } from './types.ts';
+import type { AuthResponse, DepartmentId, User, UserRole } from './types.ts';
 
 const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 const SESSION_DAYS = 30;
@@ -40,7 +40,12 @@ export const publicUser = (u: StoredUser): User => ({
   displayName: u.displayName,
   role: u.role,
   createdAt: u.createdAt,
+  ...(u.role === 'staff' && u.department ? { department: u.department } : {}),
 });
+
+/** A department account ("birim hesabı"): a staff user with a department. Acts only via department-action. */
+export const isDepartmentAccount = (u: StoredUser | null | undefined): u is StoredUser & { department: DepartmentId } =>
+  !!u && u.role === 'staff' && !!u.department;
 
 export async function createSession(user: StoredUser): Promise<AuthResponse> {
   const token = randomBytes(32).toString('base64url');

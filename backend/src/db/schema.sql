@@ -105,3 +105,15 @@ update issues
 -- Roles: 'coordinator' ("Koordinatör") added. Recreate the check so older databases accept it.
 alter table users drop constraint if exists users_role_check;
 alter table users add constraint users_role_check check (role in ('citizen', 'staff', 'coordinator', 'admin'));
+
+-- Departments: a staff account with a department is a department account ("birim hesabı").
+alter table users add column if not exists department text;
+
+-- Notifications are built from issue activity; only the per-user read state is stored.
+create table if not exists notification_reads (
+  user_id         text not null references users (id) on delete cascade,
+  notification_id text not null,
+  read_at         timestamptz not null default now(),
+  primary key (user_id, notification_id)
+);
+alter table notification_reads enable row level security;

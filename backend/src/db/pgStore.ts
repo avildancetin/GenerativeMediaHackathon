@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import type { Issue, PipelineStage, Report } from '../types.ts';
+import type { DepartmentId, Issue, PipelineStage, Report } from '../types.ts';
 import { createLock, upgradeIssue, upgradeReport, type IssueFilter, type ReportFilter, type Session, type Store, type StoredUser } from './types.ts';
 
 const SCHEMA = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'schema.sql'), 'utf8');
@@ -62,7 +62,16 @@ const INSERT_REPORT = `
   insert into reports (id, issue_id, reporter_id, verdict, category, created_at, data)
   values ($1, $2, $3, $4, $5, $6, $7::jsonb)`;
 
-type UserRow = { id: string; email: string | null; phone: string | null; display_name: string; role: StoredUser['role']; password_hash: string | null; created_at: string };
+type UserRow = {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  display_name: string;
+  role: StoredUser['role'];
+  password_hash: string | null;
+  created_at: string;
+  department: string | null;
+};
 const toUser = (r: UserRow): StoredUser => ({
   id: r.id,
   email: r.email ?? '',
@@ -71,10 +80,11 @@ const toUser = (r: UserRow): StoredUser => ({
   role: r.role,
   passwordHash: r.password_hash,
   createdAt: r.created_at,
+  ...(r.department ? { department: r.department as DepartmentId } : {}),
 });
 // Empty email / missing phone are stored as NULL so the unique indexes allow many citizens / staff.
-const userRow = (u: StoredUser) => [u.id, u.email || null, u.phone ?? null, u.displayName, u.role, u.passwordHash, u.createdAt];
-const INSERT_USER = `insert into users (id, email, phone, display_name, role, password_hash, created_at) values ($1, $2, $3, $4, $5, $6, $7)`;
+const userRow = (u: StoredUser) => [u.id, u.email || null, u.phone ?? null, u.displayName, u.role, u.passwordHash, u.createdAt, u.department ?? null];
+const INSERT_USER = `insert into users (id, email, phone, display_name, role, password_hash, created_at, department) values ($1, $2, $3, $4, $5, $6, $7, $8)`;
 
 export function createPgStore(opts: PgOptions): Store {
   const pool = new pg.Pool({
@@ -249,9 +259,22 @@ export function createPgStore(opts: PgOptions): Store {
       await q(INSERT_USER, userRow(user));
     },
     async updateUser(u) {
-      await q('update users set email = $2, phone = $3, display_name = $4, role = $5, password_hash = $6 where id = $1', [
-        u.id, u.email || null, u.phone ?? null, u.displayName, u.role, u.passwordHash,
+      await q('update users set email = $2, phone = $3, display_name = $4, role = $5, password_hash = $6, department = $7 where id = $1', [
+        u.id, u.email || null, u.phone ?? null, u.displayName, u.role, u.passwordHash, u.department ?? null,
       ]);
+    },
+
+    async listNotificationReads(userId) {
+      const { rows } = await q<{ notification_id: string }>('select notification_id from notification_reads where user_id = $1', [userId]);
+      return rows.map((r) => r.notification_id);
+    },
+    async addNotificationReads(userId, ids) {
+      if (!ids.length) return;
+      await q(
+        `insert into notification_reads (user_id, notification_id)
+         select $1, unnest($2::text[]) on conflict do nothing`,
+        [userId, ids],
+      );
     },
 
     async getSession(tokenHash) {
@@ -300,6 +323,7 @@ export function createPgStore(opts: PgOptions): Store {
         await c.query('delete from issues');
         if (next.users) {
           await c.query('delete from sessions');
+          await c.query('delete from notification_reads');
           await c.query('delete from users');
           for (const u of next.users) await c.query(INSERT_USER, userRow(u));
         }
