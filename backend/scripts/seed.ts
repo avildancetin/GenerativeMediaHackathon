@@ -18,8 +18,20 @@ import {
   type Severity,
 } from '../src/types.ts';
 
-// Demo city centre (Beşiktaş, Istanbul — matches the contract examples). Override with SEED_CENTER=lat,lng
-const [cLat, cLng] = (process.env.SEED_CENTER ?? '41.0662,29.0098').split(',').map(Number) as [number, number];
+// Demo centre: Vadistanbul (Sarıyer, Istanbul), where the live demo happens. Every seeded issue lies
+// within SEED_RADIUS_M of it, so all of them show in the app's 1.5 km "… çevresinde" list.
+// Override with SEED_CENTER=lat,lng and SEED_RADIUS_M.
+const [cLat, cLng] = (process.env.SEED_CENTER ?? '41.1068,28.9896').split(',').map(Number) as [number, number];
+const RADIUS_M = Number(process.env.SEED_RADIUS_M) || 1300;
+/** Uniform random point in a disc of `radiusM` around the centre. */
+function around(radiusM: number) {
+  const r = radiusM * Math.sqrt(rand());
+  const a = rand() * 2 * Math.PI;
+  return {
+    lat: cLat + (r * Math.cos(a)) / 111_320,
+    lng: cLng + (r * Math.sin(a)) / (111_320 * Math.cos((cLat * Math.PI) / 180)),
+  };
+}
 
 // Deterministic PRNG so every teammate gets the same seed data.
 let s = 42;
@@ -137,7 +149,7 @@ async function main() {
     const sample = pick(SAMPLES[category]);
     const status = STATUS_MIX[idx % STATUS_MIX.length]!;
     // Scatter within ~1.5 km of the centre.
-    const location = { lat: cLat + (rand() - 0.5) * 0.027, lng: cLng + (rand() - 0.5) * 0.036 };
+    const location = around(RADIUS_M);
     const createdMs = now - Math.floor(rand() * 9 * 86_400_000) - 3_600_000;
     const reportCount = pick([1, 1, 1, 2, 2, 3, 4, 6, 8]);
     const issueId = newId('iss');
@@ -211,7 +223,7 @@ async function main() {
       createdAt: new Date(now - Math.floor(rand() * 3 * 86_400_000)).toISOString(),
       reporterId: pick(REPORTERS),
       photoUrl: photo('other'),
-      location: { lat: cLat + (rand() - 0.5) * 0.02, lng: cLng + (rand() - 0.5) * 0.02 },
+      location: around(RADIUS_M),
       verdict: 'rejected',
       analysis: {
         isValid: false,
@@ -238,7 +250,7 @@ async function main() {
   console.log(`seeded ${issues.length} issues and ${reports.length} reports around ${cLat},${cLng}`);
   console.log(`db: ${store.describe}`);
   console.log(`demo accounts (password "${DEMO_PASSWORD}"): ${ACCOUNTS.map((a) => `${a.email} [${a.role}]`).join(', ')}`);
-  console.log(`photos: ${config.publicUrl}/uploads/seed/  (set PUBLIC_URL before seeding if phones need a LAN IP)`);
+  console.log(`photos: served from <PUBLIC_URL>/uploads/seed/ (follows PUBLIC_URL at runtime, no reseed needed)`);
 }
 
 await main();

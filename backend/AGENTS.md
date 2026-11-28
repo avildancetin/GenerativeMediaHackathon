@@ -31,7 +31,7 @@ Owner: **Person 1**. Read the root `AGENTS.md` first. Only edit files inside `ba
 | ------- | ---- |
 | `npm install` | install deps (never at the repo root) |
 | `npm run dev` | server on `0.0.0.0:8787`, reloads on change; mock mode when `FAL_KEY` is empty |
-| `npm run seed` | replace reports/issues with 30 demo issues around Beşiktaş + demo accounts (set `PUBLIC_URL` first; on a non-empty database add `-- --yes`) |
+| `npm run seed` | replace reports/issues with 33 demo issues within 1.3 km of Vadistanbul + demo accounts (on a non-empty database add `-- --yes`) |
 | `npm run smoke` | in-process check of every endpoint against a temp data dir |
 | `npm run bench -- <folder> [m1,m2]` | compare vision models on our prompt + photos (needs `FAL_KEY`) |
 | `npm run consistency -- <folder> [runs]` | run each photo several times; how stable are category and severity (needs `FAL_KEY`) |
@@ -141,6 +141,8 @@ See `.env.example`. `FAL_KEY` empty ⇒ mock mode. Never log the key, never comm
 
 - Phones send 3–12 MB photos. Ask Person 3 to resize on device (~1024 px); still cap upload size here.
 - The mobile app reaches the backend over LAN IP or a tunnel, not `localhost`. Bind to `0.0.0.0`.
+  Set `PUBLIC_URL` to that address: `/uploads/…` photo URLs are rewritten to it on every read
+  (`rehost()` in `src/db/types.ts`), so a new Wi-Fi IP needs a restart, not a reseed.
 - Return `pipeline.stages[]` timings and `costUsd` on every report: the dashboard shows them and they
   are our evidence for "cost/speed trade-offs" in judging.
 - `openrouter/router/vision` returns `usage.cost` per call, use it for cost tracking.

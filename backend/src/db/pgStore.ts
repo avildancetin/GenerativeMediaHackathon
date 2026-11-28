@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import type { Issue, PipelineStage, Report } from '../types.ts';
-import { createLock, upgradeIssue, type IssueFilter, type ReportFilter, type Session, type Store, type StoredUser } from './types.ts';
+import { createLock, upgradeIssue, upgradeReport, type IssueFilter, type ReportFilter, type Session, type Store, type StoredUser } from './types.ts';
 
 const SCHEMA = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'schema.sql'), 'utf8');
 
@@ -135,7 +135,7 @@ export function createPgStore(opts: PgOptions): Store {
 
     async getReport(id) {
       const { rows } = await q<{ data: Report }>('select data from reports where id = $1', [id]);
-      return rows[0]?.data;
+      return rows[0] && upgradeReport(rows[0].data);
     },
     async listReports(f: ReportFilter = {}) {
       const where: string[] = [];
@@ -154,7 +154,7 @@ export function createPgStore(opts: PgOptions): Store {
         sql += ` limit $${vals.length}`;
       }
       const { rows } = await q<{ data: Report }>(sql, vals);
-      return rows.map((r) => r.data);
+      return rows.map((r) => upgradeReport(r.data));
     },
     async addReport(report) {
       await q(INSERT_REPORT, reportRow(report));

@@ -53,7 +53,7 @@ export function createJsonStore(dataDir: string): Store {
 
     async getReport(id) {
       const r = db.reports.find((x) => x.id === id);
-      return r && clone(r);
+      return r && upgradeReport(clone(r));
     },
     async listReports(f: ReportFilter = {}) {
       const list = db.reports
@@ -62,7 +62,7 @@ export function createJsonStore(dataDir: string): Store {
         .filter((r) => !f.issueId || r.issueId === f.issueId)
         .filter((r) => !f.since || r.createdAt >= f.since)
         .sort(newestFirst);
-      return clone(f.limit ? list.slice(0, f.limit) : list);
+      return clone(f.limit ? list.slice(0, f.limit) : list).map(upgradeReport);
     },
     async addReport(report) {
       db.reports.push(clone(report));
@@ -78,14 +78,14 @@ export function createJsonStore(dataDir: string): Store {
 
     async getIssue(id) {
       const i = db.issues.find((x) => x.id === id);
-      return i && clone(i);
+      return i && upgradeIssue(clone(i));
     },
     async listIssues(f: IssueFilter = {}) {
       return clone(
         db.issues
           .filter((i) => !f.statuses || f.statuses.includes(i.status))
           .filter((i) => !f.categories || f.categories.includes(i.category)),
-      );
+      ).map(upgradeIssue);
     },
     async upsertIssue(issue) {
       putIssue(issue);

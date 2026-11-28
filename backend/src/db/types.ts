@@ -1,5 +1,6 @@
 // The storage interface. Two implementations: Postgres (Supabase) when DATABASE_URL is set, and a
 // JSON file for zero-setup local development (repo rule: the backend runs with no setup).
+import { config } from '../config.ts';
 import type { CategoryId, Issue, IssueStatus, PipelineStage, PushRegistration, Report, ReportVerdict, User } from '../types.ts';
 
 /** Never leaves the backend: routes return publicUser() instead. */
@@ -79,6 +80,18 @@ export interface Store {
   replaceAll(next: { reports: Report[]; issues: Issue[]; users?: StoredUser[] }): Promise<void>;
 }
 
+/**
+ * Photos served by this backend (mock uploads, seed placeholders) live under /uploads/. Their stored
+ * host is whatever PUBLIC_URL was at write time; rewrite it to the current PUBLIC_URL on read, so
+ * switching to a LAN IP or tunnel only needs a restart, not a reseed. Other hosts (fal storage) are
+ * left alone.
+ */
+export function rehost(url: string | undefined): string | undefined {
+  if (!url) return url;
+  const m = /^https?:\/\/[^/]+(\/uploads\/.+)$/.exec(url);
+  return m ? `${config.publicUrl}${m[1]}` : url;
+}
+
 /** Category ids that were removed, and what old data is read as now. */
 const RENAMED_CATEGORIES: Record<string, Issue['category']> = { graffiti: 'public_property' };
 const upgradeCategory = (c: string) => (RENAMED_CATEGORIES[c] ?? c) as Issue['category'];
@@ -86,7 +99,8 @@ const upgradeCategory = (c: string) => (RENAMED_CATEGORIES[c] ?? c) as Issue['ca
 /** Reports saved under a removed category id are read with the current one. */
 export function upgradeReport(r: Report): Report {
   const category = upgradeCategory(r.analysis.category);
-  return category === r.analysis.category ? r : { ...r, analysis: { ...r.analysis, category } };
+  const out = category === r.analysis.category ? r : { ...r, analysis: { ...r.analysis, category } };
+  return { ...out, photoUrl: rehost(out.photoUrl)! };
 }
 
 /**
@@ -96,10 +110,11 @@ export function upgradeReport(r: Report): Report {
 export function upgradeIssue(issue: Issue): Issue {
   const category = upgradeCategory(issue.category);
   const i = category === issue.category ? issue : { ...issue, category, title: issue.title === 'Grafiti' ? 'Hasarlı kent mobilyası' : issue.title };
-  if (Array.isArray(i.statusHistory)) return i;
+  const urls = { coverPhotoUrl: rehost(i.coverPhotoUrl)!, ...(i.fixPreviewUrl ? { fixPreviewUrl: rehost(i.fixPreviewUrl) } : {}) };
+  if (Array.isArray(i.statusHistory)) return { ...i, ...urls };
   const history: Issue['statusHistory'] = [{ from: null, to: 'open', at: i.createdAt, by: null }];
   if (i.status !== 'open') history.push({ from: 'open', to: i.status, at: i.resolvedAt ?? i.updatedAt, by: null });
-  return { ...i, statusHistory: history };
+  return { ...i, ...urls, statusHistory: history };
 }
 
 /** In-process mutex (a promise chain). */
