@@ -10,8 +10,9 @@ export const CATEGORY_IDS = [
   'road_sign',
   'fallen_tree',
   'garbage',
-  'graffiti',
   'other',
+  // Added later; new categories always go at the end.
+  'public_property',
 ] as const;
 export type CategoryId = (typeof CATEGORY_IDS)[number];
 
@@ -83,18 +84,59 @@ export interface Issue {
   status: IssueStatus;
   location: GeoPoint;
   severity: Severity;
-  reportCount: number;
+  reportCount: number; // photo reports + "Ben de gördüm" confirmations
+  confirmCount?: number; // of which confirmations (0 when absent)
   priorityScore: number;
   priorityBreakdown: PriorityBreakdown;
   title: string;
   description: string;
   coverPhotoUrl: string;
   fixPreviewUrl?: string;
+  /** Oldest first: the AI pipeline opened it (by: null), then every staff status change. */
+  statusHistory: StatusChange[];
   reportIds: string[];
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
 }
+
+export interface StatusChange {
+  from: IssueStatus | null; // null for the creation entry
+  to: IssueStatus;
+  at: string;
+  by: { id: string; displayName: string } | null; // null = system (AI pipeline)
+}
+
+// ---- Accounts (staff login). Contract: "Accounts".
+
+export type UserRole = 'citizen' | 'staff' | 'coordinator' | 'admin';
+
+/** Turkish role labels (contract ROLE_TR). One admin (the software owner) > coordinators > staff. */
+export const ROLE_TR: Record<UserRole, string> = { citizen: 'Vatandaş', staff: 'Personel', coordinator: 'Koordinatör', admin: 'Yönetici' };
+
+export interface User {
+  id: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  expiresAt: string;
+  user: User;
+}
+
+// ---- Realtime (GET /api/events, Server-Sent Events). Contract: "Realtime events".
+
+export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview';
+
+export type ServerEvent =
+  | { type: 'hello'; pipelineMode: 'fal' | 'mock'; serverTime: string }
+  | { type: 'report.created'; report: Report; issue: Issue | null }
+  | { type: 'issue.updated'; change: IssueChange; issue: Issue }
+  | { type: 'stats.updated'; stats: Stats };
 
 export interface Stats {
   issues: Record<IssueStatus, number>;
@@ -123,7 +165,7 @@ export const CATEGORY_WEIGHTS: Record<CategoryId, number> = {
   streetlight: 0.7,
   garbage: 0.5,
   other: 0.4,
-  graffiti: 0.3,
+  public_property: 0.6,
 };
 
 /** Priority score (0–100) exactly as defined in the contract. The backend is the authority;

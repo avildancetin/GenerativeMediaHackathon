@@ -45,6 +45,7 @@ export const exampleIssue: Issue = {
   title: 'Pothole',
   description: 'Large pothole in the right lane of a two-lane street.',
   coverPhotoUrl: 'https://v3b.fal.media/files/example/pothole-first.jpg',
+  statusHistory: [{ from: null, to: 'open', at: '2026-11-24T09:12:00.000Z', by: null }],
   reportIds: ['rep_01', 'rep_02', 'rep_03', 'rep_04', 'rep_05', 'rep_06', 'rep_7f3a91c2d0'],
   createdAt: '2026-11-24T09:12:00.000Z',
   updatedAt: '2026-11-28T14:05:12.000Z',
