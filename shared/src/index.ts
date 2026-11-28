@@ -28,12 +28,19 @@ export const DIRECTORATES = [
   { id: 'iski', tr: 'İSKİ' },
   { id: 'destek_hizmetleri', tr: 'Destek Hizmetleri Müdürlüğü' },
   { id: 'trafik', tr: 'Trafik Müdürlüğü' },
-  { id: 'park_bahceler', tr: 'Park ve Bahçeler Müdürlüğü' },
-  { id: 'temizlik_isleri', tr: 'Temizlik İşleri Müdürlüğü' },
+  { id: 'park_bahce', tr: 'Park ve Bahçeler Müdürlüğü' },
+  { id: 'temizlik', tr: 'Temizlik İşleri Müdürlüğü' },
 ] as const;
 export type DirectorateId = (typeof DIRECTORATES)[number]['id'];
 export const DIRECTORATE_IDS = DIRECTORATES.map((d) => d.id) as readonly DirectorateId[];
 export const directorateLabelTr = (id: DirectorateId) => DIRECTORATES.find((d) => d.id === id)!.tr;
+
+export const RETURN_REASONS = ['other_department', 'cannot_repair'] as const;
+export type ReturnReason = (typeof RETURN_REASONS)[number];
+export const RETURN_REASON_TR: Record<ReturnReason, string> = {
+  other_department: 'Başka bir birimin sorumluluk alanı',
+  cannot_repair: 'Onarılamadı',
+};
 
 /** Unit the Koordinatör is offered for each category; null = no suggestion. */
 export const SUGGESTED_DIRECTORATE: Record<CategoryId, DirectorateId | null> = {
@@ -42,9 +49,9 @@ export const SUGGESTED_DIRECTORATE: Record<CategoryId, DirectorateId | null> = {
   drainage: 'iski',
   streetlight: 'destek_hizmetleri',
   road_sign: 'trafik',
-  fallen_tree: 'park_bahceler',
-  garbage: 'temizlik_isleri',
-  public_property: 'park_bahceler',
+  fallen_tree: 'park_bahce',
+  garbage: 'temizlik',
+  public_property: 'park_bahce',
   other: null,
 };
 
@@ -175,11 +182,39 @@ export interface Issue {
 
 /** One routing step: assigned by a Koordinatör/admin, or returned by the unit's staff. */
 export interface AssignmentChange {
-  kind: 'assigned' | 'returned';
+  kind: 'assigned' | 'unassigned' | 'returned';
   from: DirectorateId | null;
-  to: DirectorateId | null; // null when returned to the inbox
+  to: DirectorateId | null; // null when unassigned or returned to the inbox
   at: string;
   by: { id: string; displayName: string };
+  reason?: ReturnReason; // returned only
+  note?: string;
+}
+
+/** 'admin' = the Koordinatör desk (coordinators + admin). */
+export type NotificationAudience = 'admin' | DirectorateId;
+export interface Notification {
+  id: string;
+  createdAt: string;
+  audience: NotificationAudience;
+  kind: 'assigned' | 'unassigned' | 'resolved' | ReturnReason;
+  issueId: string;
+  issueTitle: string;
+  department: DirectorateId;
+  note?: string;
+  read: boolean;
+}
+
+/** GET /api/issues/:id/history */
+export interface IssueEvent {
+  id: string;
+  issueId: string;
+  at: string;
+  kind: 'assigned' | 'unassigned' | 'started' | 'resolved' | 'reopened' | 'dismissed' | ReturnReason;
+  actor: NotificationAudience;
+  by?: { id: string; displayName: string };
+  department?: DirectorateId;
+  fromDepartment?: DirectorateId;
   note?: string;
 }
 
@@ -190,12 +225,13 @@ export interface Directorate {
   categories: CategoryId[];
 }
 
-/** POST /api/issues/:id/assign */
+/** POST /api/issues/:id/assign (null = back to the inbox; an open issue becomes in_progress). */
 export interface AssignRequest {
-  directorate: DirectorateId;
+  directorate: DirectorateId | null;
 }
-/** POST /api/issues/:id/return ("Birime ait değil") */
+/** POST /api/issues/:id/return */
 export interface ReturnRequest {
+  reason?: ReturnReason; // default other_department
   note?: string;
 }
 /** POST /api/issues/assign-suggested ("Tümünü önerilene gönder") */
@@ -209,7 +245,8 @@ export interface StatusChange {
   from: IssueStatus | null; // null for the creation entry
   to: IssueStatus;
   at: string;
-  by: { id: string; displayName: string } | null; // null = system (AI pipeline)
+  /** null = system (AI pipeline); directorate = a unit's staff member made the change. */
+  by: { id: string; displayName: string; directorate?: DirectorateId } | null;
 }
 
 export interface SubmitReportResponse {
