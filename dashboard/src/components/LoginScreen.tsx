@@ -1,6 +1,7 @@
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { MapContainer, TileLayer } from 'react-leaflet';
 import { ArrowRight, Eye, EyeOff, Layers, Loader2, Lock, Mail, MapPinned, Send, ShieldCheck } from 'lucide-react';
+import { backendAvailable } from '../api/client';
 import { EMAIL_PATTERN, signIn, type Session } from '../auth/session';
 import { card, primaryButton } from '../lib/ui';
 
@@ -23,6 +24,11 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (s: Session) => void }
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forgotOpen, setForgotOpen] = useState(false);
+  // Real backend → real staff login; no backend (fixtures) → demo sign-in. Decides the note below.
+  const [backend, setBackend] = useState<boolean | null>(null);
+  useEffect(() => {
+    void backendAvailable().then(setBackend, () => setBackend(true));
+  }, []);
 
   const emailError = touched.email && !EMAIL_PATTERN.test(email.trim()) ? 'Geçerli bir e-posta adresi girin.' : null;
   const passwordError = touched.password && !password ? 'Şifrenizi girin.' : null;
@@ -181,7 +187,9 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (s: Session) => void }
               </div>
 
               <p className="m-0 mt-6 border-t border-line pt-4 text-[11.5px] leading-relaxed text-ink-3">
-                Demo sürümü: gerçek kimlik doğrulaması henüz yok. Geçerli formatta herhangi bir e-posta ve şifreyle giriş yapabilirsiniz.
+                {backend === false
+                  ? 'Demo sürümü (sunucu kapalı, test verisi): geçerli formatta herhangi bir e-posta ve şifreyle giriş yapabilirsiniz.'
+                  : 'Personel ve yönetici hesapları belediye yöneticisi tarafından açılır. Vatandaşlar mobil uygulamaya telefon numarasıyla girer.'}
               </p>
             </form>
           </div>
