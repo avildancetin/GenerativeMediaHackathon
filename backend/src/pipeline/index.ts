@@ -133,11 +133,15 @@ export async function submitReport(input: ReportInput): Promise<SubmitReportResp
     return { verdict, report, issue };
   });
   const { verdict, report, issue } = result;
-  await announce(report, issue);
 
-  // Until the privacy check publishes a cover, later reports compare against the private photo.
+  // The report is saved: start the privacy check before anything else can fail, so its photo never
+  // stays "processing" because announcing failed. Until the check publishes a cover, later reports
+  // compare against the private photo.
   if (verdict === 'accepted') setPendingPhoto(issue.id, privateUrl);
   schedulePrivacy({ reportId: report.id, issueId: issue.id, newIssue: verdict === 'accepted', privateUrl, bytes: photo.bytes, ...(input.note ? { note: input.note } : {}) });
+  // Live events are best effort: a failure here must not turn a saved report into a 502 (the app
+  // would retry and create a duplicate).
+  await announce(report, issue).catch((err) => console.warn(`[events] announce failed for ${report.id}: ${(err as Error).message}`));
 
   return {
     verdict,
