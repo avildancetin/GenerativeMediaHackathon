@@ -85,7 +85,7 @@ export default function IssueScreen() {
           {hasPhoto ? (
             <Image source={issue.coverPhotoUrl} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
           ) : (
-            <LocationPreview point={issue.location} />
+            <LocationPreview point={issue.location} zoom={17} />
           )}
           <View style={[styles.statusPill, { top: insets.top + Space[1] }]}>
             <Glass solid style={styles.capsule}>

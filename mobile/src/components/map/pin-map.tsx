@@ -3,6 +3,7 @@ import { Platform, StyleSheet } from 'react-native';
 import MapView from 'react-native-maps';
 
 import type { GeoPoint } from '@/api/types';
+import { distanceMeters } from '@/lib/format';
 
 export type PinMapHandle = { recenter(point: GeoPoint): void };
 
@@ -15,6 +16,8 @@ export type PinMapProps = {
   onSettle(point: GeoPoint): void;
 };
 
+/** Map nudges smaller than this (user-location updates, settling) are not the citizen moving the pin. */
+const JITTER_M = 3;
 /** Street-level span: close enough to put the pin on the right side of the road. */
 const DELTA = 0.0016;
 
@@ -25,6 +28,7 @@ const DELTA = 0.0016;
 export function PinMap({ ref, initial, onMoveStart, onSettle }: PinMapProps) {
   const map = useRef<MapView>(null);
   const moving = useRef(false);
+  const settled = useRef<GeoPoint | null>(null);
 
   useImperativeHandle(ref, () => ({
     recenter(p) {
@@ -47,14 +51,20 @@ export function PinMap({ ref, initial, onMoveStart, onSettle }: PinMapProps) {
       toolbarEnabled={false}
       rotateEnabled={false}
       pitchEnabled={false}
-      onRegionChange={() => {
+      onRegionChange={(r) => {
         if (moving.current) return;
+        const p = { lat: r.latitude, lng: r.longitude };
+        if (settled.current && distanceMeters(settled.current, p) < JITTER_M) return;
         moving.current = true;
         onMoveStart();
       }}
       onRegionChangeComplete={(r) => {
+        const p = { lat: r.latitude, lng: r.longitude };
+        const moved = !settled.current || distanceMeters(settled.current, p) >= JITTER_M;
+        if (!moving.current && !moved) return;
         moving.current = false;
-        onSettle({ lat: r.latitude, lng: r.longitude });
+        if (moved) settled.current = p;
+        onSettle(settled.current ?? p);
       }}
     />
   );

@@ -61,7 +61,7 @@ export const tr = {
   flow: {
     steps: ['Fotoğraf', 'Konum', 'Not'],
     a11y: (n: number, total: number, label: string) => `Adım ${n} / ${total}: ${label}`,
-    label: (n: number, total: number, label: string) => `Adım ${n} / ${total} · ${label}`,
+    label: (n: number, total: number, label: string) => `Adım ${n}/${total} · ${label}`,
   },
 
   location: {

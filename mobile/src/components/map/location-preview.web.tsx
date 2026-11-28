@@ -6,7 +6,7 @@ import { Colors } from '@/constants/theme';
 import { Pin } from './location-pin';
 
 /** Browser stand-in: plain surface with the pin centred. Real map on iOS/Android. */
-export function LocationPreview(_: { point: GeoPoint }) {
+export function LocationPreview(_: { point: GeoPoint; zoom?: number }) {
   return (
     <View style={styles.surface}>
       <Pin />

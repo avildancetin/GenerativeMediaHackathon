@@ -20,8 +20,8 @@ The app should feel like a **trustworthy public service**, not a game.
 
 - **No gamification** (no points, badges) and **no AI assessment / AI preview** shown to citizens.
 - Every report entry opens the **camera directly** (camera only, never the gallery: no old or generated photos).
-  Report flow, three steps; `FlowHeader` (components/flow-steps.tsx) draws a thin progress line across
-  the top and "Adım n / 3 · …" as plain text (it was mistaken for a button inside a capsule): photo (shoot + confirm on the camera screen) →
+  Report flow, three steps; `FlowHeader` (components/flow-steps.tsx): back/close on the left, a
+  text-only "Adım n/3 · …" capsule on the right: photo (shoot + confirm on the camera screen) →
   location (map moves under a fixed pin; pin more than `MAX_PIN_DISTANCE_M` = 100 m from the phone's
   GPS cannot be confirmed) → note + "Belediyeye bildir".
 - Tab bar (`components/app-tabs.tsx`, expo-router/ui headless tabs, same on every platform): floating

@@ -5,13 +5,18 @@ import type { GeoPoint } from '@/api/types';
 
 import { Pin } from './location-pin';
 
-/** Static, non-interactive map snippet with a pin at the report location. */
-export function LocationPreview({ point }: { point: GeoPoint }) {
-  const region = { latitude: point.lat, longitude: point.lng, latitudeDelta: 0.003, longitudeDelta: 0.003 };
+/**
+ * Static, non-interactive map snippet with a pin at the report location, at street level. Uses a
+ * camera (zoom) rather than a region: a region set before the view has its size was fitted to a
+ * zero-sized frame on iOS and showed half the city.
+ */
+export function LocationPreview({ point, zoom = 16.5 }: { point: GeoPoint; zoom?: number }) {
+  const center = { latitude: point.lat, longitude: point.lng };
+  const camera = { center, zoom, altitude: 1100 * 2 ** (16 - zoom), pitch: 0, heading: 0 };
   return (
     <MapView
       style={StyleSheet.absoluteFill}
-      region={region}
+      camera={camera}
       liteMode={Platform.OS === 'android'}
       mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
       userInterfaceStyle="light"
@@ -22,7 +27,7 @@ export function LocationPreview({ point }: { point: GeoPoint }) {
       showsPointsOfInterests={false}
       toolbarEnabled={false}
       pointerEvents="none">
-      <Marker coordinate={region} anchor={{ x: 0.5, y: 0.5 }}>
+      <Marker coordinate={center} anchor={{ x: 0.5, y: 0.5 }}>
         <Pin />
       </Marker>
     </MapView>

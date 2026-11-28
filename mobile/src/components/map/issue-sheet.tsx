@@ -145,7 +145,6 @@ export function IssueSheet({ issues, selectedId, userLocation, bottomSpace, onHe
               ]
                 .filter(Boolean)
                 .join(' · ')}
-              active={item.id === selectedId}
               onDetails={() => onDetails(item.id)}
               onMeasure={(h) => onMeasure(item.id, h)}
             />
@@ -160,19 +159,18 @@ function SheetPage({
   issue,
   position,
   meta,
-  active,
   onDetails,
   onMeasure,
 }: {
   issue: Issue;
   position: string;
   meta: string;
-  active: boolean;
   onDetails(): void;
   onMeasure(height: number): void;
 }) {
-  // Join state is only resolved for the page on screen.
-  const { state, join } = useJoinIssue(active ? issue : null);
+  // Resolved for every page (not only the one on screen) so the actions are already in place while
+  // a neighbouring card slides in.
+  const { state, join } = useJoinIssue(issue);
   const actionable = issue.status === 'open' || issue.status === 'in_progress';
 
   return (
@@ -207,9 +205,10 @@ function SheetPage({
       <ProcessTracker issue={issue} compact />
 
       <View style={styles.actions}>
-        {actionable && active ? (
+        {actionable ? (
           <View style={styles.primary}>
-            <JoinAction state={state} onJoin={join} size="small" />
+            {/* Same footprint while the join state loads, so "Ayrıntılar" never jumps. */}
+            {state === 'unknown' ? <View style={styles.joinPlaceholder} /> : <JoinAction state={state} onJoin={join} size="small" />}
           </View>
         ) : null}
         <PillButton label={tr.sheet.details} variant={actionable ? 'quiet' : 'ink'} size="small" onPress={onDetails} style={actionable ? undefined : styles.primary} />
@@ -239,4 +238,5 @@ const styles = StyleSheet.create({
   severity: { flexDirection: 'row', alignItems: 'center', gap: Space[1], marginTop: 2 },
   actions: { flexDirection: 'row', gap: Space[1], marginTop: Space[0.5] },
   primary: { flex: 1 },
+  joinPlaceholder: { height: 44 },
 });

@@ -113,11 +113,12 @@ export default function LocationStep() {
         {location ? (
           <>
             <View style={styles.address}>
-              <AppText variant="bodyMedium" numberOfLines={1}>
-                {moving || !address ? tr.location.resolving : address.line1}
+              {/* The last known address stays (dimmed while the map moves) so the text never flickers. */}
+              <AppText variant="bodyMedium" numberOfLines={1} style={moving && styles.stale}>
+                {address ? address.line1 : tr.location.resolving}
               </AppText>
-              {!moving && address?.line2 ? (
-                <AppText variant="sub" muted numberOfLines={1}>
+              {address?.line2 ? (
+                <AppText variant="sub" muted numberOfLines={1} style={moving && styles.stale}>
                   {address.line2}
                 </AppText>
               ) : null}
@@ -136,8 +137,8 @@ export default function LocationStep() {
                 </View>
               </View>
             ) : (
-              <AppText variant="sub" muted>
-                {distance === null || moving
+              <AppText variant="sub" muted style={moving && styles.stale}>
+                {distance === null
                   ? tr.location.body
                   : distance < AT_YOU_M
                     ? tr.location.atYou
@@ -164,28 +165,35 @@ export default function LocationStep() {
   );
 }
 
-/** Street and number for the pin, from the OS geocoder (only once the map has stopped). */
+/**
+ * Street and number for the pin, from the OS geocoder, once the map has stopped. The previous
+ * answer stays until a new one arrives; lookups are debounced because the system geocoder is
+ * rate-limited and starts failing when asked on every small move.
+ */
 function useAddress(point: GeoPoint | null): Address {
   const [address, setAddress] = useState<Address>(null);
-  const lat = point?.lat;
-  const lng = point?.lng;
+  const lat = point ? Number(point.lat.toFixed(5)) : undefined;
+  const lng = point ? Number(point.lng.toFixed(5)) : undefined;
   useEffect(() => {
     if (lat === undefined || lng === undefined) return;
     let cancelled = false;
-    setAddress(null);
-    Location.reverseGeocodeAsync({ latitude: lat, longitude: lng })
-      .then(([a]) => {
-        if (cancelled || !a) return;
-        const street = [a.street, a.streetNumber].filter(Boolean).join(' ');
-        const area = [a.district, a.subregion ?? a.city].filter(Boolean).join(', ');
-        const line1 = street || a.name || area;
-        if (line1) setAddress({ line1, line2: line1 === area ? undefined : area || undefined });
-      })
-      .catch(() => {
-        if (!cancelled) setAddress({ line1: `${lat.toFixed(5)}, ${lng.toFixed(5)}` });
-      });
+    const timer = setTimeout(() => {
+      Location.reverseGeocodeAsync({ latitude: lat, longitude: lng })
+        .then(([a]) => {
+          if (cancelled || !a) return;
+          const street = [a.street, a.streetNumber].filter(Boolean).join(' ');
+          const area = [a.district, a.subregion ?? a.city].filter(Boolean).join(', ');
+          const line1 = street || a.name || area;
+          if (line1) setAddress({ line1, line2: line1 === area ? undefined : area || undefined });
+        })
+        .catch(() => {
+          // Keep the last good address; coordinates only if there never was one.
+          if (!cancelled) setAddress((prev) => prev ?? { line1: `${lat.toFixed(5)}, ${lng.toFixed(5)}` });
+        });
+    }, 350);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [lat, lng]);
   return address;
@@ -226,6 +234,7 @@ const styles = StyleSheet.create({
     gap: Space[2],
   },
   address: { gap: 2 },
+  stale: { opacity: 0.4 },
   warning: { flexDirection: 'row', gap: Space[1.5] },
   warningMark: { width: 3, borderRadius: 1.5, backgroundColor: Colors.red },
   warningText: { flex: 1, gap: 2 },

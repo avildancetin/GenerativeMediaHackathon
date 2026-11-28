@@ -51,6 +51,9 @@ Pinned look (user's reference, quoted: "soft off-white, thin geometric type, bla
 - Round 10: report progress = thin line across the top + plain "Adım n / 3" text; solid (non-adaptive)
   controls over the camera; map sheet wraps and hugs the tab bar; issue detail rebuilt as hero + page
   sliding over it with a three-number row; Süreç shows only the track and one meaning line; tab dot removed.
+- Round 11: step indicator back to a top-right capsule, text only ("Adım 1/3 · Fotoğraf"); location
+  address no longer flickers (jitter ignored, debounced geocoder, last address kept dimmed); sheet
+  pages resolve their join action up front; map previews use a street-level camera instead of a region.
 
 ## Direction contract
 

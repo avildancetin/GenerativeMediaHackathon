@@ -174,12 +174,11 @@ export default function CameraScreen() {
   );
 }
 
-/** Progress line across the top, then "Vazgeç" as words (not a bare ×) on a surface that never changes colour. */
+/** "Vazgeç" as words (not a bare ×) and the step label, on surfaces that never change colour. */
 function TopBar({ top }: { top: number }) {
   return (
     <FlowHeader
       step={1}
-      onImage
       top={top + Space[1]}
       left={
         <Pressable onPress={exitReportFlow} accessibilityRole="button" hitSlop={6}>
@@ -198,8 +197,8 @@ function Corner({ style }: { style: object }) {
 }
 
 const CORNER = 34;
-/** Progress line and the Vazgeç row above the aiming frame. */
-const HEADER_CLEAR = 72;
+/** The Vazgeç row above the aiming frame. */
+const HEADER_CLEAR = 60;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
