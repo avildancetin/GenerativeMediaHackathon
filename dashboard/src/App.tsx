@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDashboard, useIssueDetail } from './hooks/useDashboard';
-import { useStaffSession } from './hooks/useStaffSession';
-import { LoginScreen } from './components/LoginScreen';
 import { SideRail } from './components/SideRail';
 import { FilterPanel } from './components/Filters';
 import { Worklist } from './components/Worklist';
@@ -9,6 +7,9 @@ import { IssueMap, MapLegend, type MapInsets } from './components/IssueMap';
 import { DRAWER_WIDTH, IssueDrawer } from './components/IssueDrawer';
 import { applyFilters, DEFAULT_FILTERS, sortIssues, type FilterState, type Sort } from './lib/filters';
 import { CATEGORY_IDS } from './types/contract';
+import { LoginScreen } from './components/LoginScreen';
+import { loadSession, signOut, validateSession, type Session } from './auth/session';
+import { session as apiSession } from './api/client';
 
 const GAP = 16;
 const LIST_WIDTH = 640;
@@ -21,8 +22,48 @@ function countActiveFilters(f: FilterState): number {
 }
 
 export default function App() {
+  const [session, setSession] = useState<Session | null>(() => loadSession());
+
+  // Against the real backend: a stored login is checked once at start, and any 401 later (token
+  // expired, revoked, password changed) sends the staff member back to the login screen.
+  useEffect(() => {
+    apiSession.onUnauthorized = () => {
+      void signOut();
+      setSession(null);
+    };
+    return () => {
+      apiSession.onUnauthorized = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    void validateSession(session).then((ok) => {
+      if (!ok && !cancelled) {
+        void signOut();
+        setSession(null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  if (!session) return <LoginScreen onSignedIn={setSession} />;
+  return (
+    <Console
+      session={session}
+      onSignOut={() => {
+        void signOut();
+        setSession(null);
+      }}
+    />
+  );
+}
+
+/** The signed-in console. Data loading and polling start only once this mounts. */
+function Console({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
   const { api, connection, issues, stats, error, lastUpdated, freshIds, setStatus, setSeverity, dismiss } = useDashboard();
-  const staff = useStaffSession(connection);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [sort, setSort] = useState<Sort>({ key: 'priority', dir: -1 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -78,15 +119,9 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [visible, selectedId]);
 
-  // Against the real backend the panel is for logged-in staff only (status changes need a token).
-  if (staff.required && !staff.ready) return <div className="h-screen bg-canvas" />;
-  if (staff.required && !staff.user) return <LoginScreen onLogin={staff.setUser} />;
-
   return (
     <div className="flex h-screen overflow-hidden bg-canvas">
       <SideRail
-        user={staff.user}
-        onLogout={staff.logout}
         listOpen={listOpen}
         filtersOpen={filtersOpen}
         activeFilters={countActiveFilters(filters)}
@@ -96,6 +131,8 @@ export default function App() {
         connection={connection}
         error={error}
         lastUpdated={lastUpdated}
+        session={session}
+        onSignOut={onSignOut}
       />
 
       <main className="relative min-w-0 flex-1">

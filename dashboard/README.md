@@ -54,6 +54,7 @@ The pill in the top-right corner shows which source is active.
 | `src/hooks/useDashboard.ts` | Connection, polling, optimistic status updates, "new report" highlighting |
 | `src/components/` | Icon side rail (with system status and shortcut popovers), floating worklist card with status chips, filter panel, ranked table, Leaflet map, floating issue detail card |
 | `src/lib/ui.ts` | Shared class strings (card, buttons) |
+| `src/auth/session.ts`, `src/components/LoginScreen.tsx` | **Demo login only.** The contract has no authentication, so any well-formed email and non-empty password signs in; the session (email and name, never the password) is kept in local or session storage. Replace `signIn()` with a real backend call once the contract defines one. |
 | `src/types/proposed.ts` | **Proposed, not in the contract yet:** (1) resolution notice: staff send a photo of the repaired spot to everyone who reported a resolved issue (`POST/GET /api/issues/:id/resolution-notice`); (2) staff overrides: change the AI's severity or revert to it (`PATCH { severity }`, with `aiSeverity` on `Issue`) and a required reason when dismissing (`PATCH { status: 'dismissed', dismissReason }`). All of it works in fixture mode. Against the real API, severity editing and notices are disabled, and dismissing sends only the status, until the contract adds them and `supportsResolutionNotice` / `supportsStaffOverrides` are switched on in `src/api/client.ts`. |
 
 ## Design rules

@@ -36,25 +36,53 @@ export interface Api {
 
 const notInContract = () => Promise.reject(new Error('This action is not in the API contract yet'));
 
-// ---- Staff session (contract: "Accounts"). The bearer token lives in localStorage so a reload
-// keeps the staff member logged in. Status changes, analytics and export need it; reads do not.
+// ---- Staff session (contract: "Accounts"). The bearer token is kept in localStorage ("Beni
+// hatırla": survives closing the browser) or sessionStorage (this tab only). Status changes,
+// analytics and export need it; reads do not.
 
 const TOKEN_KEY = 'civiclens.staffToken';
 
+function tokenStores(): Storage[] {
+  const list: Storage[] = [];
+  try {
+    list.push(window.localStorage);
+  } catch {
+    /* blocked */
+  }
+  try {
+    list.push(window.sessionStorage);
+  } catch {
+    /* blocked */
+  }
+  return list;
+}
+
 export const session = {
   get token(): string | null {
-    try {
-      return localStorage.getItem(TOKEN_KEY);
-    } catch {
-      return null;
+    for (const s of tokenStores()) {
+      try {
+        const t = s.getItem(TOKEN_KEY);
+        if (t) return t;
+      } catch {
+        /* blocked */
+      }
     }
+    return null;
   },
-  set(token: string | null) {
+  /** `remember` = keep after the browser closes (localStorage); otherwise this tab only. */
+  set(token: string | null, remember = true) {
+    for (const s of tokenStores()) {
+      try {
+        s.removeItem(TOKEN_KEY);
+      } catch {
+        /* blocked */
+      }
+    }
+    if (!token) return;
     try {
-      if (token) localStorage.setItem(TOKEN_KEY, token);
-      else localStorage.removeItem(TOKEN_KEY);
+      (remember ? window.localStorage : window.sessionStorage).setItem(TOKEN_KEY, token);
     } catch {
-      /* private mode: session lasts until reload */
+      /* storage blocked: the login lasts until reload */
     }
   },
   /** Set by the app: called when the backend answers 401 (expired or revoked token). */
@@ -95,7 +123,7 @@ async function request<T>(path: string, init?: RequestInit & { timeoutMs?: numbe
 }
 
 /** Logs a staff member in. Citizens are refused here: the panel is for municipality staff. */
-export async function login(email: string, password: string): Promise<User> {
+export async function login(email: string, password: string, remember = true): Promise<User> {
   const res = await request<AuthResponse>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
   if (res.user.role === 'citizen') {
     // Do not keep a citizen session around in the staff panel.
@@ -103,7 +131,7 @@ export async function login(email: string, password: string): Promise<User> {
     await logout();
     throw new ApiError('Bu panel yalnızca belediye personeli içindir.', 403);
   }
-  session.set(res.token);
+  session.set(res.token, remember);
   return res.user;
 }
 
@@ -145,6 +173,22 @@ const httpApi: Api = {
   // Contract only accepts { status } today, so the reason is not sent (see types/proposed.ts).
   dismissIssue: (id) => httpApi.patchIssue(id, 'dismissed'),
 };
+
+/**
+ * Whether the real backend answers (same rule as connect()): decides between a real staff login
+ * and the fixture-mode demo login. VITE_DATA_SOURCE=api makes an unreachable backend an error.
+ */
+export async function backendAvailable(): Promise<boolean> {
+  if (SOURCE === 'fixtures') return false;
+  try {
+    await request<Health>('/api/health', { timeoutMs: 1500 });
+    return true;
+  } catch (err) {
+    if (SOURCE === 'api') throw new Error('Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin.');
+    void err;
+    return false;
+  }
+}
 
 export async function connect(): Promise<{ api: Api; connection: Connection }> {
   if (SOURCE !== 'fixtures') {

@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Activity, Keyboard, LayoutList, LogOut, MapPinned, SlidersHorizontal, UserRound } from 'lucide-react';
 import { API_URL, type Connection } from '../api/client';
-import type { Stats, User } from '../types/contract';
-import { formatAgo, formatMs, formatNumber, formatUsd, percent } from '../lib/format';
+import type { Stats } from '../types/contract';
+import { initials, type Session } from '../auth/session';
+import { formatAgo, formatDateTime, formatMs, formatNumber, formatUsd, percent } from '../lib/format';
 import { card, secondaryButton } from '../lib/ui';
 import { Kbd, SectionLabel } from './badges';
 
-type PopoverId = 'system' | 'keys' | 'user';
+type PopoverId = 'system' | 'keys' | 'profile';
 
-/** Slim icon rail on the left: panel toggles on top, system status and help below. */
-export function SideRail({ user, onLogout, listOpen, filtersOpen, activeFilters, onToggleList, onToggleFilters, stats, connection, error, lastUpdated }: {
-  user: User | null;
-  onLogout: () => void;
+/** Slim icon rail on the left: panel toggles on top, system status, help and profile below. */
+export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, onToggleFilters, stats, connection, error, lastUpdated, session, onSignOut }: {
   listOpen: boolean;
   filtersOpen: boolean;
   activeFilters: number;
@@ -21,6 +20,8 @@ export function SideRail({ user, onLogout, listOpen, filtersOpen, activeFilters,
   connection: Connection | null;
   error: string | null;
   lastUpdated: number | null;
+  session: Session;
+  onSignOut: () => void;
 }) {
   const [popover, setPopover] = useState<PopoverId | null>(null);
   const root = useRef<HTMLElement>(null);
@@ -92,46 +93,34 @@ export function SideRail({ user, onLogout, listOpen, filtersOpen, activeFilters,
       <div className="relative mt-1">
         <button
           type="button"
-          onClick={() => toggle('user')}
-          aria-label={user ? `${user.displayName} · hesap` : 'Belediye personeli'}
-          title={user ? user.displayName : 'Belediye personeli (test verisi)'}
-          className={`grid h-9 w-9 place-items-center rounded-full text-[13px] font-semibold ${
-            popover === 'user' ? 'bg-primary text-white' : 'bg-hover text-ink-2 hover:text-ink'
+          onClick={() => toggle('profile')}
+          aria-label="Profil"
+          aria-pressed={popover === 'profile'}
+          title={session.name}
+          className={`grid h-9 w-9 place-items-center rounded-full text-[12px] font-semibold transition-colors ${
+            popover === 'profile' ? 'bg-primary text-white' : 'bg-hover text-ink-2 hover:text-ink'
           }`}
         >
-          {user ? initials(user.displayName) : <UserRound size={18} />}
+          {initials(session.name) || <UserRound size={18} />}
         </button>
-        {popover === 'user' && (
-          <Popover title={user ? user.displayName : 'Test verisi'} bottom>
-            {user ? (
-              <div className="flex flex-col gap-3 text-[13px]">
-                <div className="rounded-xl bg-subtle px-3 py-2">
-                  <div className="truncate font-medium">{user.email}</div>
-                  <div className="text-[12px] text-ink-3">{ROLE_LABELS[user.role]}</div>
-                </div>
-                <button type="button" onClick={onLogout} className={secondaryButton}>
-                  <LogOut size={15} /> Çıkış yap
-                </button>
-              </div>
-            ) : (
-              <p className="m-0 text-[12.5px] text-ink-2">Backend kapalı; giriş gerekmiyor. Backend açılınca personel girişi istenir.</p>
-            )}
+        {popover === 'profile' && (
+          <Popover title="Profil" bottom>
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-hover text-[13px] font-semibold">{initials(session.name)}</span>
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{session.name}</span>
+                <span className="block truncate text-[12px] text-ink-3">{session.email}</span>
+              </span>
+            </div>
+            <p className="m-0 mt-3 text-[11.5px] text-ink-3">Oturum açıldı: {formatDateTime(session.signedInAt)}</p>
+            <button type="button" onClick={onSignOut} className={`${secondaryButton} mt-3 w-full`}>
+              <LogOut size={15} /> Çıkış yap
+            </button>
           </Popover>
         )}
       </div>
     </nav>
   );
-}
-
-const ROLE_LABELS: Record<User['role'], string> = { citizen: 'Vatandaş', staff: 'Belediye personeli', admin: 'Yönetici' };
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter((w) => /^\p{L}/u.test(w))
-    .slice(0, 2)
-    .map((w) => w[0]!.toLocaleUpperCase('tr-TR'))
-    .join('');
 }
 
 function RailButton({ label, active, onClick, badge, dot, children }: {
