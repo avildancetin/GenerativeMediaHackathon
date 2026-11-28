@@ -265,7 +265,10 @@ export const mockApi: Api = {
   async getIssues(query = {}) {
     await sleep(200);
     let list = [...issues.values()];
-    if (query.status) list = list.filter((i) => i.status === query.status);
+    if (query.status) {
+      const wanted: readonly string[] = typeof query.status === 'string' ? [query.status] : query.status;
+      list = list.filter((i) => wanted.includes(i.status));
+    }
     if (query.category) list = list.filter((i) => i.category === query.category);
     if (query.near) {
       const { near, radius = 2000 } = query;

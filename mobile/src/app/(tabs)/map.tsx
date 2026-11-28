@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ACTIVE_STATUSES } from '@/lib/format';
 
 import { api } from '@/api';
 import { AppText } from '@/components/app-text';
@@ -28,7 +29,7 @@ export default function MapScreen() {
   const { height } = useWindowDimensions();
   const mapRef = useRef<IssueMapHandle>(null);
   const { location, refresh } = useUserLocation();
-  const { data, reload } = useAsync(() => api.getIssues({ status: 'open' }));
+  const { data, reload } = useAsync(() => api.getIssues({ status: ACTIVE_STATUSES }));
   useLiveRefresh(reload, (e) => e.type === 'issue.updated');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // The issues the sheet pages through: those on screen when it opened (frozen while it is open, so

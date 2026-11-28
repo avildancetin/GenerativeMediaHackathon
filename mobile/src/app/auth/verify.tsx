@@ -21,7 +21,7 @@ const LENGTH = 6;
  * on to the name step, a returning one is in.
  */
 export default function VerifyScreen() {
-  const params = useLocalSearchParams<{ phone: string; resendIn?: string; reason?: string }>();
+  const params = useLocalSearchParams<{ phone: string; resendIn?: string; reason?: string; devCode?: string }>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -29,6 +29,7 @@ export default function VerifyScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [wait, setWait] = useState(Number(params.resendIn ?? 30) || 30);
+  const [devCode, setDevCode] = useState(params.devCode);
   const heroH = authHeroHeight(width);
 
   // Resend countdown.
@@ -69,6 +70,7 @@ export default function VerifyScreen() {
   const resend = async () => {
     try {
       const res = await api.startPhoneLogin(params.phone);
+      if (res.devCode) setDevCode(res.devCode);
       setWait(res.resendInSec);
       setError(null);
     } catch (e) {
@@ -88,6 +90,11 @@ export default function VerifyScreen() {
           <AppText variant="sub" muted>
             {tr.auth.codeBody(formatPhone(params.phone))}
           </AppText>
+          {devCode ? (
+            <AppText variant="sub" muted>
+              {tr.auth.devCode(devCode)}
+            </AppText>
+          ) : null}
         </View>
 
         <Pressable onPress={() => input.current?.focus()} accessible={false}>

@@ -196,7 +196,8 @@ export interface PhoneStartResponse {
 
 /** Query params of GET /api/issues. */
 export interface IssueQuery {
-  status?: IssueStatus;
+  /** One status or several (sent as a comma list, see the contract). */
+  status?: IssueStatus | readonly IssueStatus[];
   category?: CategoryId;
   limit?: number;
   near?: GeoPoint;

@@ -27,6 +27,9 @@ export function useUserLocation() {
       setState({ location: point, denied: false });
       return point;
     } catch {
+      // Location services off or no fix: show the "allow / settings" state instead of
+      // "Konum alınıyor…" forever (keeps a point we already had).
+      setState((s) => (s.location ? s : { location: null, denied: true }));
       return null;
     }
   }, []);

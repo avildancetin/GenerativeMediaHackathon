@@ -257,6 +257,7 @@ export const tr = {
     privacy: 'Numaran yalnızca giriş ve durum bildirimleri için kullanılır, kimseyle paylaşılmaz.',
     codeTitle: 'Kodu gir',
     codeBody: (phone: string) => `${phone} numarasına gönderdiğimiz 6 haneli kodu yaz.`,
+    devCode: (code: string) => `Demo: SMS servisi henüz bağlı değil, kodun ${code}.`,
     verifying: 'Doğrulanıyor…',
     resendIn: (s: number) => `Yeni kod ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} sonra istenebilir`,
     resend: 'Kodu tekrar gönder',

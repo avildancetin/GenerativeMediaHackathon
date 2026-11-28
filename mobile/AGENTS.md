@@ -161,7 +161,7 @@ issue detail, submit (multipart), `GET /api/reports?reporterId=` for Bildirimler
 Live updates (SSE) verified too: a staff status change shows on an open issue page without reload.
 Phone login (start → verify → PATCH me) and `POST /api/issues/:id/confirm` verified against the
 backend too. Mock mode accepts SMS code `123456`; the backend's dev mode makes a random code (sent as
-`devCode`, not shown in the app, and logged by the backend).
+`devCode`; the code screen shows it under the instructions, and the backend logs it).
 
 `localhost` on a phone is the phone itself, so always use a LAN IP or tunnel URL. `EXPO_PUBLIC_*`
 values are bundled into the app: never put a key there. Restart `expo start` after editing `.env`.
