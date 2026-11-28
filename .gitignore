@@ -35,3 +35,7 @@ __pycache__/
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# local agent settings and worktrees (mobile/.claude/settings.json is tracked on purpose)
+/.claude/
+dashboard/.claude/
