@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowUpRight, ChevronDown, Pencil, RotateCcw, X } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Maximize2, Pencil, RotateCcw, X } from 'lucide-react';
 import { PRIORITY_MAX, type Issue, type IssueDetail, type IssueStatus, type Report, type Severity } from '../types/contract';
 import { DISMISS_REASONS, type DepartmentAction, type DepartmentId, type DismissReason, type ProposedIssueFields } from '../types/proposed';
 import {
@@ -17,6 +17,7 @@ import { card, iconButton, primaryButton, secondaryButton } from '../lib/ui';
 import { ConfidenceMeter, Dot, Photo, PriorityBadge, SectionLabel, SeverityBadge, StatusBadge } from './badges';
 import { AssignmentPanel, DepartmentActions, DepartmentAssignedCard } from './Assignment';
 import { Timeline } from './Timeline';
+import { Lightbox } from './Lightbox';
 import type { Api } from '../api/client';
 
 export const DRAWER_WIDTH = 420;
@@ -206,11 +207,31 @@ export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onS
 function Gallery({ issue, reports }: { issue: Issue; reports: Report[] }) {
   const photos = [issue.coverPhotoUrl, ...reports.map((r) => r.photoUrl)].filter((u, i, a) => u && a.indexOf(u) === i);
   const [index, setIndex] = useState(0);
+  const [open, setOpen] = useState(false);
   const current = photos[Math.min(index, photos.length - 1)];
 
   return (
     <div>
-      <Photo key={current} src={current} category={issue.category} seed={index} className="block aspect-[16/10] w-full rounded-xl bg-hover object-cover" alt="İhbar fotoğrafı" />
+      {current ? (
+        // Click to see the photo full screen (zoom, arrows between photos, Esc to close).
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="group relative block w-full cursor-zoom-in overflow-hidden rounded-xl"
+          aria-label="Fotoğrafı büyüt"
+          title="Büyütmek için tıkla"
+        >
+          <Photo key={current} src={current} category={issue.category} seed={index} className="block aspect-[16/10] w-full bg-hover object-cover" alt="İhbar fotoğrafı" />
+          <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-1 text-[11.5px] font-medium text-white opacity-80 transition-opacity group-hover:opacity-100">
+            <Maximize2 size={12} /> Büyüt
+          </span>
+        </button>
+      ) : (
+        <Photo src={current} category={issue.category} seed={index} className="block aspect-[16/10] w-full rounded-xl bg-hover object-cover" alt="İhbar fotoğrafı" />
+      )}
+      {open && current && (
+        <Lightbox photos={photos as string[]} index={Math.min(index, photos.length - 1)} onIndex={setIndex} onClose={() => setOpen(false)} />
+      )}
       {photos.length > 1 && (
         <div className="soft-scroll mt-2 flex gap-1.5 overflow-x-auto pb-1">
           {photos.map((p, k) => (
@@ -231,11 +252,19 @@ function Gallery({ issue, reports }: { issue: Issue; reports: Report[] }) {
 
 function ReportRow({ report: r, seed }: { report: Report; seed: number }) {
   const [open, setOpen] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
   const verdictColor = r.verdict === 'rejected' ? 'text-[#c4343a]' : r.verdict === 'accepted' ? 'text-green' : 'text-ink-2';
   return (
     <li className="rounded-xl p-2 hover:bg-subtle">
       <div className="grid grid-cols-[48px_1fr] gap-3">
-        <Photo src={r.photoUrl} category={r.analysis.category} seed={seed} className="h-10 w-12 rounded-lg object-cover" />
+        {r.photoUrl ? (
+          <button type="button" onClick={() => setZoomed(true)} className="cursor-zoom-in" aria-label="Fotoğrafı büyüt" title="Büyütmek için tıkla">
+            <Photo src={r.photoUrl} category={r.analysis.category} seed={seed} className="h-10 w-12 rounded-lg object-cover" />
+          </button>
+        ) : (
+          <Photo src={r.photoUrl} category={r.analysis.category} seed={seed} className="h-10 w-12 rounded-lg object-cover" />
+        )}
+        {zoomed && r.photoUrl && <Lightbox photos={[r.photoUrl]} index={0} onIndex={() => undefined} onClose={() => setZoomed(false)} />}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-ink-3 tabular">
             <span className={`font-semibold ${verdictColor}`}>
