@@ -3,4 +3,4 @@ import { computeStats } from '../stats.ts';
 
 export const stats = new Hono();
 
-stats.get('/', (c) => c.json(computeStats()));
+stats.get('/', async (c) => c.json(await computeStats()));

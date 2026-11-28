@@ -86,6 +86,18 @@ export const config = {
     expoAccessToken: env('EXPO_ACCESS_TOKEN', ''),
   },
 
+  db: {
+    /** Postgres connection string (Supabase: Connect → Session pooler). Empty ⇒ JSON file in DATA_DIR. */
+    url: env('DATABASE_URL', ''),
+    /** auto: TLS for remote hosts, none for localhost. */
+    ssl: (['auto', 'require', 'off'].includes(env('DATABASE_SSL', 'auto')) ? env('DATABASE_SSL', 'auto') : 'auto') as
+      | 'auto'
+      | 'require'
+      | 'off',
+    /** Keep small: Supabase's free pooler allows few connections per project. */
+    poolMax: Math.max(2, num('DATABASE_POOL_MAX', 5)),
+  },
+
   maxUploadBytes: num('MAX_UPLOAD_MB', 12) * 1024 * 1024,
   dataDir: path.resolve(backendRoot, env('DATA_DIR', 'data')),
   backendRoot,

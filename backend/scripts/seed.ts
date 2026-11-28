@@ -110,6 +110,17 @@ function svg(category: CategoryId, variant: number): string {
 }
 
 async function main() {
+  await store.init();
+  // Seeding replaces all reports and issues. On a real database that is destructive, so require --yes.
+  if (store.kind === 'postgres' && !process.argv.includes('--yes')) {
+    const existing = await store.listReports({ limit: 1 });
+    if (existing.length) {
+      console.error(`${store.describe} already has reports. Seeding would DELETE all reports and issues there.`);
+      console.error('If that is what you want: npm run seed -- --yes');
+      await store.close();
+      process.exit(1);
+    }
+  }
   const seedDir = path.join(UPLOADS_DIR, 'seed');
   fs.mkdirSync(seedDir, { recursive: true });
   for (const c of CATEGORY_IDS) for (let v = 1; v <= 3; v++) fs.writeFileSync(path.join(seedDir, `${c}-${v}.svg`), svg(c, v));
@@ -217,14 +228,15 @@ async function main() {
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const createdAt = new Date(now - 10 * 86_400_000).toISOString();
   // Keep accounts that are not demo accounts (e.g. the ADMIN_EMAIL admin, real sign-ups).
-  const others = store.listUsers().filter((u) => !ACCOUNTS.some((a) => a.id === u.id || a.email === u.email));
+  const others = (await store.listUsers()).filter((u) => !ACCOUNTS.some((a) => a.id === u.id || a.email === u.email));
   const users: StoredUser[] = [...others, ...ACCOUNTS.map((a) => ({ ...a, passwordHash, createdAt }))];
 
-  store.replaceAll({ reports, issues, users });
+  await store.replaceAll({ reports, issues, users });
   console.log(`seeded ${issues.length} issues and ${reports.length} reports around ${cLat},${cLng}`);
-  console.log(`db: ${store.file}`);
+  console.log(`db: ${store.describe}`);
   console.log(`demo accounts (password "${DEMO_PASSWORD}"): ${ACCOUNTS.map((a) => `${a.email} [${a.role}]`).join(', ')}`);
   console.log(`photos: ${config.publicUrl}/uploads/seed/  (set PUBLIC_URL before seeding if phones need a LAN IP)`);
 }
 
 await main();
+await store.close();

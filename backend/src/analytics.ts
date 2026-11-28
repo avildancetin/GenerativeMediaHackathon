@@ -14,14 +14,15 @@ function percentile(sorted: number[], p: number): number | null {
   return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * p) - 1))]!;
 }
 
-export function computeAnalytics(opts: { from?: Date; to?: Date; cellM?: number } = {}): Analytics {
+export async function computeAnalytics(opts: { from?: Date; to?: Date; cellM?: number } = {}): Promise<Analytics> {
   const to = opts.to ?? new Date();
   const from = opts.from ?? new Date(to.getTime() - 29 * DAY_MS);
   const cellM = Math.min(5000, Math.max(50, opts.cellM ?? 300));
   const inRange = (iso: string) => iso >= from.toISOString() && iso <= to.toISOString();
 
-  const reports = store.listReports().filter((r) => inRange(r.createdAt));
-  const allIssues = store.listIssues().map((i) => withFreshPriority(i, to));
+  const [reportsSince, issuesAll] = await Promise.all([store.listReports({ since: from.toISOString() }), store.listIssues()]);
+  const reports = reportsSince.filter((r) => inRange(r.createdAt));
+  const allIssues = issuesAll.map((i) => withFreshPriority(i, to));
 
   // ---- timeline, one row per UTC day in range (empty days included so charts have no gaps)
   const timeline: Analytics['timeline'] = [];

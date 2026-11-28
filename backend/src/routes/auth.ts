@@ -33,7 +33,7 @@ auth.post('/register', async (c) => {
   const displayName = str(body.displayName).trim().slice(0, 40) || email.split('@')[0]!;
   if (!isValidEmail(email)) return c.json({ error: ERR.invalidEmail }, 400);
   if (password.length < PASSWORD_MIN) return c.json({ error: ERR.passwordTooShort(PASSWORD_MIN) }, 400);
-  if (store.getUserByEmail(email)) return c.json({ error: ERR.emailTaken }, 409);
+  if (await store.getUserByEmail(email)) return c.json({ error: ERR.emailTaken }, 409);
 
   const user = {
     id: `usr_${randomBytes(5).toString('hex')}`,
@@ -43,8 +43,8 @@ auth.post('/register', async (c) => {
     passwordHash: await hashPassword(password),
     createdAt: new Date().toISOString(),
   };
-  store.addUser(user);
-  return c.json(createSession(user), 201);
+  await store.addUser(user);
+  return c.json(await createSession(user), 201);
 });
 
 /** POST /api/auth/login { email, password } → AuthResponse (any role). */
@@ -56,20 +56,20 @@ auth.post('/login', async (c) => {
   const key = `${email}|${ip}`;
   if (loginBlocked(key)) return c.json({ error: ERR.tooManyAttempts }, 429);
 
-  const user = store.getUserByEmail(email);
+  const user = await store.getUserByEmail(email);
   // Same message for unknown email and wrong password, so emails cannot be probed.
   if (!user || !(await verifyPassword(password, user.passwordHash))) {
     recordLoginFailure(key);
     return c.json({ error: ERR.wrongCredentials }, 401);
   }
   clearLoginFailures(key);
-  return c.json(createSession(user));
+  return c.json(await createSession(user));
 });
 
 /** POST /api/auth/logout → { ok: true }. Revokes the token that made the call. */
-auth.post('/logout', (c) => {
+auth.post('/logout', async (c) => {
   const token = c.get('token');
-  if (token) revokeToken(token);
+  if (token) await revokeToken(token);
   return c.json({ ok: true });
 });
 
@@ -94,10 +94,10 @@ auth.patch('/me', requireRole('citizen', 'staff', 'admin'), async (c) => {
     }
     user.passwordHash = await hashPassword(str(body.newPassword));
     // Log out every other device; the caller gets a fresh token.
-    store.updateUser(user);
-    store.deleteSessionsForUser(user.id);
-    return c.json(createSession(user)); // AuthResponse: new token + user
+    await store.updateUser(user);
+    await store.deleteSessionsForUser(user.id);
+    return c.json(await createSession(user)); // AuthResponse: new token + user
   }
-  store.updateUser(user);
+  await store.updateUser(user);
   return c.json({ user: publicUser(user) });
 });

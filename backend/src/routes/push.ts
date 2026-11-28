@@ -18,7 +18,7 @@ push.post('/register', async (c) => {
   const user = c.get('user');
   const reporterId = user?.id ?? (typeof body.reporterId === 'string' ? body.reporterId.trim().slice(0, 100) : '');
   if (!reporterId) return c.json({ error: ERR.reporterIdRequired }, 400);
-  store.upsertPushToken({ expoPushToken: token, reporterId });
+  await store.upsertPushToken({ expoPushToken: token, reporterId });
   return c.json({ ok: true, reporterId });
 });
 
@@ -27,6 +27,6 @@ push.post('/unregister', async (c) => {
   const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const token = typeof body.expoPushToken === 'string' ? body.expoPushToken.trim() : '';
   if (!isExpoPushToken(token)) return c.json({ error: ERR.badPushToken }, 400);
-  store.deletePushToken(token);
+  await store.deletePushToken(token);
   return c.json({ ok: true });
 });

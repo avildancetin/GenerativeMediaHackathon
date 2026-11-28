@@ -3,9 +3,8 @@ import { ISSUE_STATUSES, type CategoryId, type IssueStatus, type Stats } from '.
 
 const round = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;
 
-export function computeStats(): Stats {
-  const issues = store.listIssues();
-  const reports = store.listReports();
+export async function computeStats(): Promise<Stats> {
+  const [issues, reports] = await Promise.all([store.listIssues(), store.listReports()]);
 
   const byStatus = Object.fromEntries(ISSUE_STATUSES.map((s) => [s, 0])) as Record<IssueStatus, number>;
   const byCategory: Partial<Record<CategoryId, number>> = {};

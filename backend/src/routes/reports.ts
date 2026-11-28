@@ -4,6 +4,7 @@ import type { AuthVars } from '../auth.ts';
 import { config } from '../config.ts';
 import { ACCEPTED_MIME, submitReport } from '../pipeline/index.ts';
 import { store } from '../store.ts';
+import type { ReportVerdict } from '../types.ts';
 
 export const reports = new Hono<AuthVars>();
 
@@ -70,23 +71,22 @@ reports.post('/', async (c) => {
  * GET /api/reports?reporterId=&verdict=&issueId=&limit=  → { reports: Report[] }, newest first.
  * Mobile: "my reports" history. Dashboard: live feed / audit of what the fal pipeline decided.
  */
-reports.get('/', (c) => {
+reports.get('/', async (c) => {
   const { reporterId, verdict, issueId } = c.req.query();
   if (verdict && !['accepted', 'merged', 'rejected'].includes(verdict)) {
     return c.json({ error: ERR.badEnum('verdict', ['accepted', 'merged', 'rejected']) }, 400);
   }
   const limit = Math.max(1, Math.min(500, Number(c.req.query('limit')) || 50));
-  const list = store
-    .listReports()
-    .filter((r) => !reporterId || r.reporterId === reporterId)
-    .filter((r) => !verdict || r.verdict === verdict)
-    .filter((r) => !issueId || r.issueId === issueId)
-    .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, limit);
+  const list = await store.listReports({
+    ...(reporterId ? { reporterId } : {}),
+    ...(verdict ? { verdict: verdict as ReportVerdict } : {}),
+    ...(issueId ? { issueId } : {}),
+    limit,
+  });
   return c.json({ reports: list });
 });
 
-reports.get('/:id', (c) => {
-  const report = store.getReport(c.req.param('id'));
+reports.get('/:id', async (c) => {
+  const report = await store.getReport(c.req.param('id'));
   return report ? c.json(report) : c.json({ error: ERR.reportNotFound }, 404);
 });

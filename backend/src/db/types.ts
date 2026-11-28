@@ -1,0 +1,93 @@
+// The storage interface. Two implementations: Postgres (Supabase) when DATABASE_URL is set, and a
+// JSON file for zero-setup local development (repo rule: the backend runs with no setup).
+import type { CategoryId, Issue, IssueStatus, PipelineStage, PushRegistration, Report, ReportVerdict, User } from '../types.ts';
+
+/** Never leaves the backend: routes return publicUser() instead. */
+export interface StoredUser extends User {
+  passwordHash: string;
+}
+
+export interface Session {
+  tokenHash: string; // sha256 of the bearer token; the token itself is never stored
+  userId: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface ReportFilter {
+  reporterId?: string;
+  verdict?: ReportVerdict;
+  issueId?: string;
+  /** ISO timestamp, inclusive. */
+  since?: string;
+  limit?: number;
+}
+
+export interface IssueFilter {
+  statuses?: readonly IssueStatus[];
+  categories?: readonly CategoryId[];
+}
+
+export interface Store {
+  readonly kind: 'json' | 'postgres';
+  /** Human-readable target for logs (never includes a password). */
+  readonly describe: string;
+  init(): Promise<void>;
+  close(): Promise<void>;
+
+  // reports (lists are newest first)
+  getReport(id: string): Promise<Report | undefined>;
+  listReports(filter?: ReportFilter): Promise<Report[]>;
+  addReport(report: Report): Promise<void>;
+  /** Late stages (fix preview) are appended after the response was sent. */
+  appendStage(reportId: string, stage: PipelineStage): Promise<void>;
+
+  // issues
+  getIssue(id: string): Promise<Issue | undefined>;
+  listIssues(filter?: IssueFilter): Promise<Issue[]>;
+  upsertIssue(issue: Issue): Promise<void>;
+  /** Report + its (new or updated) issue, atomically. */
+  commit(report: Report, issue: Issue | null): Promise<void>;
+  /**
+   * Serialises "find nearby issues → decide → write" so two simultaneous reports of the same
+   * pothole cannot both create a new issue (also across backend instances on Postgres).
+   */
+  withDedupeLock<T>(fn: () => Promise<T>): Promise<T>;
+
+  // accounts
+  listUsers(): Promise<StoredUser[]>;
+  getUser(id: string): Promise<StoredUser | undefined>;
+  getUserByEmail(email: string): Promise<StoredUser | undefined>;
+  addUser(user: StoredUser): Promise<void>;
+  updateUser(user: StoredUser): Promise<void>;
+  getSession(tokenHash: string): Promise<Session | undefined>;
+  addSession(session: Session): Promise<void>;
+  deleteSession(tokenHash: string): Promise<void>;
+  deleteSessionsForUser(userId: string): Promise<void>;
+
+  // push tokens (one row per token; a token belongs to whoever registered it last)
+  pushTokensFor(reporterIds: string[]): Promise<PushRegistration[]>;
+  upsertPushToken(reg: PushRegistration): Promise<void>;
+  deletePushToken(expoPushToken: string): Promise<void>;
+
+  /** Seed: replaces reports and issues; replaces accounts (and their sessions) only when given. */
+  replaceAll(next: { reports: Report[]; issues: Issue[]; users?: StoredUser[] }): Promise<void>;
+}
+
+/** Issues saved before statusHistory existed get a best-effort history, so the type always holds. */
+export function upgradeIssue(i: Issue): Issue {
+  if (Array.isArray(i.statusHistory)) return i;
+  const history: Issue['statusHistory'] = [{ from: null, to: 'open', at: i.createdAt, by: null }];
+  if (i.status !== 'open') history.push({ from: 'open', to: i.status, at: i.resolvedAt ?? i.updatedAt, by: null });
+  return { ...i, statusHistory: history };
+}
+
+/** In-process mutex (a promise chain). */
+export function createLock() {
+  let chain: Promise<unknown> = Promise.resolve();
+  return function withLock<T>(fn: () => Promise<T>): Promise<T> {
+    const run = chain.then(fn, fn);
+    chain = run.catch(() => undefined);
+    return run;
+  };
+}

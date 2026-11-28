@@ -40,16 +40,16 @@ export const publicUser = (u: StoredUser): User => ({
   createdAt: u.createdAt,
 });
 
-export function createSession(user: StoredUser): AuthResponse {
+export async function createSession(user: StoredUser): Promise<AuthResponse> {
   const token = randomBytes(32).toString('base64url');
   const now = Date.now();
   const expiresAt = new Date(now + SESSION_DAYS * 86_400_000).toISOString();
-  store.addSession({ tokenHash: sha256(token), userId: user.id, createdAt: new Date(now).toISOString(), expiresAt });
+  await store.addSession({ tokenHash: sha256(token), userId: user.id, createdAt: new Date(now).toISOString(), expiresAt });
   return { token, expiresAt, user: publicUser(user) };
 }
 
-export function revokeToken(token: string) {
-  store.deleteSession(sha256(token));
+export async function revokeToken(token: string) {
+  await store.deleteSession(sha256(token));
 }
 
 function bearer(c: Context): string | null {
@@ -58,15 +58,15 @@ function bearer(c: Context): string | null {
   return m ? m[1]!.trim() : null;
 }
 
-export function userFromToken(token: string | null): StoredUser | null {
+export async function userFromToken(token: string | null): Promise<StoredUser | null> {
   if (!token) return null;
-  const session = store.getSession(sha256(token));
+  const session = await store.getSession(sha256(token));
   if (!session) return null;
   if (new Date(session.expiresAt).getTime() < Date.now()) {
-    store.deleteSession(session.tokenHash);
+    await store.deleteSession(session.tokenHash);
     return null;
   }
-  return store.getUser(session.userId) ?? null;
+  return (await store.getUser(session.userId)) ?? null;
 }
 
 export type AuthVars = { Variables: { user: StoredUser | null; token: string | null } };
@@ -75,7 +75,7 @@ export type AuthVars = { Variables: { user: StoredUser | null; token: string | n
 export const attachUser: MiddlewareHandler<AuthVars> = async (c, next) => {
   const token = bearer(c);
   c.set('token', token);
-  c.set('user', userFromToken(token));
+  c.set('user', await userFromToken(token));
   await next();
 };
 
@@ -115,8 +115,8 @@ export async function ensureBootstrapAdmin() {
   const { adminEmail, adminPassword } = config.auth;
   if (!adminEmail || !adminPassword) return;
   const email = normalizeEmail(adminEmail);
-  if (store.getUserByEmail(email)) return;
-  store.addUser({
+  if (await store.getUserByEmail(email)) return;
+  await store.addUser({
     id: `usr_${randomBytes(5).toString('hex')}`,
     email,
     displayName: 'Admin',

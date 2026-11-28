@@ -5,6 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 process.env.NODE_ENV = 'test';
+// Never run tests against the real database (backend/.env DATABASE_URL). Postgres only when asked
+// explicitly with SMOKE_DATABASE_URL, which must point to an empty, throwaway database.
+process.env.DATABASE_URL = process.env.SMOKE_DATABASE_URL ?? '';
 process.env.DATA_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), 'civic-smoke-'));
 process.env.MOCK_LATENCY_MS ??= '50';
 process.env.ADMIN_EMAIL = 'admin@smoke.test';
@@ -15,6 +18,11 @@ process.env.PUSH_DRY_RUN = 'true';
 const { app } = await import('../src/index.ts');
 const { config } = await import('../src/config.ts');
 const { outbox } = await import('../src/push.ts');
+/** Push is fire-and-forget after the staff response; give it a moment (a DB lookup) to land. */
+const settle = async (expected: number) => {
+  for (let i = 0; i < 50 && outbox.length < expected; i++) await new Promise((r) => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 50)); // and make sure nothing extra arrives
+};
 
 let failures = 0;
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -183,19 +191,24 @@ check('push register while logged in → account id', regUser.body.reporterId ==
 
 const progress = await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'in_progress' }, staffToken);
 check('PATCH as staff → in_progress', progress.status === 200 && progress.body.status === 'in_progress', progress.body);
+await settle(2);
 check('  push to both reporters only (dry run)', outbox.length === 2 && outbox.map((m) => m.to).sort().join() === 'ExponentPushToken[aaa],ExponentPushToken[bbb]', outbox);
 check('  push text Turkish + data', outbox[0]?.title.includes('işleme') && outbox[0]?.data.issueId === first.body.issue.id && outbox[0]?.data.status === 'in_progress', outbox[0]);
 const again = await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'in_progress' }, staffToken);
+await settle(2);
 check('  same status again → no new history, no push', again.status === 200 && again.body.statusHistory.length === 2 && outbox.length === 2, again.body.statusHistory);
 const patch = await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'resolved' }, staffToken);
 const hist = patch.body.statusHistory ?? [];
 check('statusHistory: open → in_progress → resolved', JSON.stringify(hist.map((h: any) => [h.from, h.to])) === JSON.stringify([[null, 'open'], ['open', 'in_progress'], ['in_progress', 'resolved']]), hist);
 check('  creation by system, changes by staff', hist[0]?.by === null && hist[2]?.by?.displayName === 'Roads' && !('email' in (hist[2]?.by ?? {})), hist);
+await settle(4);
 check('  resolved push sent', outbox.length === 4 && outbox[3]!.title.includes('çözüldü'), outbox.slice(2));
 await json('/api/push/unregister', 'POST', { expoPushToken: 'ExponentPushToken[bbb]' });
 await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'open' }, staffToken);
+await settle(4);
 check('reopen → no push', outbox.length === 4);
 await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'resolved' }, staffToken);
+await settle(5);
 check('after unregister only dev_a is notified', outbox.length === 5 && outbox[4]!.to === 'ExponentPushToken[aaa]', outbox.slice(4));
 const patchFinal = patch;
 check('PATCH as staff → resolved', patchFinal.status === 200 && patchFinal.body.status === 'resolved' && !!patchFinal.body.resolvedAt, patchFinal.body);

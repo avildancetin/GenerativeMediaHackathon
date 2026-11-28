@@ -21,7 +21,9 @@ Owner: **Person 1**. Read the root `AGENTS.md` first. Only edit files inside `ba
 - fal: `@fal-ai/client` 1.11. `fal.storage.upload(blob)` returns a public URL passed straight to
   models. Vision calls use `fal.run` (direct, lowest latency); the fix preview uses `fal.subscribe`.
 - Validation of model JSON output: `zod`.
-- Storage: one JSON file (`data/db.json`) behind `src/store.ts`. Swap for SQLite there if needed.
+- Storage: **Postgres (Supabase)** when `DATABASE_URL` is set, otherwise one JSON file
+  (`data/db.json`) so the backend still runs with zero setup. Both behind the async `Store`
+  interface in `src/db/types.ts`; `src/store.ts` picks one. Driver: `pg`.
 
 ## Commands (run inside `backend/`)
 
@@ -29,11 +31,27 @@ Owner: **Person 1**. Read the root `AGENTS.md` first. Only edit files inside `ba
 | ------- | ---- |
 | `npm install` | install deps (never at the repo root) |
 | `npm run dev` | server on `0.0.0.0:8787`, reloads on change; mock mode when `FAL_KEY` is empty |
-| `npm run seed` | replace `data/db.json` with 30 demo issues around Beşiktaş (set `PUBLIC_URL` first) |
+| `npm run seed` | replace reports/issues with 30 demo issues around Beşiktaş + demo accounts (set `PUBLIC_URL` first; on a non-empty database add `-- --yes`) |
 | `npm run smoke` | in-process check of every endpoint against a temp data dir |
 | `npm run bench -- <folder> [m1,m2]` | compare vision models on our prompt + photos (needs `FAL_KEY`) |
 | `npm run consistency -- <folder> [runs]` | run each photo several times; how stable are category and severity (needs `FAL_KEY`) |
 | `npm run typecheck` | `tsc --noEmit` |
+
+## Database
+
+- Postgres schema: `src/db/schema.sql`, applied automatically at startup (idempotent). Issues and
+  reports are stored with their full API shape in a `data jsonb` column; the other columns
+  (status, category, reporter_id, created_at…) are for filtering, sorting and the Supabase table
+  editor. RLS is enabled with no policies, so Supabase's public REST API cannot read the tables;
+  the backend connects as the owner.
+- Supabase setup: create a project, Connect → **Session pooler** URI (the direct connection is
+  IPv6-only and often fails on home Wi-Fi), put it in `backend/.env` as `DATABASE_URL`, run
+  `npm run seed` once for demo data, then `npm run dev`. The startup log prints `storage: Postgres …`.
+- Safety: `npm run smoke` never uses `DATABASE_URL` (set `SMOKE_DATABASE_URL` to an empty
+  throwaway database to test Postgres). `npm run seed` refuses to wipe a database that already has
+  reports unless you pass `-- --yes`.
+- The dedupe decision is serialised with an in-process lock plus a Postgres advisory lock, so
+  several backend instances can share one database.
 
 ## Language
 
@@ -94,7 +112,8 @@ backend/
     config.ts         # env vars + ALL fal model ids in one object
     types.ts          # contract types (move to shared/ once it exists)
     rules.ts          # priority formula, points, distance, ids (pure)
-    store.ts          # JSON-file persistence + lock for dedupe/commit
+    store.ts          # picks the storage: Postgres (DATABASE_URL) or JSON file
+    db/               # Store interface, schema.sql, pgStore.ts, jsonStore.ts
     events.ts         # in-process event bus + replay buffer behind GET /api/events
     stats.ts          # Stats aggregation (REST + stats.updated events)
     auth.ts           # password hashing, sessions, attachUser / requireRole middleware

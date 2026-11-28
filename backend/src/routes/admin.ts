@@ -13,10 +13,9 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const isRole = (r: unknown): r is UserRole => (USER_ROLES as readonly unknown[]).includes(r);
 
 /** GET /api/admin/users?role=staff → { users: User[] } */
-admin.get('/users', (c) => {
+admin.get('/users', async (c) => {
   const role = c.req.query('role');
-  const users = store
-    .listUsers()
+  const users = (await store.listUsers())
     .filter((u) => !role || u.role === role)
     .map(publicUser)
     .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -31,7 +30,7 @@ admin.post('/users', async (c) => {
   if (!isValidEmail(email)) return c.json({ error: ERR.invalidEmail }, 400);
   if (str(body.password).length < PASSWORD_MIN) return c.json({ error: ERR.passwordTooShort(PASSWORD_MIN) }, 400);
   if (!isRole(role)) return c.json({ error: ERR.badEnum('role', USER_ROLES) }, 400);
-  if (store.getUserByEmail(email)) return c.json({ error: ERR.emailTaken }, 409);
+  if (await store.getUserByEmail(email)) return c.json({ error: ERR.emailTaken }, 409);
   const user = {
     id: `usr_${randomBytes(5).toString('hex')}`,
     email,
@@ -40,13 +39,13 @@ admin.post('/users', async (c) => {
     passwordHash: await hashPassword(str(body.password)),
     createdAt: new Date().toISOString(),
   };
-  store.addUser(user);
+  await store.addUser(user);
   return c.json({ user: publicUser(user) }, 201);
 });
 
 /** PATCH /api/admin/users/:id { role?, displayName? } → { user }. A role change logs the user out. */
 admin.patch('/users/:id', async (c) => {
-  const target = store.getUser(c.req.param('id'));
+  const target = await store.getUser(c.req.param('id'));
   if (!target) return c.json({ error: ERR.userNotFound }, 404);
   const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const next = { ...target };
@@ -58,7 +57,7 @@ admin.patch('/users/:id', async (c) => {
     next.role = body.role;
   }
   if (body.displayName !== undefined) next.displayName = str(body.displayName).trim().slice(0, 40) || next.displayName;
-  store.updateUser(next);
-  if (next.role !== target.role) store.deleteSessionsForUser(target.id);
+  await store.updateUser(next);
+  if (next.role !== target.role) await store.deleteSessionsForUser(target.id);
   return c.json({ user: publicUser(next) });
 });

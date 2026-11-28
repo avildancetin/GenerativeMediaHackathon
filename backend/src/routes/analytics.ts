@@ -4,7 +4,7 @@ import { computeAnalytics, issuesToCsv } from '../analytics.ts';
 import { requireRole, type AuthVars } from '../auth.ts';
 import { withFreshPriority } from '../rules.ts';
 import { store } from '../store.ts';
-import { CATEGORY_IDS, ISSUE_STATUSES } from '../types.ts';
+import { CATEGORY_IDS, ISSUE_STATUSES, type CategoryId, type IssueStatus } from '../types.ts';
 
 export const analytics = new Hono<AuthVars>();
 analytics.use('*', requireRole('staff', 'admin'));
@@ -16,25 +16,27 @@ const parseDate = (s: string | undefined, endOfDay = false): Date | undefined | 
 };
 
 /** GET /api/analytics?from=YYYY-MM-DD&to=YYYY-MM-DD&cellM=300 → Analytics (default: last 30 days) */
-analytics.get('/analytics', (c) => {
+analytics.get('/analytics', async (c) => {
   const from = parseDate(c.req.query('from'));
   const to = parseDate(c.req.query('to'), true);
   if (from === 'invalid' || to === 'invalid') return c.json({ error: ERR.badDates }, 400);
   if (from && to && from > to) return c.json({ error: ERR.fromAfterTo }, 400);
   const cellM = Number(c.req.query('cellM')) || undefined;
-  return c.json(computeAnalytics({ from, to, cellM }));
+  return c.json(await computeAnalytics({ from, to, cellM }));
 });
 
 /** GET /api/export/issues.csv?status=&category= → text/csv, sorted by priority (same filters as /api/issues) */
-analytics.get('/export/issues.csv', (c) => {
+analytics.get('/export/issues.csv', async (c) => {
   const status = c.req.query('status')?.split(',').filter(Boolean);
   const category = c.req.query('category')?.split(',').filter(Boolean);
   if (status?.some((s) => !(ISSUE_STATUSES as readonly string[]).includes(s))) return c.json({ error: ERR.badEnum('status', ISSUE_STATUSES) }, 400);
   if (category?.some((s) => !(CATEGORY_IDS as readonly string[]).includes(s))) return c.json({ error: ERR.badEnum('category', CATEGORY_IDS) }, 400);
-  const issues = store
-    .listIssues()
-    .filter((i) => !status || status.includes(i.status))
-    .filter((i) => !category || category.includes(i.category))
+  const issues = (
+    await store.listIssues({
+      ...(status ? { statuses: status as IssueStatus[] } : {}),
+      ...(category ? { categories: category as CategoryId[] } : {}),
+    })
+  )
     .map((i) => withFreshPriority(i))
     .sort((a, b) => b.priorityScore - a.priorityScore);
   const date = new Date().toISOString().slice(0, 10);

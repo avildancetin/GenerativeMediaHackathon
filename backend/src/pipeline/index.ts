@@ -4,7 +4,7 @@ import { config } from '../config.ts';
 import { publish } from '../events.ts';
 import { computeStats } from '../stats.ts';
 import { computePriority, newId, pointsFor } from '../rules.ts';
-import { store, withLock } from '../store.ts';
+import { store } from '../store.ts';
 import {
   type Analysis,
   type GeoPoint,
@@ -96,14 +96,15 @@ export async function submitReport(input: ReportInput): Promise<SubmitReportResp
 
   if (!analysis.isValid) {
     const report = finish('rejected', null);
-    store.addReport(report);
-    announce(report, null);
+    await store.addReport(report);
+    await announce(report, null);
     return { verdict: 'rejected', report, issue: null, message: REJECT_MESSAGE_TR[analysis.rejectReason ?? 'not_infrastructure'], pointsEarned: 0 };
   }
 
   // Lock from "look for neighbours" to "write", so concurrent reports of one pothole merge.
-  return withLock(async () => {
-    const candidates = geoCandidates(store.listIssues(), analysis.category, input.location);
+  return store.withDedupeLock(async () => {
+    const nearby = await store.listIssues({ statuses: ['open', 'in_progress'], categories: [analysis.category] });
+    const candidates = geoCandidates(nearby, analysis.category, input.location);
     const decision: DedupeDecision = await timed(stages, 'dedupe', () =>
       mode === 'fal' ? dedupeWithFal(photoUrl, candidates) : dedupeMock(candidates),
     );
@@ -117,8 +118,8 @@ export async function submitReport(input: ReportInput): Promise<SubmitReportResp
 
     const verdict: ReportVerdict = decision.match ? 'merged' : 'accepted';
     const report = finish(verdict, issue.id);
-    store.commit(report, issue);
-    announce(report, issue);
+    await store.commit(report, issue);
+    await announce(report, issue);
     if (verdict === 'accepted') scheduleFixPreview(issue, report.id);
 
     return {
@@ -132,10 +133,10 @@ export async function submitReport(input: ReportInput): Promise<SubmitReportResp
 }
 
 /** Push the finished report (full fal analysis + stages) to every connected dashboard / phone. */
-function announce(report: Report, issue: Issue | null) {
+async function announce(report: Report, issue: Issue | null) {
   publish({ type: 'report.created', report, issue });
   if (issue) publish({ type: 'issue.updated', change: report.verdict === 'merged' ? 'merged' : 'created', issue });
-  publish({ type: 'stats.updated', stats: computeStats() });
+  publish({ type: 'stats.updated', stats: await computeStats() });
 }
 
 function createIssue(reportId: string, photoUrl: string, location: GeoPoint, a: Analysis, now: string): Issue {

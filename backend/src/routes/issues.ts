@@ -17,7 +17,7 @@ function parseList<T extends string>(raw: string | undefined, allowed: readonly 
   return parts.every((p) => (allowed as readonly string[]).includes(p)) ? (parts as T[]) : 'invalid';
 }
 
-issues.get('/', (c) => {
+issues.get('/', async (c) => {
   const q = c.req.query();
   const statuses = parseList<IssueStatus>(q.status, ISSUE_STATUSES);
   const categories = parseList<CategoryId>(q.category, CATEGORY_IDS);
@@ -34,10 +34,7 @@ issues.get('/', (c) => {
   const limit = Math.max(1, Math.min(500, Number(q.limit) || 200));
 
   const now = new Date();
-  const list = store
-    .listIssues()
-    .filter((i) => !statuses || statuses.includes(i.status))
-    .filter((i) => !categories || categories.includes(i.category))
+  const list = (await store.listIssues({ ...(statuses ? { statuses } : {}), ...(categories ? { categories } : {}) }))
     .filter((i) => !near || distanceM(near, i.location) <= radius)
     .map((i) => withFreshPriority(i, now))
     .sort((a, b) => b.priorityScore - a.priorityScore || b.updatedAt.localeCompare(a.updatedAt))
@@ -46,15 +43,15 @@ issues.get('/', (c) => {
   return c.json({ issues: list });
 });
 
-issues.get('/:id', (c) => {
-  const issue = store.getIssue(c.req.param('id'));
+issues.get('/:id', async (c) => {
+  const issue = await store.getIssue(c.req.param('id'));
   if (!issue) return c.json({ error: ERR.issueNotFound }, 404);
-  const reports = [...store.reportsForIssue(issue.id)].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const reports = await store.listReports({ issueId: issue.id }); // newest first
   return c.json({ issue: withFreshPriority(issue), reports });
 });
 
 issues.patch('/:id', requireRole('staff', 'admin'), async (c) => {
-  const issue = store.getIssue(c.req.param('id'));
+  const issue = await store.getIssue(c.req.param('id'));
   if (!issue) return c.json({ error: ERR.issueNotFound }, 404);
   const body = (await c.req.json().catch(() => null)) as { status?: unknown } | null;
   const status = body?.status;
@@ -78,9 +75,10 @@ issues.patch('/:id', requireRole('staff', 'admin'), async (c) => {
       { from: issue.status, to: status as IssueStatus, at: now, by: user ? { id: user.id, displayName: user.displayName } : null },
     ],
   });
-  store.upsertIssue(next);
+  await store.upsertIssue(next);
   publish({ type: 'issue.updated', change: 'status', issue: next });
-  publish({ type: 'stats.updated', stats: computeStats() });
-  notifyStatusChange(next, next.status);
+  publish({ type: 'stats.updated', stats: await computeStats() });
+  // Fire and forget: a push problem must never fail or slow down the staff action.
+  void notifyStatusChange(next, next.status).catch((err) => console.warn(`[push] ${(err as Error).message}`));
   return c.json(next);
 });

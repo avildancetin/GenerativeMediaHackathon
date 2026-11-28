@@ -16,6 +16,7 @@ import { issues } from './routes/issues.ts';
 import { reporters } from './routes/reporters.ts';
 import { reports } from './routes/reports.ts';
 import { stats } from './routes/stats.ts';
+import { store } from './store.ts';
 import type { Health } from './types.ts';
 
 const app = new Hono<AuthVars>();
@@ -62,13 +63,22 @@ app.onError((err, c) => {
 
 export { app };
 
+await store.init(); // Postgres: creates/updates tables (idempotent)
 await ensureBootstrapAdmin();
 
 if (process.env.NODE_ENV !== 'test') {
   serve({ fetch: app.fetch, port: config.port, hostname: '0.0.0.0' }, (info) => {
     console.log(`backend listening on http://0.0.0.0:${info.port}  (public: ${config.publicUrl})`);
     console.log(`pipeline mode: ${config.mode}${config.mode === 'mock' ? ' (no FAL_KEY, zero cost)' : ''}`);
+    console.log(`storage: ${store.describe}`);
     for (const [k, v] of Object.entries(modelSummary())) console.log(`  ${k.padEnd(16)} ${v}`);
     if (config.auth.disableStaffAuth) console.warn('WARNING: DISABLE_STAFF_AUTH=true, anyone can change issue status');
+  });
+}
+
+// Close the database pool on Ctrl+C / container stop so Supabase does not keep idle connections.
+for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(sig, () => {
+    void store.close().finally(() => process.exit(0));
   });
 }

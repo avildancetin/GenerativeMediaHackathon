@@ -26,10 +26,11 @@ export const outbox: PushMessage[] = [];
 /** Statuses that notify reporters. Re-opening an issue is a staff correction, not news. */
 const NOTIFY: IssueStatus[] = ['in_progress', 'resolved', 'dismissed'];
 
-export function notifyStatusChange(issue: Issue, status: IssueStatus) {
+export async function notifyStatusChange(issue: Issue, status: IssueStatus) {
   if (!NOTIFY.includes(status)) return;
-  const reporterIds = [...new Set(store.reportsForIssue(issue.id).map((r) => r.reporterId))].filter((id) => id !== 'anonymous');
-  const tokens = [...new Set(store.pushTokensFor(reporterIds).map((t) => t.expoPushToken))];
+  const reports = await store.listReports({ issueId: issue.id });
+  const reporterIds = [...new Set(reports.map((r) => r.reporterId))].filter((id) => id !== 'anonymous');
+  const tokens = [...new Set((await store.pushTokensFor(reporterIds)).map((t) => t.expoPushToken))];
   if (!tokens.length) return;
   const { title, body } = pushTextTr(issue.category, status);
   const messages: PushMessage[] = tokens.map((to) => ({
@@ -73,7 +74,7 @@ async function send(messages: PushMessage[]) {
       json.data?.forEach((ticket, k) => {
         if (ticket.status !== 'error') return;
         const token = chunk[k]!.to;
-        if (ticket.details?.error === 'DeviceNotRegistered') store.deletePushToken(token); // app uninstalled
+        if (ticket.details?.error === 'DeviceNotRegistered') void store.deletePushToken(token).catch(() => undefined); // app uninstalled
         console.warn(`[push] ${token.slice(0, 26)}…: ${ticket.details?.error ?? ticket.message}`);
       });
       const ok = json.data?.filter((t) => t.status === 'ok').length ?? 0;

@@ -9,12 +9,13 @@ export const reporters = new Hono();
 const BADGES = BADGES_TR;
 
 /** Derived on read from reports + issue status, so points can never drift out of sync. */
-export function reporterProfile(reporterId: string): ReporterProfile {
-  const mine = store.reportsByReporter(reporterId);
+export async function reporterProfile(reporterId: string): Promise<ReporterProfile> {
+  const mine = await store.listReports({ reporterId });
   const accepted = mine.filter((r) => r.verdict === 'accepted').length;
   const merged = mine.filter((r) => r.verdict === 'merged').length;
   const issueIds = new Set(mine.map((r) => r.issueId).filter((x): x is string => !!x));
-  const issuesResolved = [...issueIds].filter((id) => store.getIssue(id)?.status === 'resolved').length;
+  const issues = await Promise.all([...issueIds].map((id) => store.getIssue(id)));
+  const issuesResolved = issues.filter((i) => i?.status === 'resolved').length;
   const points = mine.reduce((s, r) => s + pointsFor(r.verdict), 0) + issuesResolved * POINTS.resolvedBonus;
 
   const badges: Badge[] = [];
@@ -25,7 +26,7 @@ export function reporterProfile(reporterId: string): ReporterProfile {
   if (issuesResolved > 0) badges.push(BADGES.fixer);
   if (mine.some((r) => r.issueId && r.analysis.severity === 5)) badges.push(BADGES.hazard);
 
-  const displayName = store.getUser(reporterId)?.displayName;
+  const displayName = (await store.getUser(reporterId))?.displayName;
   return {
     reporterId,
     ...(displayName ? { displayName } : {}),
@@ -38,4 +39,4 @@ export function reporterProfile(reporterId: string): ReporterProfile {
   };
 }
 
-reporters.get('/:reporterId', (c) => c.json(reporterProfile(c.req.param('reporterId'))));
+reporters.get('/:reporterId', async (c) => c.json(await reporterProfile(c.req.param('reporterId'))));

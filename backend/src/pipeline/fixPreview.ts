@@ -19,11 +19,11 @@ async function runFixPreview(issue: Issue, reportId: string) {
   for (const endpoint of [config.models.fixPreview, config.models.fixPreviewFallback]) {
     try {
       const { url, ms } = await callImageEdit({ endpoint, prompt, imageUrl: issue.coverPhotoUrl });
-      const current = store.getIssue(issue.id);
-      store.appendStage(reportId, { stage: 'fix_preview', ms, model: endpoint, note: NOTE_TR.fixPreview });
+      const current = await store.getIssue(issue.id);
+      await store.appendStage(reportId, { stage: 'fix_preview', ms, model: endpoint, note: NOTE_TR.fixPreview });
       if (current) {
         const next = { ...current, fixPreviewUrl: url };
-        store.upsertIssue(next);
+        await store.upsertIssue(next);
         publish({ type: 'issue.updated', change: 'fix_preview', issue: withFreshPriority(next) });
       }
       console.log(`[fix_preview] ${issue.id} via ${endpoint} in ${ms} ms`);

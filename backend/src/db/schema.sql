@@ -1,0 +1,66 @@
+-- Postgres schema (Supabase or any Postgres 14+). Applied automatically at startup; idempotent.
+-- Issues and reports keep their full API shape (docs/API_CONTRACT.md) in `data jsonb`, so the API
+-- returns exactly what was stored. The plain columns next to it exist for filtering, sorting and
+-- reading the tables in the Supabase table editor.
+
+create table if not exists issues (
+  id             text primary key,
+  category       text not null,
+  status         text not null,
+  severity       smallint not null,
+  report_count   integer not null,
+  priority_score smallint not null,
+  lat            double precision not null,
+  lng            double precision not null,
+  title          text not null,
+  created_at     timestamptz not null,
+  updated_at     timestamptz not null,
+  data           jsonb not null
+);
+create index if not exists issues_status_category_idx on issues (status, category);
+
+create table if not exists reports (
+  id          text primary key,
+  issue_id    text references issues (id) on delete set null,
+  reporter_id text not null,
+  verdict     text not null,
+  category    text not null,
+  created_at  timestamptz not null,
+  data        jsonb not null
+);
+create index if not exists reports_issue_idx on reports (issue_id);
+create index if not exists reports_reporter_idx on reports (reporter_id, created_at desc);
+create index if not exists reports_created_idx on reports (created_at desc);
+
+create table if not exists users (
+  id            text primary key,
+  email         text not null unique,
+  display_name  text not null,
+  role          text not null check (role in ('citizen', 'staff', 'admin')),
+  password_hash text not null,
+  created_at    timestamptz not null
+);
+
+-- Bearer tokens are never stored, only their SHA-256.
+create table if not exists sessions (
+  token_hash text primary key,
+  user_id    text not null references users (id) on delete cascade,
+  created_at timestamptz not null,
+  expires_at timestamptz not null
+);
+create index if not exists sessions_user_idx on sessions (user_id);
+
+create table if not exists push_tokens (
+  expo_push_token text primary key,
+  reporter_id     text not null,
+  updated_at      timestamptz not null
+);
+create index if not exists push_tokens_reporter_idx on push_tokens (reporter_id);
+
+-- Supabase exposes every table in `public` through its auto-generated REST API. RLS with no policies
+-- closes that door; the backend connects as the table owner, which bypasses RLS.
+alter table issues      enable row level security;
+alter table reports     enable row level security;
+alter table users       enable row level security;
+alter table sessions    enable row level security;
+alter table push_tokens enable row level security;
