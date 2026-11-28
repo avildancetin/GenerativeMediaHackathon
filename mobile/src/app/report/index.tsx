@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -12,26 +12,36 @@ import { Colors, Fonts, Gutter, Radius, Space } from '@/constants/theme';
 import { usePlaceName } from '@/hooks/use-place-name';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { tr } from '@/i18n/tr';
-import { captureIssuePhoto } from '@/lib/capture';
 import { exitReportFlow, reportSession } from '@/lib/report-session';
 
-/** Yeni bildirim: the photo just taken, location, optional note, one send button. Camera only. */
+/** Yeni bildirim: the photo just taken (our camera screen), location, optional note, send. */
 export default function ReportFormScreen() {
   const insets = useSafeAreaInsets();
   const { location, denied, refresh } = useUserLocation();
   const place = usePlaceName(location);
-  // The camera already ran before this screen opened (see startReport); take its photo.
+  // The camera screen hands its photo over through reportSession (first shot and every retake).
   const [initial] = useState(() => reportSession.takePending());
   const [photo, setPhoto] = useState<string | null>(initial?.photoUri ?? null);
   const [note, setNote] = useState('');
-  const [cameraDenied, setCameraDenied] = useState(initial?.cameraDenied ?? false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
-  const retake = async () => {
-    const shot = await captureIssuePhoto();
-    if (!shot) return;
-    if ('denied' in shot) setCameraDenied(true);
-    else setPhoto(shot.uri);
-  };
+  useFocusEffect(
+    useCallback(() => {
+      const p = reportSession.takePending();
+      if (p?.photoUri) setPhoto(p.photoUri);
+    }, []),
+  );
+
+  // While typing the note, the send button steps aside instead of riding up on the keyboard.
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardWillShow', () => setKeyboardOpen(true));
+    const showA = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardOpen(false));
+    const hideA = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => [show, showA, hide, hideA].forEach((l) => l.remove());
+  }, []);
+
+  const retake = () => router.push({ pathname: '/report/camera', params: { retake: '1' } });
 
   const canSend = !!photo && !!location;
 
@@ -42,14 +52,18 @@ export default function ReportFormScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={styles.root}>
       <View style={[styles.topBar, { paddingTop: insets.top + Space[1] }]}>
         <Pressable onPress={exitReportFlow} hitSlop={12} accessibilityRole="button" accessibilityLabel={tr.report.close} style={styles.close}>
           <Icon name="close" size={18} />
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets>
         <AppText variant="display">{tr.report.title}</AppText>
 
         <View style={styles.step}>
@@ -62,7 +76,7 @@ export default function ReportFormScreen() {
           ) : (
             <View style={styles.frame}>
               <AppText variant="sub" muted style={styles.frameHint}>
-                {cameraDenied ? tr.report.cameraDenied : tr.report.photoHint}
+                {tr.report.photoHint}
               </AppText>
               <PillButton label={tr.report.takePhoto} icon="camera" variant="ink" onPress={retake} />
             </View>
@@ -105,14 +119,18 @@ export default function ReportFormScreen() {
             maxLength={280}
             style={styles.note}
             selectionColor={Colors.ink}
+            returnKeyType="done"
+            submitBehavior="blurAndSubmit"
           />
         </View>
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + Space[2] }]}>
-        <PillButton label={tr.report.send} variant="action" disabled={!canSend} onPress={send} />
-      </View>
-    </KeyboardAvoidingView>
+      {keyboardOpen ? null : (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + Space[2] }]}>
+          <PillButton label={tr.report.send} variant="action" disabled={!canSend} onPress={send} />
+        </View>
+      )}
+    </View>
   );
 }
 

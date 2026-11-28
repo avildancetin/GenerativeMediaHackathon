@@ -20,13 +20,17 @@ The app should feel like a **trustworthy public service**, not a game.
 
 - **No gamification** (no points, badges) and **no AI assessment / AI preview** shown to citizens.
 - Every report entry opens the **camera directly** (camera only, never the gallery: no old or generated photos), then the form.
-- Map: flat camera, pins only; a pin opens the native bottom sheet route `app/issue-sheet.tsx` (formSheet,
-  half height, map undimmed). Swipe sideways to page issues; the map follows via `lib/map-selection.ts`.
+- Map: flat camera, pins only; a pin opens `components/map/issue-sheet.tsx`, an in-screen bottom sheet
+  (half height, drag down to close, swipe sideways to page; the map follows). Native formSheet was
+  tried and rendered blank in Expo Go: do not switch back without testing on device.
+- Home: full-bleed hero map (`components/map/hero-map.tsx`) fading into the page, count as headline.
 - "Ben de gördüm" joins without a photo (`hooks/use-join-issue.ts`, proposed confirm endpoint).
 
 - Ground `#F3F2EF`, ink `#141414`, hairline-separated lists, no card grids, no nested boxes.
-- **Report entry is a camera shutter**: the Home viewfinder (`components/viewfinder.tsx`) and a shutter
-  button top-right on Map and Bildirimlerim (`ShutterButton` in `components/report-button.tsx`), in ink.
+- **Report entry**: emerald-tinted liquid-glass "Bildir" capsule top-right of Home, Map and Bildirimlerim
+  (`components/report-button.tsx`) → our own camera screen `app/report/camera.tsx` (expo-camera; no system
+  "Retake / Use Photo", no gallery) → form.
+- **Glass** (`components/glass.tsx`, expo-glass-effect) only for controls floating over imagery (map, Home hero).
 - **Emerald `#0F7B54`** marks send / join actions ("Gönder", "Ben de gördüm", "Tekrar çek"). Every other primary action is a **black pill**; secondary is `quiet`.
 - Severity = five road-marking dashes (`SeverityDashes`): ink, red at 4–5. Status = dot + word (`StatusLabel`).
 - Signature: the road centre line (`LaneSteps`) for analysis progress and issue status; travelled = solid paint.
@@ -41,9 +45,10 @@ The app should feel like a **trustworthy public service**, not a game.
 | Route | File | Screen |
 | ----- | ---- | ------ |
 | `/` (tab) | `src/app/(tabs)/index.tsx` | Ana sayfa: place, map card of open issues, nearby issues, my recent reports |
-| `/map` (tab) | `src/app/(tabs)/map.tsx` | Harita: public map; a pin opens the native issue bottom sheet (`app/issue-sheet.tsx`) |
+| `/map` (tab) | `src/app/(tabs)/map.tsx` | Harita: public map; a pin opens the issue bottom sheet |
 | `/reports` (tab) | `src/app/(tabs)/reports.tsx` | Bildirimlerim: my reports with status |
-| `/report` | `src/app/report/index.tsx` | Report form (full-screen modal), opened after the camera with the photo in place |
+| `/report/camera` | `src/app/report/camera.tsx` | Our camera (first step of every report) |
+| `/report` | `src/app/report/index.tsx` | Report form with the photo in place |
 | `/report/analyzing` | `src/app/report/analyzing.tsx` | Submits and shows the four pipeline stages on the centre line |
 | `/report/result` | `src/app/report/result.tsx` | Verdict + ticket (tracking number, severity) |
 | `/issue/[id]` | `src/app/issue/[id].tsx` | Issue detail: photo, title, severity, process tracker, details; "Ben de gördüm" joins without a photo (hidden on own issue) |

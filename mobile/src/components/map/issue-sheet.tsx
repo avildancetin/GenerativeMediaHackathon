@@ -1,70 +1,89 @@
-import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import {
+  Animated,
+  Easing,
   FlatList,
+  PanResponder,
   StyleSheet,
   View,
   useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { Issue } from '@/api/types';
+import type { GeoPoint, Issue } from '@/api/types';
 import { AppText } from '@/components/app-text';
 import { IssueThumb } from '@/components/issue-thumb';
 import { JoinAction } from '@/components/join-action';
 import { PillButton } from '@/components/pill-button';
 import { ProcessTracker } from '@/components/process-tracker';
 import { SeverityDashes } from '@/components/severity-dashes';
-import { Colors, Gutter, Space, severityTier } from '@/constants/theme';
+import { Colors, Gutter, Radius, Space, severityTier } from '@/constants/theme';
 import { useJoinIssue } from '@/hooks/use-join-issue';
-import { useUserLocation } from '@/hooks/use-user-location';
 import { categoryLabel, tr } from '@/i18n/tr';
 import { distanceMeters, formatAge, formatDistance } from '@/lib/format';
-import { mapSelection, useMapSelection } from '@/lib/map-selection';
 
-/** Must match `sheetAllowedDetents` for `issue-sheet` in app/_layout.tsx. */
-export const SHEET_DETENT = 0.5;
+/** Share of the screen the sheet covers when open. */
+export const SHEET_SHARE = 0.5;
+/** Content never gets shorter than this, on small phones the sheet grows past half instead. */
+const MIN_CONTENT = 360;
+
+type Props = {
+  issues: Issue[];
+  selectedId: string;
+  userLocation: GeoPoint | null;
+  onChange(id: string): void;
+  onDetails(id: string): void;
+  onClose(): void;
+};
 
 /**
- * The issue a map pin points at, in a native bottom sheet that rises to the middle of the screen
- * (presented from the root stack, see app/_layout.tsx). Swipe sideways for the next issue: the map
- * behind follows. Swipe the sheet down to close it.
+ * Bottom sheet for the issue a pin points at: rises from the bottom edge to the middle of the screen.
+ * Swipe sideways for the next issue (the map follows), drag down to close.
  */
-export default function IssueSheetScreen() {
-  const { width, height } = useWindowDimensions();
-  // A formSheet sizes to its content: `flex: 1` collapses to zero on iOS, so give it a real height.
-  const sheetHeight = Math.round(height * SHEET_DETENT);
-  const { location } = useUserLocation();
-  const { issues, selectedId } = useMapSelection();
+export function IssueSheet({ issues, selectedId, userLocation, onChange, onDetails, onClose }: Props) {
+  const { width, height: screenH } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const height = Math.max(Math.round(screenH * SHEET_SHARE), MIN_CONTENT + insets.bottom);
   const listRef = useRef<FlatList<Issue>>(null);
+  const y = useRef(new Animated.Value(height)).current;
   const index = Math.max(0, issues.findIndex((i) => i.id === selectedId));
 
-  // Closing the sheet clears the selection, so the map's selected pin returns to normal.
-  useEffect(() => () => mapSelection.clear(), []);
+  useEffect(() => {
+    Animated.timing(y, { toValue: 0, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [y]);
 
-  // A pin tapped on the map behind the sheet: page to it.
   useEffect(() => {
     listRef.current?.scrollToOffset({ offset: index * width, animated: true });
   }, [index, width]);
 
+  const close = () =>
+    Animated.timing(y, { toValue: height, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(onClose);
+
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+      onPanResponderMove: (_, g) => y.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > 90 || g.vy > 0.8) close();
+        else Animated.spring(y, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
+      },
+    }),
+  ).current;
+
   const onSettled = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = Math.round(e.nativeEvent.contentOffset.x / width);
     const issue = issues[Math.min(Math.max(i, 0), issues.length - 1)];
-    if (issue) mapSelection.select(issue.id);
+    if (issue && issue.id !== selectedId) onChange(issue.id);
   };
-
-  const openDetails = (id: string) => {
-    router.back();
-    router.push({ pathname: '/issue/[id]', params: { id } });
-  };
-
-  if (issues.length === 0) return <View style={[styles.root, { height: sheetHeight }]} />;
 
   return (
-    <View style={[styles.root, { height: sheetHeight }]}>
+    <Animated.View style={[styles.sheet, { height, paddingBottom: insets.bottom, transform: [{ translateY: y }] }]} {...pan.panHandlers}>
+      <View style={styles.grabberZone}>
+        <View style={styles.grabber} />
+      </View>
       <FlatList
-        style={{ height: sheetHeight }}
         ref={listRef}
         data={issues}
         keyExtractor={(i) => i.id}
@@ -80,19 +99,19 @@ export default function IssueSheetScreen() {
               issue={item}
               position={tr.sheet.position(i + 1, issues.length)}
               meta={[
-                location ? formatDistance(distanceMeters(location, item.location)) : null,
+                userLocation ? formatDistance(distanceMeters(userLocation, item.location)) : null,
                 tr.common.reports(item.reportCount),
                 formatAge(item.createdAt),
               ]
                 .filter(Boolean)
                 .join(' · ')}
               active={item.id === selectedId}
-              onDetails={() => openDetails(item.id)}
+              onDetails={() => onDetails(item.id)}
             />
           </View>
         )}
       />
-    </View>
+    </Animated.View>
   );
 }
 
@@ -145,8 +164,19 @@ function SheetPage({ issue, position, meta, active, onDetails }: { issue: Issue;
 }
 
 const styles = StyleSheet.create({
-  root: { backgroundColor: Colors.surface },
-  page: { paddingHorizontal: Gutter, paddingTop: Space[3], gap: Space[2] },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: Colors.surface,
+    borderTopLeftRadius: Radius.hero,
+    borderTopRightRadius: Radius.hero,
+    boxShadow: '0 -8px 32px rgba(20, 20, 20, 0.12)',
+  },
+  grabberZone: { alignItems: 'center', paddingTop: Space[1], paddingBottom: Space[0.5] },
+  grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: Colors.hairline },
+  page: { paddingHorizontal: Gutter, paddingTop: Space[1.5], gap: Space[2] },
   head: { flexDirection: 'row', gap: Space[1.5] },
   headText: { flex: 1, gap: 4 },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: Space[1] },

@@ -1,27 +1,25 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
 import { AppText } from '@/components/app-text';
+import { Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
 import { IssueMap } from '@/components/map/issue-map';
+import { IssueSheet, SHEET_SHARE } from '@/components/map/issue-sheet';
 import type { IssueMapHandle } from '@/components/map/types';
-import { ShutterButton } from '@/components/report-button';
-import { Colors, Float, Gutter, Radius, Space, TabBarOverlap } from '@/constants/theme';
+import { ReportButton } from '@/components/report-button';
+import { Colors, Gutter, Radius, Space, TabBarOverlap } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { tr } from '@/i18n/tr';
 import { distanceMeters } from '@/lib/format';
-import { mapSelection, useMapSelection } from '@/lib/map-selection';
-
-/** Share of the screen the issue sheet covers (see the `issue-sheet` detent in app/_layout.tsx). */
-const SHEET_SHARE = 0.5;
 
 /**
- * Harita: the whole screen is the map. Tap a pin and the issue rises in a bottom sheet to the middle
- * of the screen; swipe the sheet sideways and the map follows to the next issue.
+ * Harita: the whole screen is the map, with glass controls floating on it. Tap a pin and the issue
+ * rises in a bottom sheet to the middle of the screen; swipe it sideways and the map follows.
  */
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
@@ -29,7 +27,7 @@ export default function MapScreen() {
   const mapRef = useRef<IssueMapHandle>(null);
   const { location, refresh } = useUserLocation();
   const { data, reload } = useAsync(() => api.getIssues({ status: 'open' }));
-  const { selectedId } = useMapSelection();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -61,15 +59,6 @@ export default function MapScreen() {
     }
   }, [location, ordered]);
 
-  const onPin = (id: string) => {
-    if (mapSelection.get().selectedId) {
-      mapSelection.select(id); // sheet already open: it pages to this issue
-      return;
-    }
-    mapSelection.open(ordered, id);
-    router.push('/issue-sheet');
-  };
-
   const onLocate = async () => {
     const p = location ?? (await refresh());
     if (p) mapRef.current?.focus(p);
@@ -77,23 +66,45 @@ export default function MapScreen() {
 
   return (
     <View style={styles.root}>
-      <IssueMap ref={mapRef} issues={ordered} selectedId={selectedId} onSelect={onPin} attributionBottom={0} />
+      <IssueMap
+        ref={mapRef}
+        issues={ordered}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        onMapPress={() => setSelectedId(null)}
+        attributionBottom={0}
+      />
 
       <View style={[styles.top, { top: insets.top + Space[1] }]} pointerEvents="box-none">
-        <View style={[styles.chip, Float]}>
+        <Glass style={styles.chip}>
           <View style={styles.chipDot} />
           <AppText variant="label">{data ? tr.map.openCount(data.length) : tr.common.loading}</AppText>
-        </View>
-        <ShutterButton floating />
+        </Glass>
+        <ReportButton />
       </View>
 
-      <Pressable
-        onPress={onLocate}
-        accessibilityRole="button"
-        accessibilityLabel={tr.map.locate}
-        style={({ pressed }) => [styles.control, Float, { bottom: insets.bottom + TabBarOverlap + Space[2] }, pressed && styles.pressed]}>
-        <Icon name="locate" size={20} />
-      </Pressable>
+      {selectedId ? null : (
+        <Pressable
+          onPress={onLocate}
+          accessibilityRole="button"
+          accessibilityLabel={tr.map.locate}
+          style={[styles.locate, { bottom: insets.bottom + TabBarOverlap + Space[2] }]}>
+          <Glass interactive style={styles.round}>
+            <Icon name="locate" size={20} />
+          </Glass>
+        </Pressable>
+      )}
+
+      {selectedId ? (
+        <IssueSheet
+          issues={ordered}
+          selectedId={selectedId}
+          userLocation={location}
+          onChange={setSelectedId}
+          onDetails={(id) => router.push({ pathname: '/issue/[id]', params: { id } })}
+          onClose={() => setSelectedId(null)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -105,21 +116,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space[1],
-    height: 44,
+    height: 48,
     paddingHorizontal: Space[2],
     borderRadius: Radius.pill,
-    backgroundColor: Colors.surface,
+    overflow: 'hidden',
   },
   chipDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.ink },
-  control: {
-    position: 'absolute',
-    right: Gutter,
-    width: 48,
-    height: 48,
-    borderRadius: Radius.tile,
-    backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressed: { backgroundColor: Colors.sunken },
+  locate: { position: 'absolute', right: Gutter },
+  round: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });

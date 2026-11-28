@@ -30,6 +30,18 @@ export const tr = {
     empty: 'Yakında açık sorun yok.',
   },
 
+  camera: {
+    hint: 'Sorunu kadrajın ortasına al',
+    shoot: 'Fotoğraf çek',
+    torch: 'Flaş',
+    permissionTitle: 'Kamera izni gerekiyor',
+    permissionBody: 'Bildirim, sorunun yerinde çekilmiş bir fotoğrafıyla gönderilir.',
+    allow: 'Kameraya izin ver',
+    openSettings: 'Ayarları aç',
+    webFallback: 'Bu önizlemede kamera yok.',
+    openWeb: 'Fotoğraf seç (önizleme)',
+  },
+
   sheet: {
     position: (n: number, total: number) => `${n} / ${total}`,
     details: 'Ayrıntılar',
@@ -53,7 +65,6 @@ export const tr = {
     optional: 'isteğe bağlı',
     notePlaceholder: 'Örn. otobüs durağının hemen önünde',
     send: 'Gönder',
-    cameraDenied: 'Kamera izni verilmedi. Bildirim için yerinde çekilmiş bir fotoğraf gerekiyor; Ayarlar\'dan kamera iznini açabilirsin.',
   },
 
   analyzing: {
@@ -118,7 +129,7 @@ export const tr = {
     title: 'Bildirimlerim',
     filters: { all: 'Tümü', open: 'Açık', resolved: 'Çözülen' },
     emptyTitle: 'İlk bildirimin burada görünecek',
-    emptyBody: 'Sağ üstteki kamerayla bir sorunu çektiğinde, takip numarası ve durumuyla bu listeye eklenir.',
+    emptyBody: 'Sağ üstteki Bildir ile bir sorunu çektiğinde, takip numarası ve durumuyla bu listeye eklenir.',
     emptyFilter: 'Bu filtrede bildirimin yok.',
     rejected: 'Kabul edilmedi',
   },

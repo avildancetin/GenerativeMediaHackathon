@@ -9,7 +9,6 @@ import { PillButton } from '@/components/pill-button';
 import { SeverityDashes } from '@/components/severity-dashes';
 import { Colors, Gutter, Radius, Space, Type } from '@/constants/theme';
 import { categoryLabel, tr } from '@/i18n/tr';
-import { captureIssuePhoto } from '@/lib/capture';
 import { trackingNumber } from '@/lib/format';
 import { exitReportFlow, reportSession } from '@/lib/report-session';
 
@@ -47,13 +46,7 @@ export default function ResultScreen() {
     router.push({ pathname: '/issue/[id]', params: { id: issue.id } });
   };
 
-  const retake = async () => {
-    const shot = await captureIssuePhoto();
-    if (!shot) return;
-    if ('denied' in shot) reportSession.setPending(null, true);
-    else reportSession.setPending(shot.uri);
-    router.replace('/report');
-  };
+  const retake = () => router.replace('/report/camera');
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + Space[2] }]}>

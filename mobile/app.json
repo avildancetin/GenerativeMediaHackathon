@@ -46,6 +46,14 @@
         {
           "locationWhenInUsePermission": "Bildirdiğiniz sorunun yerini belediyeye doğru iletebilmek için konumunuzu kullanıyoruz."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Altyapı sorununu fotoğraflayabilmeniz için kameraya erişmemiz gerekiyor.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "experiments": {

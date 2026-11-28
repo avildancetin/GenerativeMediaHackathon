@@ -31,6 +31,10 @@ Pinned look (user's reference, quoted: "soft off-white, thin geometric type, bla
   shutter); stronger title hierarchy; process tracker flush with the page (no card); reports empty
   state is a ghost ticket; native sheet given an explicit height (formSheet collapsed `flex: 1`).
 
+- Round 6 (user feedback: "too plain"): own camera screen (expo-camera), keyboard-aware form, in-screen
+  bottom sheet (native formSheet rendered blank), Home hero = full-bleed map with liquid-glass controls,
+  report button = emerald-tinted liquid-glass capsule.
+
 ## Direction contract
 
 THESIS: Reporting a street problem should feel like putting up a roadworks sign: one bright, unmistakable action on a calm, quiet street. Refuses the category default of a grey municipal form wizard with a blue header and a card grid.

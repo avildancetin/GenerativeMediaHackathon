@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { IssueRow } from '@/components/issue-row';
-import { ShutterButton } from '@/components/report-button';
+import { ReportButton } from '@/components/report-button';
 import { Segmented } from '@/components/segmented';
 import { StatusLabel } from '@/components/status-label';
 import { Colors, Gutter, Radius, Space } from '@/constants/theme';
@@ -36,7 +36,7 @@ export default function ReportsScreen() {
           <AppText variant="display" style={styles.headerTitle}>
             {tr.reports.title}
           </AppText>
-          <ShutterButton />
+          <ReportButton />
         </View>
 
         {none ? (
