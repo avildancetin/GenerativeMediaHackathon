@@ -70,7 +70,7 @@ function Console({ session, onSignOut, onNeedsBackendLogin }: { session: Session
   const admin = department === null;
   const listWidth = admin ? LIST_WIDTH : 640;
   const {
-    api, connection, live, issues, stats, error, lastUpdated, freshIds, notifications,
+    api, connection, live, actionError, clearActionError, issues, stats, error, lastUpdated, freshIds, notifications,
     setStatus, setSeverity, dismiss, assign, assignMany, departmentAction, markRead,
   } = useDashboard(department ?? 'admin');
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
@@ -95,7 +95,9 @@ function Console({ session, onSignOut, onNeedsBackendLogin }: { session: Session
   const suggestions = useMemo(() => {
     if (!admin || !api?.supportsAssignment) return [];
     return visible.flatMap((i) => {
-      const department = (i as Issue & ProposedIssueFields).assignedTo ? null : i.status === 'open' ? suggestFor(i) : null;
+      // Issues a department sent back need a person's decision, so bulk apply leaves them out.
+      const fields = i as Issue & ProposedIssueFields;
+      const department = fields.assignedTo || fields.returned ? null : i.status === 'open' ? suggestFor(i) : null;
       return department ? [{ id: i.id, department: department as DepartmentId }] : [];
     });
   }, [visible, admin, api]);
@@ -162,6 +164,12 @@ function Console({ session, onSignOut, onNeedsBackendLogin }: { session: Session
         live={live}
         onOpenAccounts={canManageAccounts(session) ? () => setAccountsOpen(true) : undefined}
       />
+      {actionError && (
+        <div role="alert" className="pop-in fixed bottom-6 left-1/2 z-[1300] flex max-w-[520px] -translate-x-1/2 items-start gap-3 rounded-xl bg-[#2a1214] px-4 py-3 text-[13px] text-white shadow-float">
+          <span className="min-w-0 flex-1"><b className="font-semibold">İşlem tamamlanamadı.</b> {actionError}</span>
+          <button type="button" onClick={clearActionError} className="shrink-0 text-white/70 hover:text-white" aria-label="Kapat">✕</button>
+        </div>
+      )}
       {accountsOpen && api && <AccountsPanel api={api} currentEmail={session.email} onClose={() => setAccountsOpen(false)} />}
 
       <main className="relative min-w-0 flex-1">
@@ -210,6 +218,7 @@ function Console({ session, onSignOut, onNeedsBackendLogin }: { session: Session
             onAssign={assign}
             department={department}
             onDepartmentAction={departmentAction}
+            canOverrideSeverity={session.userRole !== 'staff'}
           />
         )}
       </main>

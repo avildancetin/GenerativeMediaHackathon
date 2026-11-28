@@ -354,12 +354,12 @@ export const fixtureApi = {
   },
   async getIssue(id: string): Promise<IssueDetail> {
     const issue = issues.get(id);
-    if (!issue) throw new Error(`Issue ${id} not found`);
+    if (!issue) throw new Error('İhbar bulunamadı.');
     return clone({ issue, reports: issue.reportIds.map((rid) => reports.get(rid)).filter((x): x is Report => !!x) });
   },
   async patchIssue(id: string, status: IssueStatus): Promise<Issue> {
     const issue = issues.get(id);
-    if (!issue) throw new Error(`Issue ${id} not found`);
+    if (!issue) throw new Error('İhbar bulunamadı.');
     changeStatus(issue, status, 'admin');
     issue.updatedAt = new Date().toISOString();
     if (status === 'resolved') issue.resolvedAt = issue.updatedAt;
@@ -372,7 +372,7 @@ export const fixtureApi = {
   supportsStaffOverrides: true,
   async setSeverity(id: string, severity: Severity | null): Promise<Issue> {
     const issue = issues.get(id);
-    if (!issue) throw new Error(`Issue ${id} not found`);
+    if (!issue) throw new Error('İhbar bulunamadı.');
     const severityFrom = issue.severity;
     if (severity == null) {
       if (issue.aiSeverity) issue.severity = issue.aiSeverity;
@@ -397,7 +397,7 @@ export const fixtureApi = {
   supportsAssignment: true,
   async assignIssue(id: string, department: DepartmentId | null): Promise<Issue> {
     const issue = issues.get(id);
-    if (!issue) throw new Error(`Issue ${id} not found`);
+    if (!issue) throw new Error('İhbar bulunamadı.');
     const previous = issue.assignedTo;
     issue.updatedAt = new Date().toISOString();
     if (department) {
@@ -417,9 +417,13 @@ export const fixtureApi = {
   supportsDepartments: true,
   async departmentAction(id: string, action: DepartmentAction, note?: string): Promise<Issue> {
     const issue = issues.get(id);
-    if (!issue) throw new Error(`Issue ${id} not found`);
+    if (!issue) throw new Error('İhbar bulunamadı.');
     const department = issue.assignedTo;
     if (!department) throw new Error('Bu iş artık biriminize atanmış değil.');
+    if (issue.status === 'resolved' || issue.status === 'dismissed') {
+      if (action === 'resolve' && issue.status === 'resolved') return clone(issue);
+      throw new Error('Bu iş kapatılmış (çözüldü ya da geçersiz). Yeniden açmak koordinatörün kararı.');
+    }
     const now = new Date().toISOString();
     issue.updatedAt = now;
     if (action === 'resolve') {

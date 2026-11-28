@@ -97,7 +97,7 @@ export async function signIn(email: string, password: string, remember: boolean)
   const { mode } = await detectDataMode().catch(() => ({ mode: 'api' as const }));
   if (mode === 'api') {
     const res = await apiLogin(trimmed, password).catch((e: Error) => {
-      throw new Error(e instanceof TypeError || e.name === 'AbortError' || e.message.startsWith('HTTP') ? 'Sunucuya ulaşılamadı. Biraz sonra tekrar deneyin.' : e.message);
+      throw new Error(e.message.startsWith('Sunucu') ? 'Sunucuya ulaşılamadı. Biraz sonra tekrar deneyin.' : e.message);
     });
     setAuthToken(res.token);
     session = toSession(res.user, res.token);

@@ -73,8 +73,13 @@ async function request<T>(path: string, init?: RequestInit & { timeoutMs?: numbe
     });
     const body = await res.json().catch(() => ({}));
     if (res.status === 401 && authToken) onUnauthorized?.();
-    if (!res.ok) throw new Error((body as { error?: string }).error || `HTTP ${res.status} on ${path}`);
+    if (!res.ok) throw new Error((body as { error?: string }).error || `Sunucu hatası (${res.status}).`);
     return body as T;
+  } catch (err) {
+    // Network failures and timeouts reach the UI, so say them in Turkish.
+    if ((err as Error).name === 'AbortError') throw new Error('Sunucu zamanında yanıt vermedi.');
+    if (err instanceof TypeError) throw new Error('Sunucuya ulaşılamadı.');
+    throw err;
   } finally {
     clearTimeout(timer);
   }

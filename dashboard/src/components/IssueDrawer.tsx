@@ -34,7 +34,7 @@ const ACTION_CLASS = {
   danger: `${secondaryButton} text-[#c4343a]`,
 };
 
-export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onSetStatus, onSetSeverity, onDismiss, onAssign, department, onDepartmentAction }: {
+export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onSetStatus, onSetSeverity, onDismiss, onAssign, department, onDepartmentAction, canOverrideSeverity }: {
   api: Api;
   issue: Issue;
   detail: IssueDetail | null;
@@ -46,9 +46,11 @@ export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onS
   onAssign: (id: string, department: DepartmentId | null) => void;
   /** Set when a department user is signed in: read-only view with department actions. */
   department: DepartmentId | null;
+  /** Coordinator and admin only (contract: severity overrides are coordinator+). */
+  canOverrideSeverity: boolean;
   onDepartmentAction: (id: string, action: DepartmentAction, note?: string) => void;
 }) {
-  // Proposed fields are only present when the data source supports them (fixtures for now).
+  // Department fields are optional in the contract (absent on older data or an older backend).
   const issue = baseIssue as Issue & ProposedIssueFields;
   const reports = detail?.reports ?? [];
   const latest = reports[reports.length - 1];
@@ -77,7 +79,7 @@ export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onS
             <p className="m-0 mt-0.5 text-ink-2">{issue.description}</p>
             <p className="m-0 mt-1 text-[11.5px] text-ink-3 tabular">
               İlk ihbar {formatDateTime(issue.createdAt)} · güncellendi {formatAgo(issue.updatedAt)}
-              {issue.resolvedAt ? ` · çözüldü ${formatDateTime(issue.resolvedAt)}` : ''}
+              {issue.status === 'resolved' && issue.resolvedAt ? ` · çözüldü ${formatDateTime(issue.resolvedAt)}` : ''}
             </p>
           </div>
         </div>
@@ -169,7 +171,7 @@ export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onS
                   severity={issue.severity}
                   aiSeverity={issue.aiSeverity}
                   enabled={api.supportsStaffOverrides}
-                  readOnly={!!department}
+                  readOnly={!!department || !canOverrideSeverity}
                   onChange={(s) => onSetSeverity(issue.id, s)}
                 />
               </dd>
