@@ -195,7 +195,8 @@ export type UserRole = (typeof USER_ROLES)[number];
 
 export interface User {
   id: string; // "usr_…"; a logged-in citizen's reports use this as reporterId
-  email: string;
+  email: string; // staff/admin login; "" for citizens (they log in by phone)
+  phone?: string; // citizens: E.164, e.g. "+905321234567"
   displayName: string;
   role: UserRole;
   createdAt: string;
@@ -208,11 +209,22 @@ export interface AuthResponse {
   user: User;
 }
 
-export interface RegisterRequest {
-  email: string;
-  password: string; // ≥ 8 characters
-  displayName?: string;
+/** POST /api/auth/phone/start (citizens). */
+export interface PhoneStartRequest {
+  phone: string; // E.164; "0532…" is also accepted
 }
+export interface PhoneStartResponse {
+  ok: true;
+  resendInSec: number; // wait this long before asking for another code
+  devCode?: string; // only while the backend has no SMS provider (demo)
+}
+/** POST /api/auth/phone/verify (citizens): first verify creates the account. */
+export interface PhoneVerifyRequest {
+  phone: string;
+  code: string;
+  displayName: string;
+}
+/** POST /api/auth/login: staff and admins only. */
 export interface LoginRequest {
   email: string;
   password: string;
@@ -222,11 +234,12 @@ export interface UpdateMeRequest {
   currentPassword?: string;
   newPassword?: string;
 }
+/** POST /api/admin/users: staff and admin accounts only (citizens come from phone login). */
 export interface CreateUserRequest {
   email: string;
   password: string;
   displayName: string;
-  role: UserRole;
+  role: Exclude<UserRole, 'citizen'>;
 }
 
 // ---------------------------------------------------------------- push notifications (Expo)

@@ -21,15 +21,16 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | PATCH  | `/api/issues/:id`            | dashboard (**staff**) | `{ "status": IssueStatus }`      | `Issue`; 401 without login, 403 for citizens |
 | GET    | `/api/stats`                 | dashboard        | –                                | `Stats`                |
 | GET    | `/api/reporters/:reporterId` | mobile           | –                                | `ReporterProfile`      |
-| POST   | `/api/auth/register`         | mobile           | `{ email, password, displayName? }` (password ≥ 8) | `AuthResponse` (201), role always `citizen`; 409 if email exists |
-| POST   | `/api/auth/login`            | mobile, dashboard| `{ email, password }`            | `AuthResponse`; 401 wrong credentials, 429 after 10 failures |
+| POST   | `/api/auth/phone/start`      | mobile           | `{ phone }` (E.164, e.g. `+905321234567`; `0532…` also accepted) | `PhoneStartResponse`; 400 bad number, 429 asked again too soon |
+| POST   | `/api/auth/phone/verify`     | mobile           | `{ phone, code, displayName }`   | `AuthResponse`; creates the citizen on first login. 401 wrong/expired code, 429 too many tries |
+| POST   | `/api/auth/login`            | dashboard        | `{ email, password }` (**staff and admins only**) | `AuthResponse`; 401 wrong credentials, 429 after 10 failures |
 | POST   | `/api/auth/logout`           | mobile, dashboard| – (bearer token)                 | `{ ok: true }`, revokes that token only |
 | GET    | `/api/auth/me`               | mobile, dashboard| – (bearer token)                 | `{ user: User }`       |
 | PATCH  | `/api/auth/me`               | mobile, dashboard| `{ displayName? }` or `{ currentPassword, newPassword }` | `{ user }`; a password change returns a new `AuthResponse` and logs out other devices |
 | POST   | `/api/push/register`         | mobile           | `{ expoPushToken, reporterId? }` | `{ ok: true, reporterId }`; logged in ⇒ tied to the account |
 | POST   | `/api/push/unregister`       | mobile           | `{ expoPushToken }`              | `{ ok: true }`         |
 | GET    | `/api/admin/users`           | dashboard (**admin**) | query: `role`               | `{ users: User[] }`    |
-| POST   | `/api/admin/users`           | dashboard (**admin**) | `{ email, password, displayName, role }` | `{ user }` (201) |
+| POST   | `/api/admin/users`           | dashboard (**admin**) | `{ email, password, displayName, role }` (role `staff` or `admin`) | `{ user }` (201) |
 | PATCH  | `/api/admin/users/:id`       | dashboard (**admin**) | `{ role?, displayName? }`   | `{ user }`; a role change logs that user out |
 | GET    | `/api/analytics`             | dashboard (**staff**) | query: `from`, `to` (YYYY-MM-DD, default last 30 days), `cellM` (hotspot grid, default 300) | `Analytics` |
 | GET    | `/api/export/issues.csv`     | dashboard (**staff**) | query: `status`, `category` | `text/csv` download, sorted by priority |
@@ -178,13 +179,20 @@ type UserRole = 'citizen' | 'staff' | 'admin';
 
 interface User {
   id: string;                  // "usr_…"; a logged-in citizen's reports use this as reporterId
-  email: string;
+  email: string;               // staff/admin login; "" for citizens (they log in by phone)
+  phone?: string;              // citizens: E.164, e.g. "+905321234567"
   displayName: string;
   role: UserRole;
   createdAt: string;
 }
 
 interface AuthResponse { token: string; expiresAt: string; user: User }
+
+interface PhoneStartResponse {
+  ok: true;
+  resendInSec: number;         // wait this long before asking for another code
+  devCode?: string;            // only while the backend has no SMS provider (demo): the code itself
+}
 
 interface Analytics {
   range: { from: string; to: string };
@@ -201,9 +209,23 @@ interface Analytics {
 
 ## Accounts
 
-One account system, three roles. **Citizens** sign up in the mobile app (`/api/auth/register`).
-**Staff** and **admins** never sign up: an admin creates them in the dashboard (`/api/admin/users`);
-the first admin comes from the backend's `.env`. Login returns a bearer token (valid 30 days):
+One account system, three roles, **two ways to log in**:
+
+- **Citizens (mobile): phone number + SMS code only.** `POST /api/auth/phone/start` sends a 6-digit
+  code; `POST /api/auth/phone/verify` checks it and returns an `AuthResponse`. The first verify creates
+  the citizen (with `displayName`); later ones log in and update the name. Codes are valid 5 minutes,
+  allow 5 wrong tries, and a new one can be requested after `resendInSec` (30 s). Citizens have no
+  password and no email. Signing in is optional: anonymous device reports keep working.
+- **Staff and admins (dashboard): email + password** via `POST /api/auth/login`. They never sign
+  up: an admin creates them (`/api/admin/users`, role `staff` or `admin`); the first admin comes from
+  the backend's `.env`. A citizen cannot use email login.
+
+> **Removed:** `POST /api/auth/register` (citizen email sign-up). Team decision: citizens use phone login.
+
+> **SMS in the demo:** there is no SMS provider yet, so `phone/start` returns the code as `devCode`
+> and the app shows it. With a provider configured, `devCode` disappears and nothing else changes.
+
+Login returns a bearer token (valid 30 days):
 send `Authorization: Bearer <token>` on every request. Store it in `SecureStore` (mobile) or
 `localStorage` (dashboard); log out with `POST /api/auth/logout` and drop it.
 
@@ -216,7 +238,8 @@ send `Authorization: Bearer <token>` on every request. Store it in `SecureStore`
 
 > **Change for the dashboard:** `PATCH /api/issues/:id` now needs a staff or admin token. Until the
 > login screen exists, the backend can run with `DISABLE_STAFF_AUTH=true`. Demo accounts after
-> `npm run seed`: `staff@demo.city`, `admin@demo.city`, `ayse@demo.city`, password `demo12345`.
+> `npm run seed`: staff `staff@demo.city` and admin `admin@demo.city`, password `demo12345`;
+> citizens log in by phone (`+905550000001` … `+905550000006`, code from `devCode`).
 
 The CSV export is a file download, so fetch it with the token and save the blob (a plain link
 cannot send the header).
