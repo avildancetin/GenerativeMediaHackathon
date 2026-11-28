@@ -31,6 +31,7 @@ export function PinMap({ ref, initial, onMoveStart, onSettle }: PinMapProps) {
   const map = useRef<MapView>(null);
   const moving = useRef(false);
   const settled = useRef<GeoPoint | null>(null);
+  const placed = useRef(false);
   // Fixed once: react-native-maps re-sends `initialRegion` on every render, which snapped the map
   // back to the start whenever this screen re-rendered (the pin could not be moved).
   const [start] = useState(() => streetCamera(initial, ZOOM));
@@ -46,7 +47,13 @@ export function PinMap({ ref, initial, onMoveStart, onSettle }: PinMapProps) {
       ref={map}
       style={StyleSheet.absoluteFill}
       initialCamera={start}
-      onMapReady={() => map.current?.setCamera(start)}
+      onMapReady={() => {
+        // Apple Maps reports "ready" again whenever new tiles finish loading (after every pan):
+        // set the start camera only the first time, or the map snaps back under the citizen's finger.
+        if (placed.current) return;
+        placed.current = true;
+        map.current?.setCamera(start);
+      }}
       mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
       userInterfaceStyle="light"
       showsUserLocation

@@ -26,13 +26,19 @@ export function streetCamera(point: GeoPoint, zoom: number) {
  */
 export function LocationPreview({ point, zoom = 16.5 }: { point: GeoPoint; zoom?: number }) {
   const map = useRef<MapView>(null);
+  const placed = useRef(false);
   const camera = useMemo(() => streetCamera(point, zoom), [point, zoom]);
   return (
     <MapView
       ref={map}
       style={StyleSheet.absoluteFill}
       initialCamera={camera}
-      onMapReady={() => map.current?.setCamera(camera)}
+      onMapReady={() => {
+        // "Ready" fires again on every tile load; the camera only needs setting once.
+        if (placed.current) return;
+        placed.current = true;
+        map.current?.setCamera(camera);
+      }}
       liteMode={Platform.OS === 'android'}
       mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
       userInterfaceStyle="light"

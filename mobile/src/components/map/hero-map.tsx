@@ -14,6 +14,7 @@ const ZOOM = 15;
 /** Home hero: the citizen's surroundings with the open issues on it. Static, decorative-free. */
 export function HeroMap({ issues, center }: { issues: Issue[]; center: GeoPoint }) {
   const map = useRef<MapView>(null);
+  const placed = useRef(false);
   // Aim a little south so the place sits in the visible top part, above the page.
   const camera = useMemo(() => streetCamera({ lat: center.lat - 0.0012, lng: center.lng }, ZOOM), [center.lat, center.lng]);
   useEffect(() => {
@@ -24,7 +25,12 @@ export function HeroMap({ issues, center }: { issues: Issue[]; center: GeoPoint 
       ref={map}
       style={StyleSheet.absoluteFill}
       initialCamera={camera}
-      onMapReady={() => map.current?.setCamera(camera)}
+      onMapReady={() => {
+        // "Ready" fires again on every tile load; the camera only needs setting once here.
+        if (placed.current) return;
+        placed.current = true;
+        map.current?.setCamera(camera);
+      }}
       mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
       userInterfaceStyle="light"
       legalLabelInsets={{ top: 0, left: 0, right: 0, bottom: -40 }}

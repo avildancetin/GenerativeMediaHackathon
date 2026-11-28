@@ -113,23 +113,32 @@ npx expo start --tunnel
 Other checks: `npm run typecheck`, `npx expo-doctor`. A browser preview (`npm run web`) works for
 layout checks, but camera, GPS and maps only work on a phone.
 
-## Mock mode (until Vildan's backend is up)
+## Backend (default) and mock mode
 
-On by default. `src/api/mock` implements the same `Api` interface as the real client, in memory, with
-~2 s fake pipeline latency. Steer a test report with keywords in the note field. These are **the same
-keywords as the backend's mock mode**, so tests behave identically after switching:
+The app talks to the **real backend by default**. With `EXPO_PUBLIC_API_URL` empty it uses the
+laptop that runs `expo start` (its LAN address from Expo, port 8787), so a backend running on the
+same laptop needs no config. Photo URLs the backend builds with `localhost` are rewritten to that
+address (`api/http.ts`). The chosen address is logged at start: `[api] backend http://…`.
+
+Run Vildan's backend next to the app (its code is on `backend/api-mock-pipeline`):
+
+```bash
+git fetch origin backend/api-mock-pipeline && git worktree add ../civic-backend FETCH_HEAD
+```
+```bash
+cd ../civic-backend/backend && cp .env.example .env && npm install && npm run seed && npm run dev
+```
+
+In the backend's dev SMS mode the login code is random: it is printed in the backend console.
+A backend elsewhere (another laptop, a tunnel): set `EXPO_PUBLIC_API_URL` in `mobile/.env`.
+
+Offline mock data (`src/api/mock`, same `Api` interface, SMS code `123456`): `EXPO_PUBLIC_USE_MOCK=true`.
+Steer a mock report with keywords in the note field (same as the backend's mock pipeline):
 
 - category: `çukur`, `kaldırım`, `rögar`, `lamba`, `tabela`, `ağaç`, `çöp`, `bank` / `grafiti` (kent mobilyası; English works too);
   no keyword → random category
 - rejected: `selfie`, `bulanık`, `ekran görüntüsü`, `nsfw`, `emin değil`
 - merged: send a second report of the same category from the same spot (open issue within 40 m)
-
-Switch to the real backend in `mobile/.env` (copy `.env.example`):
-
-```
-EXPO_PUBLIC_API_URL=http://<laptop-LAN-IP>:8787   # or the backend's tunnel URL
-EXPO_PUBLIC_USE_MOCK=false
-```
 
 Verified against Vildan's backend (`backend/api-mock-pipeline`, mock pipeline, JSON store): issues,
 issue detail, submit (multipart), `GET /api/reports?reporterId=` for Bildirimlerim, seed photos.
@@ -165,6 +174,8 @@ markdown) or the index at `https://docs.expo.dev/llms.txt`.
 - react-native-maps (Fabric) re-sends `initialRegion` / `region` / `camera` on every render and applies
   them before the view has a size (city-wide zoom, maps snapping back). Use a stable `initialCamera`
   (`streetCamera()` in `map/location-preview.tsx`) plus `setCamera` in `onMapReady`; move with `animateCamera`.
+- Apple Maps fires `onMapReady` again whenever new tiles load (after every pan): do one-time work there
+  behind a ref, or the map snaps back under the finger (this froze the report pin).
 
 ## Done when
 

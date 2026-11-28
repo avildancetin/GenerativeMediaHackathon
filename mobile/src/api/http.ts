@@ -17,6 +17,8 @@ export class ApiError extends Error {
   }
 }
 
+const LOCAL_ORIGIN = /http:\/\/(?:localhost|127\.0\.0\.1):\d+/g;
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // Signed in: every request carries the bearer token (reports are then credited to the account).
   const token = authStore.token();
@@ -33,7 +35,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(message, res.status);
   }
-  return (await res.json()) as T;
+  // The backend builds photo URLs from its PUBLIC_URL, which defaults to localhost: on a phone that is
+  // the phone itself. Point such URLs at the address the app actually reaches the backend on.
+  const text = await res.text();
+  if (!text) return undefined as T;
+  return JSON.parse(text.replace(LOCAL_ORIGIN, config.apiUrl)) as T;
 }
 
 function post<T>(path: string, body: unknown): Promise<T> {
