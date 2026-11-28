@@ -10,7 +10,7 @@ process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = process.env.SMOKE_DATABASE_URL ?? '';
 // Never spend fal credits from a test run, even when backend/.env has a FAL_KEY.
 process.env.FAL_KEY = '';
-process.env.DATA_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), 'civic-smoke-'));
+process.env.DATA_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), 'mahal-smoke-'));
 process.env.MOCK_LATENCY_MS ??= '50';
 process.env.ADMIN_EMAIL = 'admin@smoke.test';
 process.env.ADMIN_PASSWORD = 'admin-pass-1';

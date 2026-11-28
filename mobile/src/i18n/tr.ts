@@ -5,7 +5,7 @@
 import type { CategoryId, IssueStatus, RejectReason, ReportVerdict, Severity } from '@/api/types';
 
 export const tr = {
-  appName: 'CivicLens',
+  appName: 'Mahal',
 
   tabs: { home: 'Ana sayfa', map: 'Harita', reports: 'Bildirimlerim', profile: 'Profil' },
 

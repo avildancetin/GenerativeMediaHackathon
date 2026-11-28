@@ -62,7 +62,7 @@ export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, o
 
   return (
     <nav ref={root} className="relative z-[1100] flex w-[64px] shrink-0 flex-col items-center gap-1.5 border-r border-line bg-surface py-3" aria-label="Ana menü">
-      <div className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-primary text-white" title="CivicLens · Belediye konsolu">
+      <div className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-primary text-white" title="Mahal · Belediye konsolu">
         <MapPinned size={19} strokeWidth={2} />
       </div>
 

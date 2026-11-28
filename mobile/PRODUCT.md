@@ -53,7 +53,7 @@ known, and the app then says so on screen.
 
 - All user-facing text in Turkish.
 - Light theme only; never dark mode.
-- Working name "CivicLens" (may change).
+- Name: "Mahal" (chosen by the team; "mahalle", the neighbourhood).
 - Official public service, but not boring: citizens should enjoy using it.
 - User-provided style reference: soft off-white background, thin geometric sans, generous
   whitespace, hairline-separated lists, black pill buttons, photos and avatars forward, segmented
