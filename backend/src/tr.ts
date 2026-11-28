@@ -6,7 +6,7 @@ import type { CategoryId, IssueStatus, RejectReason, Severity } from './types.ts
 export const CATEGORY_TR: Record<CategoryId, string> = {
   pothole: 'Çukur',
   sidewalk: 'Bozuk kaldırım',
-  drainage: 'Tıkalı rögar / su birikintisi',
+  drainage: 'Drenaj / su birikintisi',
   streetlight: 'Arızalı sokak lambası',
   road_sign: 'Hasarlı trafik levhası',
   fallen_tree: 'Devrilmiş ağaç',

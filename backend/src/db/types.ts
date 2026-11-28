@@ -97,6 +97,11 @@ export function rehost(url: string | undefined): string | undefined {
 /** Category ids that were removed, and what old data is read as now. */
 const RENAMED_CATEGORIES: Record<string, Issue['category']> = { graffiti: 'public_property' };
 const upgradeCategory = (c: string) => (RENAMED_CATEGORIES[c] ?? c) as Issue['category'];
+/** Issue titles (= category labels) that were renamed. */
+const RENAMED_TITLES: Record<string, string> = {
+  Grafiti: 'Hasarlı kent mobilyası',
+  'Tıkalı rögar / su birikintisi': 'Drenaj / su birikintisi',
+};
 
 /** Reports saved under a removed category id are read with the current one. */
 export function upgradeReport(r: Report): Report {
@@ -111,7 +116,8 @@ export function upgradeReport(r: Report): Report {
  */
 export function upgradeIssue(issue: Issue): Issue {
   const category = upgradeCategory(issue.category);
-  const i = category === issue.category ? issue : { ...issue, category, title: issue.title === 'Grafiti' ? 'Hasarlı kent mobilyası' : issue.title };
+  const renamed = { ...issue, category, title: RENAMED_TITLES[issue.title] ?? issue.title };
+  const i = category === issue.category && renamed.title === issue.title ? issue : renamed;
   const urls = { coverPhotoUrl: rehost(i.coverPhotoUrl)!, ...(i.fixPreviewUrl ? { fixPreviewUrl: rehost(i.fixPreviewUrl) } : {}) };
   if (Array.isArray(i.statusHistory)) return { ...i, ...urls };
   const history: Issue['statusHistory'] = [{ from: null, to: 'open', at: i.createdAt, by: null }];

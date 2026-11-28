@@ -95,3 +95,9 @@ update reports
    set category = 'public_property',
        data = jsonb_set(data, '{analysis,category}', '"public_property"')
  where category = 'graffiti';
+
+-- Data migration: drainage label renamed (issue titles are the category label). Idempotent.
+update issues
+   set title = 'Drenaj / su birikintisi',
+       data = jsonb_set(data, '{title}', '"Drenaj / su birikintisi"')
+ where title = 'Tıkalı rögar / su birikintisi';

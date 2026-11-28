@@ -19,6 +19,9 @@ import { checkCode, issueCode, normalizePhone, RESEND_SEC, sendCode } from '../p
 import { store } from '../store.ts';
 import type { PhoneStartResponse } from '../types.ts';
 
+/** Name of a citizen who did not give one (the app asks only for the number). */
+const DEFAULT_CITIZEN_NAME = 'Vatandaş';
+
 export const auth = new Hono<AuthVars>();
 
 type Body = Record<string, unknown>;
@@ -49,8 +52,9 @@ auth.post('/phone/start', async (c) => {
 });
 
 /**
- * POST /api/auth/phone/verify { phone, code, displayName } → AuthResponse.
- * First verify creates the citizen; later ones log in (and take the newly typed name).
+ * POST /api/auth/phone/verify { phone, code, displayName? } → AuthResponse.
+ * The app flow is only number → code → in. First verify creates the citizen (named "Vatandaş" unless
+ * a displayName is sent); later ones log in, and take a newly sent name if there is one.
  */
 auth.post('/phone/verify', async (c) => {
   const body = await readBody(c);
@@ -66,12 +70,11 @@ auth.post('/phone/verify', async (c) => {
   let user = await store.getUserByPhone(phone);
   if (user && user.role !== 'citizen') return c.json({ error: ERR.staffUseEmail }, 403);
   if (!user) {
-    if (displayName.length < 2) return c.json({ error: ERR.emptyDisplayName }, 400);
     user = {
       id: `usr_${randomBytes(5).toString('hex')}`,
       email: '',
       phone,
-      displayName,
+      displayName: displayName.length >= 2 ? displayName : DEFAULT_CITIZEN_NAME,
       role: 'citizen',
       passwordHash: null,
       createdAt: new Date().toISOString(),

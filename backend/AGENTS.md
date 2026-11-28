@@ -66,7 +66,8 @@ and logs stay English (repo rule).
 Three roles, two ways to log in (contract "Accounts"):
 
 - **Citizens (mobile): phone + SMS code only.** `POST /api/auth/phone/start` → 6-digit code,
-  `POST /api/auth/phone/verify` → token; first verify creates the citizen. Codes: 5 min, 5 tries,
+  `POST /api/auth/phone/verify` → token; first verify creates the citizen. App flow: number → code →
+  in, no name step (`displayName` optional, default "Vatandaş"), no email, no password. Codes: 5 min, 5 tries,
   resend after 30 s, max 5 per hour per number (`src/phone.ts`, in memory, hashed). No SMS provider
   yet: `SMS_MODE=dev` returns the code as `devCode` and logs it masked.
 - **Staff and admins (dashboard): email + password** via `POST /api/auth/login` (scrypt hashes).
