@@ -20,8 +20,8 @@ export const DIRECTORATE_TR: Record<DirectorateId, string> = {
   iski: 'İSKİ',
   destek_hizmetleri: 'Destek Hizmetleri Müdürlüğü',
   trafik: 'Trafik Müdürlüğü',
-  park_bahceler: 'Park ve Bahçeler Müdürlüğü',
-  temizlik_isleri: 'Temizlik İşleri Müdürlüğü',
+  park_bahce: 'Park ve Bahçeler Müdürlüğü',
+  temizlik: 'Temizlik İşleri Müdürlüğü',
 };
 
 export const ROLE_TR = { citizen: 'Vatandaş', staff: 'Personel', coordinator: 'Koordinatör', admin: 'Yönetici' } as const;
@@ -160,11 +160,13 @@ export const ERR = {
   codeTooManyTries: 'Çok fazla hatalı deneme. Yeni kod isteyin.',
   staffUseEmail: 'Belediye personeli panele e-posta ve şifreyle giriş yapar.',
   noPasswordForPhoneAccount: 'Bu hesap telefonla giriş yapar; şifresi yoktur.',
+  badReturnReason: (allowed: readonly string[]) => `"reason" şunlardan biri olmalı: ${allowed.join(', ')}.`,
   badDirectorate: (allowed: readonly string[]) => `"directorate" şunlardan biri olmalı: ${allowed.join(', ')}.`,
   staffNeedsDirectorate: 'Personel hesabı için bir birim (müdürlük) seçilmeli.',
   cannotAssignClosed: 'Kapanmış (çözülmüş veya geçersiz) bir sorun bir birime gönderilemez.',
   notYourDirectorate: 'Bu sorun sizin biriminize atanmamış.',
   staffCannotDismiss: 'Personel bir sorunu geçersiz sayamaz; bunu koordinatör yapar.',
+  cannotReturnClosed: 'Kapanmış bir sorun geri gönderilemez.',
   notAssigned: 'Bu sorun henüz bir birime atanmamış.',
   cannotEditSelf: 'Kendi hesabınızın rolünü değiştiremez veya hesabınızı silemezsiniz.',
   cannotEditAdmin: 'Yönetici hesabı bu şekilde değiştirilemez.',
