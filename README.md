@@ -32,11 +32,15 @@ Residents get instant feedback in the mobile app; the municipality gets a ranked
 
 _To be filled in by each owner as their part lands. Each app installs and runs on its own._
 
+**Mobile app** (Expo SDK 58, runs in Expo Go on iOS and Android; uses offline mock data until the
+backend URL is configured, see [mobile/AGENTS.md](mobile/AGENTS.md)):
+
 ```bash
-# backend   (see backend/AGENTS.md)
-# dashboard (see dashboard/AGENTS.md)
-# mobile    (see mobile/AGENTS.md)
+cd mobile && npm install && npx expo start
 ```
+
+**Backend** and **dashboard**: see [backend/AGENTS.md](backend/AGENTS.md) and
+[dashboard/AGENTS.md](dashboard/AGENTS.md).
 
 Secrets: copy `backend/.env.example` to `backend/.env` and add your `FAL_KEY`. No key is needed in
 the frontends, and no key is committed to this repository.

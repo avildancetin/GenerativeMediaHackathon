@@ -1,6 +1,6 @@
 # shared/ — the contract in code
 
-Steward: **Person 1**. Changes follow the contract rule in the root `AGENTS.md`: additive only, small
+Steward: **Vildan**. Changes follow the contract rule in the root `AGENTS.md`: additive only, small
 `contract/<topic>` PR, one approval, announced in the team chat.
 
 ## What goes here
