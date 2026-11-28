@@ -1,0 +1,71 @@
+import { Hono } from 'hono';
+import { distanceM, withFreshPriority } from '../rules.ts';
+import { store } from '../store.ts';
+import { CATEGORY_IDS, ISSUE_STATUSES, type CategoryId, type Issue, type IssueStatus } from '../types.ts';
+
+export const issues = new Hono();
+
+/** Accepts a single value or a comma list, e.g. status=open,in_progress. */
+function parseList<T extends string>(raw: string | undefined, allowed: readonly T[]): T[] | null | 'invalid' {
+  if (!raw) return null;
+  const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  return parts.every((p) => (allowed as readonly string[]).includes(p)) ? (parts as T[]) : 'invalid';
+}
+
+issues.get('/', (c) => {
+  const q = c.req.query();
+  const statuses = parseList<IssueStatus>(q.status, ISSUE_STATUSES);
+  const categories = parseList<CategoryId>(q.category, CATEGORY_IDS);
+  if (statuses === 'invalid') return c.json({ error: `status must be one of ${ISSUE_STATUSES.join(', ')}` }, 400);
+  if (categories === 'invalid') return c.json({ error: `category must be one of ${CATEGORY_IDS.join(', ')}` }, 400);
+
+  let near: { lat: number; lng: number } | null = null;
+  if (q.near) {
+    const [lat, lng] = q.near.split(',').map(Number);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return c.json({ error: 'near must be "lat,lng"' }, 400);
+    near = { lat: lat!, lng: lng! };
+  }
+  const radius = Number(q.radius) > 0 ? Number(q.radius) : 1000;
+  const limit = Math.max(1, Math.min(500, Number(q.limit) || 200));
+
+  const now = new Date();
+  const list = store
+    .listIssues()
+    .filter((i) => !statuses || statuses.includes(i.status))
+    .filter((i) => !categories || categories.includes(i.category))
+    .filter((i) => !near || distanceM(near, i.location) <= radius)
+    .map((i) => withFreshPriority(i, now))
+    .sort((a, b) => b.priorityScore - a.priorityScore || b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, limit);
+
+  return c.json({ issues: list });
+});
+
+issues.get('/:id', (c) => {
+  const issue = store.getIssue(c.req.param('id'));
+  if (!issue) return c.json({ error: 'Issue not found' }, 404);
+  const reports = [...store.reportsForIssue(issue.id)].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return c.json({ issue: withFreshPriority(issue), reports });
+});
+
+issues.patch('/:id', async (c) => {
+  const issue = store.getIssue(c.req.param('id'));
+  if (!issue) return c.json({ error: 'Issue not found' }, 404);
+  const body = (await c.req.json().catch(() => null)) as { status?: unknown } | null;
+  const status = body?.status;
+  if (typeof status !== 'string' || !(ISSUE_STATUSES as readonly string[]).includes(status)) {
+    return c.json({ error: `Body must be { "status": ${ISSUE_STATUSES.map((s) => `"${s}"`).join(' | ')} }` }, 400);
+  }
+  const now = new Date().toISOString();
+  const closed = status === 'resolved' || status === 'dismissed';
+  const { resolvedAt, ...rest } = issue;
+  const next: Issue = withFreshPriority({
+    ...rest,
+    status: status as IssueStatus,
+    updatedAt: now,
+    // Keep the original close time when re-sending the same closed status; clear it on reopen.
+    ...(closed ? { resolvedAt: resolvedAt && issue.status === status ? resolvedAt : now } : {}),
+  });
+  store.upsertIssue(next);
+  return c.json(next);
+});

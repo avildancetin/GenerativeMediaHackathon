@@ -14,39 +14,56 @@ Owner: **Person 1**. Read the root `AGENTS.md` first. Only edit files inside `ba
   a real server without spending credits. Ship this first.
 - A seed script that fills the DB with demo issues around the demo city (dashboard needs content).
 
-## Suggested stack (decide in the first hour, then update this section)
+## Stack (decided)
 
 - Node 22 + TypeScript, run with `tsx` (no build step).
 - HTTP: Hono (`hono`, `@hono/node-server`). CORS open to all origins (hackathon).
-- fal: `@fal-ai/client` (latest was 1.11.0 on 2026-11-28). `fal.storage.upload(blob)` returns a
-  public URL you can pass straight to models, so you don't need your own file hosting.
+- fal: `@fal-ai/client` 1.11. `fal.storage.upload(blob)` returns a public URL passed straight to
+  models. Vision calls use `fal.run` (direct, lowest latency); the fix preview uses `fal.subscribe`.
 - Validation of model JSON output: `zod`.
-- Storage: a JSON file or SQLite behind a single `store` module. No hosted DB needed.
-- Alternative: Python + FastAPI + `fal-client` is fine too. The contract is what matters.
+- Storage: one JSON file (`data/db.json`) behind `src/store.ts`. Swap for SQLite there if needed.
 
-Scaffold (from repo root):
+## Commands (run inside `backend/`)
 
-```bash
-cd backend && npm init -y && npm install @fal-ai/client hono @hono/node-server zod && npm install -D tsx typescript @types/node
-```
+| Command | What |
+| ------- | ---- |
+| `npm install` | install deps (never at the repo root) |
+| `npm run dev` | server on `0.0.0.0:8787`, reloads on change; mock mode when `FAL_KEY` is empty |
+| `npm run seed` | replace `data/db.json` with 30 demo issues around Beşiktaş (set `PUBLIC_URL` first) |
+| `npm run smoke` | in-process check of every endpoint against a temp data dir |
+| `npm run bench -- <folder> [m1,m2]` | compare vision models on our prompt + photos (needs `FAL_KEY`) |
+| `npm run typecheck` | `tsc --noEmit` |
 
-## Suggested layout
+## Mock mode cheat sheet (for Person 2 and 3)
+
+No key ⇒ zero cost, same JSON shapes, ~0.6 s simulated latency. Steer it with the `note` field:
+`selfie` → rejected `not_infrastructure`, `blurry`, `screenshot` → `not_a_real_photo`, `nsfw`,
+`unsure` → `low_confidence`. Category keywords (EN/TR): `pothole`/`çukur`, `sidewalk`/`kaldırım`,
+`drain`/`rögar`, `light`/`lamba`, `sign`/`tabela`, `tree`/`ağaç`, `garbage`/`çöp`, `graffiti`.
+Otherwise the category comes from a hash of the photo. A second report of the same category within
+40 m merges into the existing issue.
+
+## Layout
 
 ```
 backend/
   .env.example        # committed, no real values
   src/
-    index.ts          # server bootstrap
+    index.ts          # server bootstrap, /uploads static (mock photos, seed placeholders)
     config.ts         # env vars + ALL fal model ids in one object
+    types.ts          # contract types (move to shared/ once it exists)
+    rules.ts          # priority formula, points, distance, ids (pure)
+    store.ts          # JSON-file persistence + lock for dedupe/commit
     routes/           # reports, issues, stats, reporters
     pipeline/
       index.ts        # orchestrator, records per-stage ms + cost
+      fal.ts          # the only file importing @fal-ai/client (timeouts, cost extraction)
+      prompts.ts      # system prompts (drafted with fal Agent)
       analyze.ts      # verify + classify + severity (one structured VLM call)
       dedupe.ts       # geo prefilter + visual comparison
       fixPreview.ts   # optional generative "after repair" image
       mock.ts         # no-key mode
-    store.ts
-  scripts/seed.ts
+  scripts/            # seed.ts, smoke.ts, bench.ts
   data/               # gitignored: db file, local uploads in mock mode
 ```
 

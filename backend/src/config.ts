@@ -1,0 +1,86 @@
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// Load backend/.env if it exists (Node 22 built-in, no dotenv needed). Missing file = mock mode.
+try {
+  process.loadEnvFile(path.join(backendRoot, '.env'));
+} catch {
+  // no .env: fine, defaults below apply
+}
+
+const env = (name: string, fallback: string): string => {
+  const v = process.env[name];
+  return v === undefined || v.trim() === '' ? fallback : v.trim();
+};
+const num = (name: string, fallback: number): number => {
+  const v = Number(env(name, String(fallback)));
+  return Number.isFinite(v) ? v : fallback;
+};
+const bool = (name: string, fallback: boolean): boolean =>
+  ['1', 'true', 'yes', 'on'].includes(env(name, String(fallback)).toLowerCase());
+
+const falKey = env('FAL_KEY', '');
+const port = num('PORT', 8787);
+
+export const config = {
+  port,
+  publicUrl: env('PUBLIC_URL', `http://localhost:${port}`).replace(/\/$/, ''),
+  falKey,
+  /** Force mock mode even when a key is present (handy to save credits while building UI). */
+  mode: (falKey && !bool('FORCE_MOCK', false) ? 'fal' : 'mock') as 'fal' | 'mock',
+
+  /**
+   * Every fal endpoint / model id used by the backend lives here and nowhere else.
+   * Change them in backend/.env after comparing in the fal Sandbox; see docs/PIPELINE.md.
+   */
+  models: {
+    visionEndpoint: env('FAL_VISION_ENDPOINT', 'openrouter/router/vision'),
+    analyze: env('ANALYZE_MODEL', 'google/gemini-2.5-flash'),
+    /** Used once if the primary analyze call times out or returns unparseable JSON twice. */
+    analyzeFallback: env('ANALYZE_FALLBACK_MODEL', 'google/gemini-3.8-flash'),
+    dedupe: env('DEDUPE_MODEL', 'google/gemini-2.5-flash'),
+    fixPreview: env('FIX_PREVIEW_ENDPOINT', 'google/nano-banana-2.1/edit'),
+    fixPreviewFallback: env('FIX_PREVIEW_FALLBACK_ENDPOINT', 'fal-ai/flux-2/klein/9b/edit'),
+  },
+
+  /**
+   * Fallback only: the vision router normally returns `usage.cost`. If a response lacks it, we
+   * estimate from token counts with these list prices (USD per 1M tokens). Unknown model ⇒ no cost.
+   */
+  tokenPricesUsdPerM: {
+    'google/gemini-2.5-flash': { input: 0.3, output: 2.5 },
+  } as Record<string, { input: number; output: number }>,
+
+  pipeline: {
+    dedupeRadiusM: num('DEDUPE_RADIUS_M', 40),
+    /** Max candidate issues sent to the visual dedupe call. */
+    dedupeMaxCandidates: num('DEDUPE_MAX_CANDIDATES', 3),
+    /** Merge only when the VLM says "same problem" with at least this confidence. */
+    dedupeMinConfidence: num('DEDUPE_MIN_CONFIDENCE', 0.7),
+    /** Valid photos below this category confidence are rejected as low_confidence. */
+    minConfidence: num('MIN_CONFIDENCE', 0.5),
+    analyzeTimeoutMs: num('ANALYZE_TIMEOUT_MS', 6000),
+    dedupeTimeoutMs: num('DEDUPE_TIMEOUT_MS', 5000),
+    enableFixPreview: bool('ENABLE_FIX_PREVIEW', false),
+    /** Simulated latency of the mock pipeline, so the UIs can show their loading states. */
+    mockLatencyMs: num('MOCK_LATENCY_MS', 600),
+  },
+
+  maxUploadBytes: num('MAX_UPLOAD_MB', 12) * 1024 * 1024,
+  dataDir: path.resolve(backendRoot, env('DATA_DIR', 'data')),
+  backendRoot,
+} as const;
+
+/** Public view of the model config, returned by GET /api/health. Never includes the key. */
+export function modelSummary(): Record<string, string> {
+  const m = config.models;
+  if (config.mode === 'mock') return { analyze: 'mock', dedupe: 'mock', fixPreview: 'mock' };
+  return {
+    analyze: `${m.visionEndpoint} · ${m.analyze}`,
+    analyzeFallback: `${m.visionEndpoint} · ${m.analyzeFallback}`,
+    dedupe: `${m.visionEndpoint} · ${m.dedupe}`,
+    fixPreview: config.pipeline.enableFixPreview ? m.fixPreview : 'disabled',
+  };
+}

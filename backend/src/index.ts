@@ -1,0 +1,58 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { serve } from '@hono/node-server';
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { config, modelSummary } from './config.ts';
+import { UPLOADS_DIR } from './pipeline/mock.ts';
+import { issues } from './routes/issues.ts';
+import { reporters } from './routes/reporters.ts';
+import { reports } from './routes/reports.ts';
+import { stats } from './routes/stats.ts';
+import type { Health } from './types.ts';
+
+const app = new Hono();
+
+app.use('*', cors()); // open to all origins (hackathon)
+
+app.get('/api/health', (c) =>
+  c.json<Health>({ ok: true, pipelineMode: config.mode, models: modelSummary() }),
+);
+app.route('/api/reports', reports);
+app.route('/api/issues', issues);
+app.route('/api/stats', stats);
+app.route('/api/reporters', reporters);
+
+// Mock-mode photos and seed placeholders. In fal mode photos live on fal storage instead.
+const MIME: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.heic': 'image/heic',
+  '.heif': 'image/heif',
+  '.svg': 'image/svg+xml',
+};
+app.get('/uploads/*', (c) => {
+  const rel = decodeURIComponent(c.req.path.slice('/uploads/'.length));
+  const file = path.resolve(UPLOADS_DIR, rel);
+  if (!file.startsWith(UPLOADS_DIR + path.sep) || !fs.existsSync(file)) return c.json({ error: 'Not found' }, 404);
+  c.header('Content-Type', MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream');
+  c.header('Cache-Control', 'public, max-age=3600');
+  return c.body(fs.readFileSync(file));
+});
+
+app.notFound((c) => c.json({ error: `No route for ${c.req.method} ${c.req.path}` }, 404));
+app.onError((err, c) => {
+  console.error('[server]', err);
+  return c.json({ error: 'Internal server error' }, 500);
+});
+
+export { app };
+
+if (process.env.NODE_ENV !== 'test') {
+  serve({ fetch: app.fetch, port: config.port, hostname: '0.0.0.0' }, (info) => {
+    console.log(`backend listening on http://0.0.0.0:${info.port}  (public: ${config.publicUrl})`);
+    console.log(`pipeline mode: ${config.mode}${config.mode === 'mock' ? ' (no FAL_KEY, zero cost)' : ''}`);
+    for (const [k, v] of Object.entries(modelSummary())) console.log(`  ${k.padEnd(16)} ${v}`);
+  });
+}

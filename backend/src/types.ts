@@ -1,0 +1,158 @@
+// Mirrors docs/API_CONTRACT.md (v0). The contract is the source of truth: if this file and the
+// contract disagree, fix this file. Once shared/ is filled, these move there.
+
+export const CATEGORY_IDS = [
+  'pothole',
+  'sidewalk',
+  'drainage',
+  'streetlight',
+  'road_sign',
+  'fallen_tree',
+  'garbage',
+  'graffiti',
+  'other',
+] as const;
+export type CategoryId = (typeof CATEGORY_IDS)[number];
+
+export const CATEGORY_WEIGHTS: Record<CategoryId, number> = {
+  pothole: 1.0,
+  drainage: 0.9,
+  fallen_tree: 0.9,
+  sidewalk: 0.8,
+  road_sign: 0.8,
+  streetlight: 0.7,
+  garbage: 0.5,
+  other: 0.4,
+  graffiti: 0.3,
+};
+
+export const CATEGORY_LABELS: Record<CategoryId, string> = {
+  pothole: 'Pothole',
+  sidewalk: 'Broken sidewalk',
+  drainage: 'Blocked drain',
+  streetlight: 'Broken streetlight',
+  road_sign: 'Damaged road sign',
+  fallen_tree: 'Fallen tree',
+  garbage: 'Illegal dumping',
+  graffiti: 'Graffiti',
+  other: 'Other problem',
+};
+
+export type Severity = 1 | 2 | 3 | 4 | 5;
+
+export const ISSUE_STATUSES = ['open', 'in_progress', 'resolved', 'dismissed'] as const;
+export type IssueStatus = (typeof ISSUE_STATUSES)[number];
+
+export type ReportVerdict = 'accepted' | 'merged' | 'rejected';
+
+export const REJECT_REASONS = [
+  'not_infrastructure',
+  'blurry',
+  'unsafe_content',
+  'not_a_real_photo',
+  'low_confidence',
+] as const;
+export type RejectReason = (typeof REJECT_REASONS)[number];
+
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
+export interface Analysis {
+  isValid: boolean;
+  rejectReason?: RejectReason;
+  imageQuality: number;
+  category: CategoryId;
+  categoryConfidence: number;
+  severity: Severity;
+  severityRationale: string;
+  description: string;
+}
+
+export interface PipelineStage {
+  stage: 'upload' | 'analyze' | 'dedupe' | 'priority' | 'fix_preview' | (string & {});
+  ms: number;
+  model?: string;
+  costUsd?: number;
+  note?: string;
+}
+
+export type PipelineMode = 'fal' | 'mock';
+
+export interface Report {
+  id: string;
+  createdAt: string;
+  reporterId: string;
+  photoUrl: string;
+  location: GeoPoint;
+  note?: string;
+  verdict: ReportVerdict;
+  analysis: Analysis;
+  issueId: string | null;
+  pipeline: { mode: PipelineMode; totalMs: number; totalCostUsd: number; stages: PipelineStage[] };
+}
+
+export interface PriorityBreakdown {
+  severity: number;
+  reports: number;
+  category: number;
+  age: number;
+}
+
+export interface Issue {
+  id: string;
+  category: CategoryId;
+  status: IssueStatus;
+  location: GeoPoint;
+  severity: Severity;
+  reportCount: number;
+  priorityScore: number;
+  priorityBreakdown: PriorityBreakdown;
+  title: string;
+  description: string;
+  coverPhotoUrl: string;
+  fixPreviewUrl?: string;
+  reportIds: string[];
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt?: string;
+}
+
+export interface SubmitReportResponse {
+  verdict: ReportVerdict;
+  report: Report;
+  issue: Issue | null;
+  message: string;
+  pointsEarned: number;
+}
+
+export interface Stats {
+  issues: Record<IssueStatus, number>;
+  reports: { total: number; accepted: number; merged: number; rejected: number };
+  byCategory: Partial<Record<CategoryId, number>>;
+  pipeline: { avgMs: number; p95Ms: number; totalCostUsd: number; avgCostUsd: number };
+}
+
+export interface Badge {
+  id: string;
+  label: string;
+  emoji: string;
+  description: string;
+}
+
+export interface ReporterProfile {
+  reporterId: string;
+  points: number;
+  reportsSubmitted: number;
+  reportsAccepted: number;
+  reportsMerged: number;
+  issuesResolved: number;
+  badges: Badge[];
+}
+
+export interface Health {
+  ok: true;
+  pipelineMode: PipelineMode;
+  models: Record<string, string>;
+}
