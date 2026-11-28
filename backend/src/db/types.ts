@@ -1,7 +1,8 @@
 // The storage interface. Two implementations: Postgres (Supabase) when DATABASE_URL is set, and a
 // JSON file for zero-setup local development (repo rule: the backend runs with no setup).
 import { config } from '../config.ts';
-import type { CategoryId, Issue, IssueStatus, PipelineStage, PushRegistration, Report, ReportVerdict, User } from '../types.ts';
+import { CATEGORY_TR } from '../tr.ts';
+import { CATEGORY_IDS, SUGGESTED_DIRECTORATE, type CategoryId, type Issue, type IssueStatus, type PipelineStage, type PushRegistration, type Report, type ReportVerdict, type User } from '../types.ts';
 
 /** Never leaves the backend: routes return publicUser() instead. */
 export interface StoredUser extends User {
@@ -72,6 +73,8 @@ export interface Store {
   addSession(session: Session): Promise<void>;
   deleteSession(tokenHash: string): Promise<void>;
   deleteSessionsForUser(userId: string): Promise<void>;
+  /** Deletes the account, its sessions and its push tokens. Reports and history keep their copies. */
+  deleteUser(id: string): Promise<void>;
 
   // push tokens (one row per token; a token belongs to whoever registered it last)
   pushTokensFor(reporterIds: string[]): Promise<PushRegistration[]>;
@@ -94,12 +97,10 @@ export function rehost(url: string | undefined): string | undefined {
   return m ? `${config.publicUrl}${m[1]}` : url;
 }
 
-/** Category ids that were removed, and what old data is read as now. */
-const RENAMED_CATEGORIES: Record<string, Issue['category']> = { graffiti: 'public_property' };
-const upgradeCategory = (c: string) => (RENAMED_CATEGORIES[c] ?? c) as Issue['category'];
+/** A category id that no longer exists in old data is read as "other". */
+const upgradeCategory = (c: string): Issue['category'] => ((CATEGORY_IDS as readonly string[]).includes(c) ? (c as Issue['category']) : 'other');
 /** Issue titles (= category labels) that were renamed. */
 const RENAMED_TITLES: Record<string, string> = {
-  Grafiti: 'Hasarlı kent mobilyası',
   'Tıkalı rögar / su birikintisi': 'Drenaj / su birikintisi',
 };
 
@@ -116,13 +117,20 @@ export function upgradeReport(r: Report): Report {
  */
 export function upgradeIssue(issue: Issue): Issue {
   const category = upgradeCategory(issue.category);
-  const renamed = { ...issue, category, title: RENAMED_TITLES[issue.title] ?? issue.title };
+  const title = category !== issue.category ? CATEGORY_TR[category] : (RENAMED_TITLES[issue.title] ?? issue.title);
+  const renamed = { ...issue, category, title };
   const i = category === issue.category && renamed.title === issue.title ? issue : renamed;
   const urls = { coverPhotoUrl: rehost(i.coverPhotoUrl)!, ...(i.fixPreviewUrl ? { fixPreviewUrl: rehost(i.fixPreviewUrl) } : {}) };
-  if (Array.isArray(i.statusHistory)) return { ...i, ...urls };
+  // Issues saved before directorates existed wait unassigned in the Koordinatör's inbox.
+  const routing = {
+    suggestedDirectorate: SUGGESTED_DIRECTORATE[i.category],
+    directorate: i.directorate ?? null,
+    assignmentHistory: Array.isArray(i.assignmentHistory) ? i.assignmentHistory : [],
+  };
+  if (Array.isArray(i.statusHistory)) return { ...i, ...urls, ...routing };
   const history: Issue['statusHistory'] = [{ from: null, to: 'open', at: i.createdAt, by: null }];
   if (i.status !== 'open') history.push({ from: 'open', to: i.status, at: i.resolvedAt ?? i.updatedAt, by: null });
-  return { ...i, ...urls, statusHistory: history };
+  return { ...i, ...urls, ...routing, statusHistory: history };
 }
 
 /** In-process mutex (a promise chain). */

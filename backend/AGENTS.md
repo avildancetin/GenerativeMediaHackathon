@@ -75,16 +75,16 @@ Four roles, two ways to log in (contract "Accounts"):
 - **Dashboard accounts: email + password** via `POST /api/auth/login` (scrypt hashes). Citizens can
   never pass it. Three levels:
   - **admin** (Yönetici): exactly one, the owner of the software. Created at startup from
-    `ADMIN_EMAIL` / `ADMIN_PASSWORD` only when no admin exists. Nobody can create a second admin or
-    promote anyone to admin.
-  - **coordinator** (Koordinatör): many. Managers.
-  - **staff** (Personel): many. Field staff.
+    `ADMIN_EMAIL` / `ADMIN_PASSWORD` only when no admin exists. The only one who manages accounts
+    (`/api/admin/users`): create, rename, change role (coordinator ↔ staff) and unit, reset
+    passwords, delete. Nobody can create a second admin or promote anyone to admin; the admin
+    cannot change or delete their own account there.
+  - **coordinator** (Koordinatör): many. The municipality's manager: every new issue lands in
+    their inbox and they route it to a unit (see "Routing" below).
+  - **staff** (Personel): many, each in exactly one unit (`user.directorate`). All staff of a unit
+    see and work on the same issues: the ones assigned to that unit.
 
-  The admin manages coordinators and staff; a coordinator manages staff (`manageableRoles()` in
-  `src/routes/admin.ts` is the only place this rule lives). "Manage" means: create, rename and
-  reset passwords (`POST /api/admin/users/:id/password`, which logs that account out everywhere).
-  Only the admin changes roles, and only between coordinator and staff; a role change also logs the
-  account out.
+  A role or unit change, a password reset and a deletion log that account out everywhere.
 
 **Viewing is public, acting needs a citizen login** (`requireCitizen` in `src/auth.ts`): reports,
 "Ben de gördüm" and push registration answer 401 without login, 403 for staff/admin accounts and
@@ -98,18 +98,45 @@ request) and `requireRole(...)`.
 | --- | --- |
 | anyone (no login) | read issues, issue details, map, stats, live events, reporter profiles |
 | citizen (name set) | the above + report, "Ben de gördüm", push registration; all credited to `user.id` |
-| staff | `PATCH /api/issues/:id`, `/api/analytics`, `/api/export/issues.csv` |
-| coordinator | staff rights + `/api/admin/users` for staff accounts |
-| admin | staff rights + `/api/admin/users` for coordinator and staff accounts |
+| staff | status of issues assigned to their unit (not `dismissed`), "Birime ait değil" (`POST /api/issues/:id/return`), `/api/analytics`, `/api/export/issues.csv` |
+| coordinator | route issues (`POST /api/issues/:id/assign`, `POST /api/issues/assign-suggested`), status of any issue incl. `dismissed`, analytics, export |
+| admin | coordinator rights + `/api/admin/users` (all accounts) |
 
 Demo accounts from `npm run seed` (password `demo12345`): admin `admin@demo.city` (skipped when
-the database already has an admin), coordinator `koordinator@demo.city`, staff `staff@demo.city`; citizens `+905550000001` … `+905550000006` (code from `devCode`).
+the database already has an admin), coordinator `koordinator@demo.city`, one staff account per unit:
+`staff@demo.city` (Fen İşleri), `iski@`, `destek@`, `trafik@`, `park@`, `temizlik@demo.city`; citizens `+905550000001` … `+905550000006` (code from `devCode`).
 `DISABLE_STAFF_AUTH=true` lets the dashboard change statuses before its login screen exists.
+
+## Routing (directorates / müdürlükler)
+
+Units: `fen_isleri` (Fen İşleri Müdürlüğü), `iski` (İSKİ), `destek_hizmetleri`, `trafik`,
+`park_bahceler`, `temizlik_isleri`. Ids and the category → suggested unit table live in
+`src/types.ts` (`DIRECTORATE_IDS`, `SUGGESTED_DIRECTORATE`); Turkish names in `src/tr.ts`.
+`GET /api/directorates` lists them (public).
+
+| Category | Suggested unit |
+| --- | --- |
+| pothole, sidewalk | Fen İşleri Müdürlüğü |
+| drainage | İSKİ |
+| streetlight | Destek Hizmetleri Müdürlüğü |
+| road_sign | Trafik Müdürlüğü |
+| fallen_tree, public_property | Park ve Bahçeler Müdürlüğü |
+| garbage | Temizlik İşleri Müdürlüğü |
+| other | none: the Koordinatör picks |
+
+1. A new issue has `directorate: null` (the Koordinatör's inbox, `GET /api/issues?directorate=unassigned`)
+   and `suggestedDirectorate` from the table. Merged reports keep the issue where it is.
+2. The Koordinatör sends it to the suggested unit or any other (`POST /api/issues/:id/assign`), or
+   all at once with "Tümünü önerilene gönder" (`POST /api/issues/assign-suggested`; "other" stays).
+3. Staff of that unit see it (`GET /api/issues?directorate=<unit>`), set İşlemde / Çözüldü, or send it
+   back with "Birime ait değil" (`POST /api/issues/:id/return`, optional `note`) → inbox again.
+4. Every routing step is appended to `issue.assignmentHistory` and published as
+   `issue.updated` with `change: 'assigned'`. Routing uses the dedupe lock, so it never races a merge.
 
 ## Status history and push notifications
 
-Staff move an issue between `open` → `in_progress` (İşlemde) → `resolved` (Çözüldü) or `dismissed`
-(Geçersiz). Each real change appends to `issue.statusHistory` (who, when) and, for the last three,
+Staff move their unit's issues between `open` → `in_progress` (İşlemde) → `resolved` (Çözüldü);
+only the Koordinatör or admin can set `dismissed` (Geçersiz), on any issue. Each real change appends to `issue.statusHistory` (who, when) and, for the last three,
 sends an Expo push to every reporter of that issue whose app registered a token via
 `POST /api/push/register`. Texts are in `src/tr.ts` (`pushTextTr`). `PUSH_DRY_RUN=true` logs instead.
 
@@ -118,14 +145,15 @@ sends an Expo push to every reporter of that issue whose app registered a token 
 `GET /api/events` is a Server-Sent Events stream (see "Realtime events" in `docs/API_CONTRACT.md`).
 Anything that changes data must `publish()` from `src/events.ts`: today that is the pipeline
 (`report.created`, `issue.updated` created/merged, `stats.updated`), the fix preview
-(`issue.updated` fix_preview) and `PATCH /api/issues/:id` (`issue.updated` status, `stats.updated`).
+(`issue.updated` fix_preview), `PATCH /api/issues/:id` (`issue.updated` status, `stats.updated`) and
+routing (`issue.updated` assigned).
 
 ## Mock mode cheat sheet (for Person 2 and 3)
 
 No key ⇒ zero cost, same JSON shapes, ~0.6 s simulated latency. Steer it with the `note` field:
 `selfie` → rejected `not_infrastructure`, `blurry`, `screenshot` → `not_a_real_photo`, `nsfw`,
 `unsure` → `low_confidence`. Category keywords (EN/TR): `pothole`/`çukur`, `sidewalk`/`kaldırım`,
-`drain`/`rögar`, `light`/`lamba`, `sign`/`tabela`, `tree`/`ağaç`, `garbage`/`çöp`, `graffiti`.
+`drain`/`rögar`, `light`/`lamba`, `sign`/`tabela`, `tree`/`ağaç`, `garbage`/`çöp`, `bench`/`bank` (kent mobilyası).
 Otherwise the category comes from a hash of the photo. A second report of the same category within
 40 m merges into the existing issue.
 
@@ -147,7 +175,7 @@ backend/
     analytics.ts      # staff analytics + CSV export
     tr.ts             # ALL user-facing Turkish text (labels, messages, errors, badges)
     push.ts           # Expo push sender (status changes → reporters)
-    routes/           # reports, issues, stats, reporters, events (SSE), auth, admin, analytics, push
+    routes/           # reports, issues, stats, reporters, events (SSE), auth, admin, analytics, push, directorates
     pipeline/
       index.ts        # orchestrator, records per-stage ms + cost
       fal.ts          # the only file importing @fal-ai/client (timeouts, cost extraction)

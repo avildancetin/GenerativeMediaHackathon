@@ -16,8 +16,7 @@ const ModelAnalysis = z.object({
     .optional(),
   imageQuality: z.number().transform(clamp01),
   // Unknown category strings fall back to "other" rather than failing the whole report.
-  // Unknown strings fall back to "other"; a stray "graffiti" (removed category) means public_property.
-  category: z.string().transform((c) => (c === 'graffiti' ? 'public_property' : (CATEGORY_IDS as readonly string[]).includes(c) ? c : 'other')),
+  category: z.string().transform((c) => ((CATEGORY_IDS as readonly string[]).includes(c) ? c : 'other')),
   categoryConfidence: z.number().transform(clamp01),
   severity: z.coerce.number().transform((s) => Math.min(5, Math.max(1, Math.round(s))) as Severity),
   severityRationale: z.string().default(''),

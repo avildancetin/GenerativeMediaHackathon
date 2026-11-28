@@ -14,6 +14,7 @@ import {
   type Report,
   type ReportVerdict,
   type SubmitReportResponse,
+  SUGGESTED_DIRECTORATE,
 } from '../types.ts';
 import { acceptedMessageTr, CATEGORY_TR, mergedMessageTr, REJECT_MESSAGE_TR } from '../tr.ts';
 import { analyzeWithFal, type StageResult } from './analyze.ts';
@@ -152,6 +153,10 @@ function createIssue(reportId: string, photoUrl: string, location: GeoPoint, a: 
     description: a.description,
     coverPhotoUrl: photoUrl,
     statusHistory: [{ from: null, to: 'open', at: now, by: null }],
+    // New issues wait in the Koordinatör's inbox with a suggested unit.
+    suggestedDirectorate: SUGGESTED_DIRECTORATE[a.category],
+    directorate: null,
+    assignmentHistory: [],
     reportIds: [reportId],
     createdAt: now,
     updatedAt: now,

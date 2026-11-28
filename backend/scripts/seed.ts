@@ -4,14 +4,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { hashPassword } from '../src/auth.ts';
-import { CATEGORY_TR } from '../src/tr.ts';
+import { CATEGORY_TR, DIRECTORATE_TR } from '../src/tr.ts';
 import { config } from '../src/config.ts';
 import { UPLOADS_DIR } from '../src/pipeline/mock.ts';
 import { computePriority, newId } from '../src/rules.ts';
 import { store, type StoredUser } from '../src/store.ts';
 import {
   CATEGORY_IDS,
+  SUGGESTED_DIRECTORATE,
   type CategoryId,
+  type DirectorateId,
   type Issue,
   type IssueStatus,
   type Report,
@@ -85,7 +87,7 @@ const SAMPLES: Record<CategoryId, { d: string; r: string; sev: Severity }[]> = {
     { d: 'Çocuk parkında zinciri kopmuş bir salıncak.', r: 'Kopuk zincir ve oturak çocukların kullanımına açık; düşme riski var.', sev: 4 },
     { d: 'Otobüs durağının kırılmış cam paneli.', r: 'Kırık cam parçaları bekleme alanına dağılmış.', sev: 4 },
     { d: 'Bir çöp kutusunun kapağı kırılmış ve gövdesi ezilmiş.', r: 'Kullanılabilir durumda, güvenlik riski yok.', sev: 3 },
-    { d: 'Alt geçit duvarına sprey boyayla yapılmış grafiti.', r: 'Görsel hasar, güvenliğe etkisi yok.', sev: 2 },
+    { d: 'Parktaki bir bankın boyası dökülmüş ve solmuş.', r: 'Görsel yıpranma; bank kullanılabilir durumda.', sev: 2 },
   ],
 };
 
@@ -100,11 +102,27 @@ const STATUS_MIX: IssueStatus[] = [
 // Demo accounts. Local demo only: the staff password is printed below and must never be used in a
 // real deployment. Staff/admin log in with email + password; citizens by phone (code = devCode).
 const DEMO_PASSWORD = process.env.SEED_PASSWORD ?? 'demo12345';
-type SeedAccount = { id: string; email: string; phone?: string; displayName: string; role: StoredUser['role'] };
+type SeedAccount = { id: string; email: string; phone?: string; displayName: string; role: StoredUser['role']; directorate?: DirectorateId };
 const ACCOUNTS: SeedAccount[] = [
   { id: 'usr_demo_admin', email: 'admin@demo.city', displayName: 'Demo Yönetici', role: 'admin' },
   { id: 'usr_demo_coordinator', email: 'koordinator@demo.city', displayName: 'Demo Koordinatör', role: 'coordinator' },
-  { id: 'usr_demo_staff', email: 'staff@demo.city', displayName: 'Yol Bakım Ekibi (demo)', role: 'staff' },
+  // One staff account per unit. staff@demo.city (Fen İşleri) kept from before.
+  ...(
+    [
+      ['usr_demo_staff', 'staff@demo.city', 'fen_isleri'],
+      ['usr_demo_iski', 'iski@demo.city', 'iski'],
+      ['usr_demo_destek', 'destek@demo.city', 'destek_hizmetleri'],
+      ['usr_demo_trafik', 'trafik@demo.city', 'trafik'],
+      ['usr_demo_park', 'park@demo.city', 'park_bahceler'],
+      ['usr_demo_temizlik', 'temizlik@demo.city', 'temizlik_isleri'],
+    ] as const
+  ).map(([id, email, directorate]) => ({
+    id,
+    email,
+    displayName: `${DIRECTORATE_TR[directorate].replace(' Müdürlüğü', '')} Personeli (demo)`,
+    role: 'staff' as const,
+    directorate,
+  })),
   ...['Ayşe', 'Mehmet', 'Zeynep', 'Can', 'Elif', 'Emre'].map((name, k) => ({
     id: `usr_demo_${name.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}`,
     email: '',
@@ -113,7 +131,12 @@ const ACCOUNTS: SeedAccount[] = [
     role: 'citizen' as const,
   })),
 ];
-const STAFF = { id: 'usr_demo_staff', displayName: 'Yol Bakım Ekibi (demo)' };
+const COORDINATOR = { id: 'usr_demo_coordinator', displayName: 'Demo Koordinatör' };
+/** The demo staff member of a unit (for status history). */
+const staffOf = (d: DirectorateId) => {
+  const a = ACCOUNTS.find((x) => x.directorate === d)!;
+  return { id: a.id, displayName: a.displayName };
+};
 const REPORTERS = ACCOUNTS.filter((a) => a.role === 'citizen').map((a) => a.id);
 
 function svg(category: CategoryId, variant: number): string {
@@ -190,6 +213,11 @@ async function main() {
     const createdAt = new Date(createdMs).toISOString();
     const updatedAt = new Date(lastMs).toISOString();
     const closed = status === 'resolved' || status === 'dismissed';
+    // Routing: about half of the open issues wait in the Koordinatör's inbox; the rest went to the
+    // suggested unit ("other" has none: Fen İşleri took it). Dismissed ones were never assigned.
+    const suggested = SUGGESTED_DIRECTORATE[category];
+    const directorate: DirectorateId | null =
+      status === 'dismissed' || (status === 'open' && idx % 2 === 0) ? null : (suggested ?? 'fen_isleri');
     const resolvedAt = closed ? new Date(Math.min(now, lastMs + 86_400_000)).toISOString() : undefined;
     issues.push({
       id: issueId,
@@ -204,11 +232,18 @@ async function main() {
       coverPhotoUrl,
       statusHistory: [
         { from: null, to: 'open' as const, at: createdAt, by: null },
-        ...(status === 'in_progress' || closed
-          ? [{ from: 'open' as const, to: 'in_progress' as const, at: new Date(Math.min(now, createdMs + 6 * 3_600_000)).toISOString(), by: STAFF }]
+        ...(status === 'in_progress' || status === 'resolved'
+          ? [{ from: 'open' as const, to: 'in_progress' as const, at: new Date(Math.min(now, createdMs + 6 * 3_600_000)).toISOString(), by: staffOf(directorate!) }]
           : []),
-        ...(closed ? [{ from: 'in_progress' as const, to: status, at: resolvedAt!, by: STAFF }] : []),
+        ...(status === 'resolved' ? [{ from: 'in_progress' as const, to: status, at: resolvedAt!, by: staffOf(directorate!) }] : []),
+        // Spam / not a municipal problem: the Koordinatör dismisses it before assigning.
+        ...(status === 'dismissed' ? [{ from: 'open' as const, to: status, at: resolvedAt!, by: COORDINATOR }] : []),
       ],
+      suggestedDirectorate: SUGGESTED_DIRECTORATE[category],
+      directorate,
+      assignmentHistory: directorate
+        ? [{ kind: 'assigned' as const, from: null, to: directorate, at: new Date(Math.min(now, createdMs + 2 * 3_600_000)).toISOString(), by: COORDINATOR }]
+        : [],
       reportIds,
       createdAt,
       updatedAt: resolvedAt ?? updatedAt,
