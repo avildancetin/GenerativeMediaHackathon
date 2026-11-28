@@ -46,7 +46,7 @@ export default function ResultScreen() {
     router.push({ pathname: '/issue/[id]', params: { id: issue.id } });
   };
 
-  const retake = () => router.replace('/report');
+  const retake = () => router.replace({ pathname: '/report', params: { camera: '1' } });
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + Space[2] }]}>

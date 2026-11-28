@@ -23,6 +23,6 @@ STORY: The citizen sees what is broken nearby, taps the yellow action, photograp
 FIRST VIEWPORT: Home: large light title with neighbourhood name, points pill top right; a full-width yellow report block (headline + black "Fotoğraf çek" pill) in the upper half; below, hairline list "Yakınında" with severity dashes on the right. Primary action: the yellow block.
 
 FORM: pinned look + road-marking signature (grounded list position 3: roadworks signage and lane markings). seed:e7e17967eac588eb. Signature move: the dashed centre line, which fills segment by segment during analysis and draws issue status timelines.
-Raises: from the boarding-pass challenger, every report carries a segmented receipt with a tracking number set in fixed-width figures; from the Crouwel challenger, one spacing grid (8 pt) visibly held across every screen.
+Raises: from the boarding-pass challenger, every report carries a segmented receipt with a tracking number set in fixed-width figures; from the Crouwel challenger, one 4 pt spacing grid visibly held across every screen.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

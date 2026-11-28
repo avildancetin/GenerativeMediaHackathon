@@ -48,7 +48,7 @@ export function LaneSteps({ steps, accent = Colors.ink, fillMs }: { steps: { lab
               <View
                 style={[
                   styles.node,
-                  step.state === 'todo' ? styles.nodeTodo : { backgroundColor: accent, borderColor: accent },
+                  step.state === 'todo' ? styles.nodeTodo : step.state === 'current' ? { backgroundColor: Colors.ground, borderColor: accent } : { backgroundColor: accent, borderColor: accent },
                 ]}
               />
               {!last ? (
@@ -63,7 +63,7 @@ export function LaneSteps({ steps, accent = Colors.ink, fillMs }: { steps: { lab
                 )
               ) : null}
             </View>
-            <View style={[styles.text, !last && styles.textGap]}>
+            <View style={styles.text}>
               <AppText variant={step.state === 'todo' ? 'body' : 'bodyMedium'} color={step.state === 'todo' ? Colors.muted : Colors.ink}>
                 {step.label}
               </AppText>
@@ -81,15 +81,16 @@ export function LaneSteps({ steps, accent = Colors.ink, fillMs }: { steps: { lab
 }
 
 const NODE = 12;
+const STRETCH = 56;
 
 const styles = StyleSheet.create({
   step: { flexDirection: 'row', gap: Space[2] },
   rail: { width: NODE, alignItems: 'center' },
   node: { width: NODE, height: NODE, borderRadius: 3, borderWidth: 2, marginTop: 5 },
   nodeTodo: { backgroundColor: Colors.ground, borderColor: Colors.road },
-  solid: { width: 4, flex: 1, marginVertical: 4, borderRadius: 2 },
-  dashes: { flex: 1, justifyContent: 'space-evenly', marginVertical: 4, minHeight: 64 },
+  // Solid and dashed stretches share one length so the lane never jumps as it fills.
+  solid: { width: 4, height: STRETCH, marginVertical: 4, borderRadius: 2 },
+  dashes: { height: STRETCH, justifyContent: 'space-evenly', marginVertical: 4 },
   dash: { width: 4, height: 11, borderRadius: 2 },
   text: { flex: 1, gap: 2 },
-  textGap: { paddingBottom: Space[4] },
 });
