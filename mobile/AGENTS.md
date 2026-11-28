@@ -43,7 +43,8 @@ The app should feel like a **trustworthy public service**, not a game.
 - "Ben de gördüm" joins without a photo (`hooks/use-join-issue.ts`, proposed confirm endpoint). Joined
   issues are stored with a timestamp (`lib/my-reports.ts`) and listed in Bildirimlerim like own reports.
 - Result screen has a single "Tamam" (plus "Ayrıntıları gör"): following is automatic, no "Takip et".
-- **Voice note** on the note step ("Sesle anlat", `components/voice-note.tsx`, expo-audio): up to 1 min,
+- **Voice note** on the note step ("Sesle anlat" in the bottom-right corner of the note box,
+  `components/voice-note.tsx`, expo-audio): up to 1 min,
   mono m4a → `POST /api/transcribe` (ElevenLabs Scribe on fal, via the backend) → the text is added to
   the note field and stays editable. The audio is not stored. Mock mode returns a fixed sentence.
 - **Photo privacy**: the backend publishes a report photo only after its NSFW and face/plate-blur checks
@@ -187,10 +188,13 @@ markdown) or the index at `https://docs.expo.dev/llms.txt`.
   stable `initialCamera` (state) and stable handlers (`useCallback`, latest state via a ref). A parent
   update per region change (count chip, pin lift) used to reach the native map mid-gesture.
 - Do one-time map work in `onMapReady` behind a ref. The report pin step has no swipe-back gesture
-  (iOS 26 content swipe competes with horizontal drags on the map). In the report flow the native
-  map never received pan or pinch on iOS (the Harita tab's did), so `PinMap` takes no gestures itself:
-  a PanResponder layer reads one-finger drags and two-finger pinches and moves the camera with
-  `setCamera` (Web Mercator: 360 / (256 · 2^zoom) degrees per point).
+  (iOS 26 content swipe competes with horizontal drags on the map). On iOS the native map stops
+  receiving pan and pinch in the report flow's modal stack, and later the Harita tab's map stopped
+  moving too (cause not pinned down; no map code had changed). So `PinMap` and `IssueMap` take no gestures themselves:
+  `map/use-map-gestures.ts` is a PanResponder layer on top that reads one-finger drags and two-finger
+  pinches and moves the camera with `setCamera` (Web Mercator: 360 / (256 · 2^zoom) degrees per point).
+  A short touch is a tap: `IssueMap` matches it to the nearest pin on screen (`pointForCoordinate`,
+  30 pt) or treats it as a tap on the empty map. Marker `onPress` is not used.
 - The stored session is checked at launch (`verifySession()`, GET /api/auth/me): a token the backend
   does not know (e.g. made in mock mode) is dropped. A failed submit says why (401 → sign in,
   403 without a name → name step, any other HTTP error → the backend's own message, no answer →

@@ -1,10 +1,11 @@
 import { memo, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { PanResponder, Platform, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import MapView from 'react-native-maps';
 
 import type { GeoPoint } from '@/api/types';
 
 import { streetCamera } from './location-preview';
+import { useMapGestures, type Cam } from './use-map-gestures';
 
 export type PinMapHandle = { recenter(point: GeoPoint): void };
 
@@ -19,42 +20,19 @@ export type PinMapProps = {
 
 /** Street level: close enough to put the pin on the right side of the road. */
 const ZOOM = 17.5;
-const MIN_ZOOM = 13;
-const MAX_ZOOM = 20;
-
-type Touch = { readonly pageX: number; readonly pageY: number };
-
-function centroid(touches: readonly Touch[]) {
-  const n = touches.length;
-  return { x: touches.reduce((s, t) => s + t.pageX, 0) / n, y: touches.reduce((s, t) => s + t.pageY, 0) / n };
-}
-
-function spread(touches: readonly Touch[]) {
-  if (touches.length < 2) return 0;
-  return Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
-}
 
 /**
  * Map for placing the report: the pin is fixed in the middle of the screen (drawn by the screen)
- * and the citizen moves the map under it, like choosing a pickup point.
- *
- * In the report flow (a modal stack) the native map never received pan or pinch on iOS, while the
- * same map in the Harita tab did. So this map takes no gestures itself: a responder layer on top reads
- * one-finger drags and two-finger pinches and moves the camera with setCamera. Web Mercator scale:
- * at zoom z one screen point is 360 / (256 · 2^z) degrees of longitude (× cos(latitude) for latitude).
+ * and the citizen moves the map under it, like choosing a pickup point. The map takes no gestures
+ * itself: `useMapGestures` reads pan and pinch on a layer above it (see there for why).
  */
 export const PinMap = memo(function PinMap({ ref, initial, onMoveStart, onSettle }: PinMapProps) {
   const map = useRef<MapView>(null);
   const [start] = useState(() => streetCamera(initial, ZOOM));
-  const cam = useRef({ lat: initial.lat, lng: initial.lng, zoom: ZOOM });
-  const last = useRef<{ x: number; y: number; spread: number; count: number } | null>(null);
-  const cb = useRef({ onMoveStart, onSettle });
-  cb.current = { onMoveStart, onSettle };
-
-  const apply = () => {
-    const { lat, lng, zoom } = cam.current;
-    map.current?.setCamera(streetCamera({ lat, lng }, zoom));
-  };
+  const cam = useRef<Cam>({ lat: initial.lat, lng: initial.lng, zoom: ZOOM });
+  const cb = useRef({ onSettle });
+  cb.current = { onSettle };
+  const panHandlers = useMapGestures(map, cam, { onMoveStart, onSettle });
 
   // The pin starts on the phone's position.
   useEffect(() => {
@@ -69,53 +47,6 @@ export const PinMap = memo(function PinMap({ ref, initial, onMoveStart, onSettle
       cb.current.onSettle(p);
     },
   }));
-
-  const pan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (e: GestureResponderEvent) => {
-        const touches: readonly Touch[] = e.nativeEvent.touches;
-        const c = centroid(touches.length ? touches : [e.nativeEvent]);
-        last.current = { ...c, spread: spread(touches), count: touches.length || 1 };
-        cb.current.onMoveStart();
-      },
-      onPanResponderMove: (e: GestureResponderEvent) => {
-        const touches: readonly Touch[] = e.nativeEvent.touches;
-        if (!touches.length || !last.current) return;
-        const c = centroid(touches);
-        const s = spread(touches);
-        // A finger added or lifted: restart from here instead of jumping.
-        if (touches.length !== last.current.count) {
-          last.current = { ...c, spread: s, count: touches.length };
-          return;
-        }
-        const now = cam.current;
-        let zoom = now.zoom;
-        if (touches.length >= 2 && last.current.spread > 0 && s > 0) {
-          zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom + Math.log2(s / last.current.spread)));
-        }
-        const lngPerPt = 360 / (256 * 2 ** zoom);
-        const latPerPt = lngPerPt * Math.cos((now.lat * Math.PI) / 180);
-        cam.current = {
-          zoom,
-          lng: now.lng - (c.x - last.current.x) * lngPerPt,
-          lat: now.lat + (c.y - last.current.y) * latPerPt,
-        };
-        last.current = { ...c, spread: s, count: touches.length };
-        apply();
-      },
-      onPanResponderRelease: () => {
-        last.current = null;
-        cb.current.onSettle({ lat: cam.current.lat, lng: cam.current.lng });
-      },
-      onPanResponderTerminate: () => {
-        last.current = null;
-        cb.current.onSettle({ lat: cam.current.lat, lng: cam.current.lng });
-      },
-    }),
-  ).current;
 
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -137,7 +68,7 @@ export const PinMap = memo(function PinMap({ ref, initial, onMoveStart, onSettle
         pitchEnabled={false}
         pointerEvents="none"
       />
-      <View style={StyleSheet.absoluteFill} {...pan.panHandlers} />
+      <View style={StyleSheet.absoluteFill} {...panHandlers} />
     </View>
   );
 });
