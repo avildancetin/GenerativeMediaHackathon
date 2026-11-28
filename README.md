@@ -12,7 +12,12 @@ Mahal runs every photo through a vision pipeline on [fal](https://fal.ai) that:
 2. **classifies** the issue (pothole, sidewalk, drainage, streetlight, sign, …),
 3. **estimates severity** (1–5),
 4. **merges duplicates** by location and visual similarity,
-5. **ranks** the resulting issues for the municipality.
+5. **ranks** the resulting issues for the municipality,
+6. **filters out inappropriate photos**: an NSFW check runs before any photo can be published,
+7. **blurs faces and licence plates** found by text-prompted segmentation, so the public map never
+   shows a person or a car's plate (if the check fails, the photo stays private),
+8. **turns a spoken note into text**: the optional description can be dictated in Turkish instead of
+   typed, transcribed by a speech-to-text model.
 
 Residents get instant feedback in the mobile app; the municipality gets a ranked worklist and a map.
 
