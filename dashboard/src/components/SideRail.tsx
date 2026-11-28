@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Activity, Keyboard, LayoutList, MapPinned, SlidersHorizontal, UserRound } from 'lucide-react';
+import { Activity, Keyboard, LayoutList, LogOut, MapPinned, SlidersHorizontal, UserRound } from 'lucide-react';
 import { API_URL, type Connection } from '../api/client';
 import type { Stats } from '../types/contract';
-import { formatAgo, formatMs, formatNumber, formatUsd, percent } from '../lib/format';
-import { card } from '../lib/ui';
+import { initials, type Session } from '../auth/session';
+import { formatAgo, formatDateTime, formatMs, formatNumber, formatUsd, percent } from '../lib/format';
+import { card, secondaryButton } from '../lib/ui';
 import { Kbd, SectionLabel } from './badges';
 
-type PopoverId = 'system' | 'keys';
+type PopoverId = 'system' | 'keys' | 'profile';
 
-/** Slim icon rail on the left: panel toggles on top, system status and help below. */
-export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, onToggleFilters, stats, connection, error, lastUpdated }: {
+/** Slim icon rail on the left: panel toggles on top, system status, help and profile below. */
+export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, onToggleFilters, stats, connection, error, lastUpdated, session, onSignOut }: {
   listOpen: boolean;
   filtersOpen: boolean;
   activeFilters: number;
@@ -19,6 +20,8 @@ export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, o
   connection: Connection | null;
   error: string | null;
   lastUpdated: number | null;
+  session: Session;
+  onSignOut: () => void;
 }) {
   const [popover, setPopover] = useState<PopoverId | null>(null);
   const root = useRef<HTMLElement>(null);
@@ -87,8 +90,34 @@ export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, o
           </Popover>
         )}
       </div>
-      <div className="mt-1 grid h-9 w-9 place-items-center rounded-full bg-hover text-ink-2" title="Belediye personeli">
-        <UserRound size={18} />
+      <div className="relative mt-1">
+        <button
+          type="button"
+          onClick={() => toggle('profile')}
+          aria-label="Profil"
+          aria-pressed={popover === 'profile'}
+          title={session.name}
+          className={`grid h-9 w-9 place-items-center rounded-full text-[12px] font-semibold transition-colors ${
+            popover === 'profile' ? 'bg-primary text-white' : 'bg-hover text-ink-2 hover:text-ink'
+          }`}
+        >
+          {initials(session.name) || <UserRound size={18} />}
+        </button>
+        {popover === 'profile' && (
+          <Popover title="Profil" bottom>
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-hover text-[13px] font-semibold">{initials(session.name)}</span>
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{session.name}</span>
+                <span className="block truncate text-[12px] text-ink-3">{session.email}</span>
+              </span>
+            </div>
+            <p className="m-0 mt-3 text-[11.5px] text-ink-3">Oturum açıldı: {formatDateTime(session.signedInAt)}</p>
+            <button type="button" onClick={onSignOut} className={`${secondaryButton} mt-3 w-full`}>
+              <LogOut size={15} /> Çıkış yap
+            </button>
+          </Popover>
+        )}
       </div>
     </nav>
   );
