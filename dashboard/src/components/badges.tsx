@@ -1,16 +1,30 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { CategoryId, IssueStatus, Severity } from '../types/contract';
-import { SEVERITY_COLORS, SEVERITY_LABELS, STATUS_LABELS } from '../lib/labels';
+import { priorityColor, SEVERITY_COLORS, SEVERITY_LABELS, STATUS_LABELS } from '../lib/labels';
 import { placeholderPhoto } from '../lib/placeholder';
+
+/** 10px uppercase mono header used for every section label. */
+export function SectionLabel({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <span className={`font-mono text-[10px] font-medium uppercase tracking-widest text-ink-2 ${className}`}>{children}</span>;
+}
+
+/** Tactile keycap. */
+export function Kbd({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="mr-1 inline-block border border-b-2 border-frame bg-panel px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink">
+      {children}
+    </kbd>
+  );
+}
 
 /** Colour + number + label: severity is never conveyed by colour alone. */
 export function SeverityBadge({ severity, showLabel = true }: { severity: Severity; showLabel?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       <span
-        className="inline-grid h-5 w-5 place-items-center rounded text-[11px] font-bold tabular"
-        style={{ background: SEVERITY_COLORS[severity], color: severity === 3 ? '#1f1a05' : '#fff' }}
-        aria-label={`Severity ${severity} of 5`}
+        className="inline-grid h-[18px] w-[18px] place-items-center font-mono text-[11px] font-bold text-white tabular"
+        style={{ background: SEVERITY_COLORS[severity] }}
+        aria-label={`Önem ${severity} / 5`}
       >
         {severity}
       </span>
@@ -20,40 +34,44 @@ export function SeverityBadge({ severity, showLabel = true }: { severity: Severi
 }
 
 const STATUS_STYLES: Record<IssueStatus, string> = {
-  open: 'border-line-strong text-ink-2 bg-panel',
-  in_progress: 'border-accent/40 text-accent bg-accent-soft',
-  resolved: 'border-ok/30 text-ok bg-[#eaf5ef]',
-  dismissed: 'border-line text-ink-3 bg-panel-2 line-through',
+  open: 'border-frame text-ink bg-panel',
+  in_progress: 'border-accent text-white bg-accent',
+  resolved: 'border-ink text-panel bg-ink',
+  dismissed: 'border-line text-ink-3 bg-transparent line-through',
 };
 
 export function StatusBadge({ status }: { status: IssueStatus }) {
   return (
-    <span className={`inline-block whitespace-nowrap rounded-full border px-2 py-px text-[11.5px] font-medium ${STATUS_STYLES[status]}`}>
+    <span className={`inline-block whitespace-nowrap border px-1.5 py-px font-mono text-[10.5px] font-medium uppercase tracking-wide ${STATUS_STYLES[status]}`}>
       {STATUS_LABELS[status]}
     </span>
   );
 }
 
-export function PriorityBar({ score }: { score: number }) {
+/** Square mono badge for the 0–100 priority score, coloured by urgency. */
+export function PriorityBadge({ score, size = 'md' }: { score: number; size?: 'md' | 'lg' }) {
+  const c = priorityColor(score);
+  const box = size === 'lg' ? 'h-9 min-w-9 text-base' : 'h-7 min-w-8 text-[13px]';
   return (
-    <div className="flex items-center gap-2">
-      <b className="w-6 text-right tabular">{score}</b>
-      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
-        <i className="block h-full rounded-full bg-accent" style={{ width: `${Math.min(100, score)}%` }} />
-      </span>
-    </div>
+    <span
+      className={`inline-grid place-items-center border px-1 font-mono font-bold tabular ${box}`}
+      style={{ background: c.bg, color: c.fg, borderColor: c.border }}
+      aria-label={`Öncelik ${score} / 100`}
+    >
+      {score}
+    </span>
   );
 }
 
 export function ConfidenceMeter({ value }: { value: number }) {
-  const color = value >= 0.8 ? 'var(--color-ok)' : value >= 0.6 ? 'var(--color-warn)' : 'var(--color-bad)';
+  const color = value >= 0.8 ? 'var(--color-ink)' : value >= 0.6 ? 'var(--color-amber)' : 'var(--color-danger)';
   return (
     <span className="inline-flex items-center gap-2">
-      <span className="h-1.5 w-16 overflow-hidden rounded-full bg-line">
+      <span className="h-1.5 w-16 border border-line bg-canvas">
         <i className="block h-full" style={{ width: `${value * 100}%`, background: color }} />
       </span>
-      <span className="tabular text-xs" style={{ color }}>
-        {Math.round(value * 100)}%
+      <span className="font-mono text-xs tabular" style={{ color }}>
+        %{Math.round(value * 100)}
       </span>
     </span>
   );

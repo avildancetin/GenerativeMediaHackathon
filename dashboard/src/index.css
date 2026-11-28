@@ -1,22 +1,22 @@
 @import 'tailwindcss';
 
+/* "Civic brutalism": matte concrete surfaces, sharp 1px grid, signal-orange accent, no radius, no shadow. */
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
-  --color-canvas: #f3f5f8;
-  --color-panel: #ffffff;
-  --color-panel-2: #f7f8fa;
-  --color-line: #e2e6ec;
-  --color-line-strong: #cdd3dc;
-  --color-ink: #172033;
-  --color-ink-2: #536075;
-  --color-ink-3: #8691a4;
-  --color-accent: #1d4ed8;
-  --color-accent-soft: #e8eefc;
-  --color-ok: #2f7d55;
-  --color-warn: #a86b12;
-  --color-bad: #b42f36;
+  --color-canvas: #eaeae5;
+  --color-panel: #f7f7f4;
+  --color-hover: #efefea;
+  --color-selected: #fff4ed;
+  --color-line: #d4d4ce;
+  --color-frame: #18181b;
+  --color-ink: #141413;
+  --color-ink-2: #575752;
+  --color-ink-3: #8a8a82;
+  --color-accent: #e85d04;
+  --color-danger: #d00000;
+  --color-amber: #ca8a04;
 }
 
 html,
@@ -41,19 +41,64 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Muted base map so severity colours carry the information. */
+/* Sharp square checkbox: charcoal frame, charcoal fill with a white tick when checked. */
+.tac-check {
+  appearance: none;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  border: 1px solid var(--color-frame);
+  border-radius: 0;
+  background: var(--color-panel);
+  cursor: pointer;
+}
+.tac-check:checked {
+  background: var(--color-ink)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3C/svg%3E")
+    center / 11px no-repeat;
+}
+.tac-check:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* Dark "asphalt" basemap from OSM tiles (CARTO's dark tiles now require an API key). */
 .base-tiles {
-  filter: grayscale(0.85) contrast(0.92) brightness(1.04);
+  filter: grayscale(1) invert(1) brightness(0.78) contrast(1.15);
 }
 
 .leaflet-container {
   font-family: var(--font-sans);
-  background: var(--color-panel-2);
+  background: #1d1d1f;
+}
+.leaflet-control-attribution.leaflet-control {
+  background: var(--color-panel);
+  border-top: 1px solid var(--color-frame);
+  border-left: 1px solid var(--color-frame);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--color-ink-2);
+}
+.leaflet-control-attribution a {
+  color: var(--color-ink-2);
+}
+.leaflet-tooltip {
+  border-radius: 0;
+  border: 1px solid var(--color-frame);
+  background: var(--color-panel);
+  box-shadow: none;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--color-ink);
+}
+.leaflet-tooltip-top::before {
+  border-top-color: var(--color-frame);
 }
 
 @keyframes fresh-row {
   from {
-    background-color: #fff3c4;
+    background-color: #ffe2cc;
   }
   to {
     background-color: transparent;

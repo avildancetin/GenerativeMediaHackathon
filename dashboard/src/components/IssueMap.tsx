@@ -1,14 +1,19 @@
 import { useEffect, useRef } from 'react';
 import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import type { Issue, Severity } from '../types/contract';
-import { CATEGORY_LABELS, SEVERITY_COLORS } from '../lib/labels';
+import type { Issue } from '../types/contract';
+import { CATEGORY_LABELS, SEVERITY_COLORS, SEVERITY_LABELS } from '../lib/labels';
+import { SectionLabel } from './badges';
 
 const DEFAULT_CENTER: [number, number] = [41.0662, 29.0098]; // contract example location
 const DRAWER_WIDTH = 440;
 
 function radius(i: Issue, emphasised: boolean) {
-  return 5 + Math.sqrt(i.reportCount) * 2.2 + (emphasised ? 3 : 0);
+  return 5 + Math.sqrt(i.reportCount) * 2.2 + (emphasised ? 2 : 0);
+}
+
+function boundsOf(issues: Issue[]) {
+  return L.latLngBounds(issues.map((i) => [i.location.lat, i.location.lng]));
 }
 
 /** Fits all pins once on first load, then pans to the selected issue (left of the drawer). */
@@ -19,7 +24,7 @@ function Camera({ issues, selected, drawerOpen }: { issues: Issue[]; selected: I
   useEffect(() => {
     if (fitted.current || issues.length === 0) return;
     fitted.current = true;
-    map.fitBounds(L.latLngBounds(issues.map((i) => [i.location.lat, i.location.lng])), { padding: [40, 40] });
+    map.fitBounds(boundsOf(issues), { padding: [40, 40] });
   }, [issues, map]);
 
   // Primitive deps on purpose: pan when the selection changes, not on every poll.
@@ -36,6 +41,27 @@ function Camera({ issues, selected, drawerOpen }: { issues: Issue[]; selected: I
   return null;
 }
 
+/** Sharp-edged zoom / fit controls replacing Leaflet's default buttons. */
+function HudControls({ issues }: { issues: Issue[] }) {
+  const map = useMap();
+  const btn = 'grid h-8 w-8 place-items-center font-mono text-[15px] font-bold text-ink hover:bg-ink hover:text-panel';
+  return (
+    <div className="absolute left-3 top-3 z-[500] flex flex-col border border-frame bg-panel">
+      <button type="button" className={btn} onClick={() => map.zoomIn()} aria-label="Yakınlaştır" title="Yakınlaştır">+</button>
+      <button type="button" className={`${btn} border-t border-frame`} onClick={() => map.zoomOut()} aria-label="Uzaklaştır" title="Uzaklaştır">−</button>
+      <button
+        type="button"
+        className={`${btn} border-t border-frame text-[12px]`}
+        onClick={() => issues.length && map.fitBounds(boundsOf(issues), { padding: [40, 40] })}
+        aria-label="Tüm sorunları göster"
+        title="Tüm sorunları göster"
+      >
+        ⤢
+      </button>
+    </div>
+  );
+}
+
 export function IssueMap({ issues, selectedId, hoveredId, drawerOpen, onSelect }: {
   issues: Issue[];
   selectedId: string | null;
@@ -48,7 +74,7 @@ export function IssueMap({ issues, selectedId, hoveredId, drawerOpen, onSelect }
   const ordered = [...issues].sort((a, b) => a.priorityScore - b.priorityScore);
 
   return (
-    <MapContainer center={DEFAULT_CENTER} zoom={14} className="absolute inset-0" zoomControl>
+    <MapContainer center={DEFAULT_CENTER} zoom={14} className="absolute inset-0" zoomControl={false}>
       <TileLayer
         className="base-tiles"
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -56,6 +82,7 @@ export function IssueMap({ issues, selectedId, hoveredId, drawerOpen, onSelect }
         maxZoom={19}
       />
       <Camera issues={issues} selected={selected} drawerOpen={drawerOpen} />
+      <HudControls issues={issues} />
       {ordered.map((i) => {
         const isSel = i.id === selectedId;
         const isHover = i.id === hoveredId;
@@ -66,38 +93,58 @@ export function IssueMap({ issues, selectedId, hoveredId, drawerOpen, onSelect }
             center={[i.location.lat, i.location.lng]}
             radius={radius(i, isSel || isHover)}
             pathOptions={{
-              color: isSel ? '#1d4ed8' : '#ffffff',
-              weight: isSel ? 3 : 1.5,
+              color: isSel || isHover ? '#f7f7f4' : '#141413',
+              weight: isSel ? 2.5 : isHover ? 2 : 1,
               fillColor: SEVERITY_COLORS[i.severity],
-              fillOpacity: muted ? 0.35 : 0.9,
+              fillOpacity: muted ? 0.35 : 0.95,
             }}
             eventHandlers={{ click: () => onSelect(i.id) }}
           >
             <Tooltip direction="top" offset={[0, -6]} permanent={isHover && !isSel}>
-              <b>{CATEGORY_LABELS[i.category]}</b> · severity {i.severity} · priority {i.priorityScore}
+              <b>{CATEGORY_LABELS[i.category]}</b>
               <br />
-              {i.reportCount} report{i.reportCount === 1 ? '' : 's'}
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+                ÖNEM {i.severity} · ÖNCELİK {i.priorityScore} · {i.reportCount} İHBAR
+              </span>
             </Tooltip>
           </CircleMarker>
         );
       })}
+      {selected && (
+        // Targeting ring around the selected pin, linking it to the highlighted table row.
+        <CircleMarker
+          key={`ring-${selected.id}`}
+          center={[selected.location.lat, selected.location.lng]}
+          radius={radius(selected, true) + 7}
+          interactive={false}
+          pathOptions={{ color: '#e85d04', weight: 2, fill: false, dashArray: '4 3' }}
+        />
+      )}
     </MapContainer>
   );
 }
 
 export function MapLegend() {
+  const items: [string, string, string][] = [
+    ['1–2', SEVERITY_COLORS[1], `${SEVERITY_LABELS[1]} / ${SEVERITY_LABELS[2]}`],
+    ['3', SEVERITY_COLORS[3], SEVERITY_LABELS[3]],
+    ['4', SEVERITY_COLORS[4], SEVERITY_LABELS[4]],
+    ['5', SEVERITY_COLORS[5], SEVERITY_LABELS[5]],
+  ];
   return (
-    <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg border border-line bg-panel px-2.5 py-2 text-[11.5px] text-ink-2 shadow-sm">
-      <div className="flex items-center gap-2.5">
-        <span className="font-semibold text-ink-3">Severity</span>
-        {([1, 2, 3, 4, 5] as Severity[]).map((s) => (
-          <span key={s} className="inline-flex items-center gap-1">
-            <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: SEVERITY_COLORS[s] }} />
-            {s}
-          </span>
-        ))}
-        <span className="text-ink-3">· size = reports</span>
-      </div>
+    <div className="pointer-events-none absolute right-0 top-0 z-[500] flex items-stretch border-b border-l border-frame bg-panel">
+      <span className="flex items-center border-r border-line px-2.5">
+        <SectionLabel>Önem</SectionLabel>
+      </span>
+      {items.map(([n, color, title]) => (
+        <span key={n} className="flex items-center gap-1.5 border-r border-line px-2.5 py-1.5 font-mono text-[10.5px] font-semibold tabular" title={title}>
+          <i className="inline-block h-2.5 w-2.5" style={{ background: color }} />
+          {n}
+        </span>
+      ))}
+      <span className="flex items-center px-2.5 font-mono text-[10px] uppercase tracking-wider text-ink-3" title="Nokta boyutu = ihbar sayısı">
+        ● = ihbar
+      </span>
     </div>
   );
 }

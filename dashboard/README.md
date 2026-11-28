@@ -37,10 +37,10 @@ The pill in the top-right corner shows which source is active.
 | `src/api/client.ts` | `GET /api/issues`, `GET /api/issues/:id`, `PATCH /api/issues/:id`, `GET /api/stats`, `GET /api/health`, plus the fixture fallback |
 | `src/fixtures/` | Contract example (verbatim) and an in-memory fixture backend generated around it |
 | `src/hooks/useDashboard.ts` | Connection, polling, optimistic status updates, "new report" highlighting |
-| `src/components/` | Stats strip, filters, ranked table, Leaflet map, issue drawer |
+| `src/components/` | Command bar (KPIs + system status popover), filters, ranked table, Leaflet map, issue drawer |
 
 ## Design rules
 
-Neutral palette with one accent colour. Severity is always colour **and** number. Every AI decision
+"Civic brutalism": matte concrete surfaces, a sharp 1px grid, no radius or shadow, signal orange (`#E85D04`) as the single accent, IBM Plex Sans for text and JetBrains Mono for numbers and labels. The UI is in Turkish (`src/lib/labels.ts`, `src/lib/format.ts`). Severity is always colour **and** number. Every AI decision
 shows its confidence, and staff can override it (start work, resolve, dismiss, reopen).
 Keyboard: `J`/`K` move, `Enter` open, `Esc` close, `/` search.

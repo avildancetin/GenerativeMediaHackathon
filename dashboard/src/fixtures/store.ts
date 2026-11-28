@@ -40,37 +40,37 @@ const SEVERITY_BIAS: Record<CategoryId, number> = {
 };
 const DESCRIPTIONS: Record<CategoryId, [string, string][]> = {
   pothole: [
-    ['Large pothole in the right lane of a two-lane street.', 'Deep enough to damage a tyre, in the driving line.'],
-    ['Cluster of shallow potholes near a junction.', 'Shallow but spreading; cars swerve around it.'],
-    ['Pothole at the edge of a pedestrian crossing.', 'Edge is crumbling into the crossing, trip risk for pedestrians.'],
+    ['İki şeritli yolun sağ şeridinde büyük çukur.', 'Lastiğe zarar verecek derinlikte, araçların geçiş hattında.'],
+    ['Kavşak yakınında sığ çukur kümesi.', 'Sığ ama yayılıyor; araçlar etrafından dolanıyor.'],
+    ['Yaya geçidinin kenarında çukur.', 'Kenarı geçide doğru dağılıyor, yayalar için takılma riski.'],
   ],
   sidewalk: [
-    ['Raised paving slab on a busy pavement.', 'About 4 cm lip, a trip hazard for pedestrians.'],
-    ['Missing paving stones next to a bus stop.', 'Open gap where people wait for the bus.'],
+    ['Kalabalık kaldırımda kalkmış parke taşı.', 'Yaklaşık 4 cm basamak oluşmuş, yayalar için takılma riski.'],
+    ['Otobüs durağının yanında eksik parke taşları.', 'Otobüs bekleyenlerin durduğu yerde açık boşluk.'],
   ],
   drainage: [
-    ['Blocked storm drain with standing water.', 'Water covers half the lane after rain.'],
-    ['Broken drain cover on the roadside.', 'Cover is cracked and partly sunk; wheels can catch it.'],
+    ['Tıkalı yağmur suyu ızgarası, su birikmiş.', 'Yağmurdan sonra su şeridin yarısını kaplıyor.'],
+    ['Yol kenarında kırık rögar kapağı.', 'Kapak çatlak ve kısmen çökmüş; tekerlek takılabilir.'],
   ],
   streetlight: [
-    ['Streetlight out above a pedestrian crossing.', 'Crossing is dark at night, low visibility for drivers.'],
-    ['Leaning lamp post with an open access panel.', 'Exposed panel at child height.'],
+    ['Yaya geçidinin üstündeki sokak lambası yanmıyor.', 'Geçit geceleri karanlık, sürücüler için görüş düşük.'],
+    ['Eğilmiş aydınlatma direği, servis kapağı açık.', 'Açık kapak çocuk boyu hizasında.'],
   ],
   road_sign: [
-    ['Stop sign bent and turned away from traffic.', 'Drivers approaching cannot see the sign.'],
-    ['Street name sign missing from its post.', 'No safety impact, wayfinding only.'],
+    ['DUR levhası eğilmiş, trafiğe ters dönmüş.', 'Yaklaşan sürücüler levhayı göremiyor.'],
+    ['Sokak isim tabelası direğinden düşmüş.', 'Güvenlik etkisi yok, sadece yön bulma.'],
   ],
   fallen_tree: [
-    ['Fallen tree branch blocking the pavement.', 'Pedestrians must step into the road to pass.'],
+    ['Devrilen ağaç dalı kaldırımı kapatıyor.', 'Yayalar geçmek için yola inmek zorunda.'],
   ],
   garbage: [
-    ['Construction rubble dumped on the pavement.', 'Blocks half the pavement width.'],
-    ['Overflowing bins and loose bags on the corner.', 'Hygiene issue, no immediate danger.'],
+    ['Kaldırıma inşaat molozu dökülmüş.', 'Kaldırımın yarısını kapatıyor.'],
+    ['Köşede taşan konteynerler ve açık poşetler.', 'Hijyen sorunu, acil tehlike yok.'],
   ],
-  graffiti: [['Graffiti tag on a public wall.', 'Cosmetic only.']],
-  other: [['Damaged bollard on the roadside.', 'Bollard is loose but standing.']],
+  graffiti: [['Kamu duvarında grafiti.', 'Sadece görsel.']],
+  other: [['Yol kenarında hasarlı babası (bollard).', 'Babası sallanıyor ama ayakta.']],
 };
-const NOTES = [undefined, undefined, undefined, 'Been like this for weeks', 'Dangerous at night', 'Near the school gate', 'Getting worse after rain'];
+const NOTES = [undefined, undefined, undefined, 'Haftalardır böyle', 'Geceleri çok tehlikeli', 'Okul kapısının hemen önünde', 'Her yağmurda daha da kötüleşiyor'];
 const REJECT_REASONS: RejectReason[] = ['not_infrastructure', 'blurry', 'not_a_real_photo', 'low_confidence'];
 
 function rng(seed: number) {
