@@ -17,9 +17,19 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | GET    | `/api/events`                | dashboard, mobile| query: `types`, `reporterId`; header `Last-Event-ID` | `text/event-stream` of `ServerEvent`, see **Realtime events** |
 | GET    | `/api/issues`                | dashboard, mobile| query: `status`, `category`, `limit`, `near=lat,lng`, `radius` (m) | `{ issues: Issue[] }` sorted by `priorityScore` desc |
 | GET    | `/api/issues/:id`            | dashboard, mobile| –                                | `{ issue: Issue, reports: Report[] }` |
-| PATCH  | `/api/issues/:id`            | dashboard        | `{ "status": IssueStatus }`      | `Issue`                |
+| PATCH  | `/api/issues/:id`            | dashboard (**staff**) | `{ "status": IssueStatus }`      | `Issue`; 401 without login, 403 for citizens |
 | GET    | `/api/stats`                 | dashboard        | –                                | `Stats`                |
 | GET    | `/api/reporters/:reporterId` | mobile           | –                                | `ReporterProfile`      |
+| POST   | `/api/auth/register`         | mobile           | `{ email, password, displayName? }` (password ≥ 8) | `AuthResponse` (201), role always `citizen`; 409 if email exists |
+| POST   | `/api/auth/login`            | mobile, dashboard| `{ email, password }`            | `AuthResponse`; 401 wrong credentials, 429 after 10 failures |
+| POST   | `/api/auth/logout`           | mobile, dashboard| – (bearer token)                 | `{ ok: true }`, revokes that token only |
+| GET    | `/api/auth/me`               | mobile, dashboard| – (bearer token)                 | `{ user: User }`       |
+| PATCH  | `/api/auth/me`               | mobile, dashboard| `{ displayName? }` or `{ currentPassword, newPassword }` | `{ user }`; a password change returns a new `AuthResponse` and logs out other devices |
+| GET    | `/api/admin/users`           | dashboard (**admin**) | query: `role`               | `{ users: User[] }`    |
+| POST   | `/api/admin/users`           | dashboard (**admin**) | `{ email, password, displayName, role }` | `{ user }` (201) |
+| PATCH  | `/api/admin/users/:id`       | dashboard (**admin**) | `{ role?, displayName? }`   | `{ user }`; a role change logs that user out |
+| GET    | `/api/analytics`             | dashboard (**staff**) | query: `from`, `to` (YYYY-MM-DD, default last 30 days), `cellM` (hotspot grid, default 300) | `Analytics` |
+| GET    | `/api/export/issues.csv`     | dashboard (**staff**) | query: `status`, `category` | `text/csv` download, sorted by priority |
 
 ### `POST /api/reports` (multipart/form-data)
 
@@ -127,6 +137,7 @@ interface Stats {
 
 interface ReporterProfile {
   reporterId: string;
+  displayName?: string;        // set when the reporter is a registered user
   points: number;
   reportsSubmitted: number;
   reportsAccepted: number;
@@ -136,7 +147,53 @@ interface ReporterProfile {
 }
 
 interface Health { ok: true; pipelineMode: 'fal' | 'mock'; models: Record<string, string> }
+
+type UserRole = 'citizen' | 'staff' | 'admin';
+
+interface User {
+  id: string;                  // "usr_…"; a logged-in citizen's reports use this as reporterId
+  email: string;
+  displayName: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+interface AuthResponse { token: string; expiresAt: string; user: User }
+
+interface Analytics {
+  range: { from: string; to: string };
+  timeline: { date: string; reports: number; accepted: number; merged: number; rejected: number;
+              issuesOpened: number; issuesResolved: number }[];          // one row per UTC day
+  categories: { category: CategoryId; issues: number; open: number; inProgress: number; resolved: number;
+                dismissed: number; avgSeverity: number; avgResolveHours: number | null }[];
+  resolution: { resolvedCount: number; avgHours: number | null; medianHours: number | null; p90Hours: number | null };
+  rejectReasons: Partial<Record<RejectReason, number>>;                  // is the AI gate too strict?
+  hotspots: { center: GeoPoint; openIssues: number; avgPriority: number; topCategory: CategoryId }[];
+  cellM: number;                                                         // hotspot grid cell size
+}
 ```
+
+## Accounts
+
+One account system, three roles. **Citizens** sign up in the mobile app (`/api/auth/register`).
+**Staff** and **admins** never sign up: an admin creates them in the dashboard (`/api/admin/users`);
+the first admin comes from the backend's `.env`. Login returns a bearer token (valid 30 days):
+send `Authorization: Bearer <token>` on every request. Store it in `SecureStore` (mobile) or
+`localStorage` (dashboard); log out with `POST /api/auth/logout` and drop it.
+
+| Who | Can |
+| --- | --- |
+| anyone | read issues, stats, events; submit reports anonymously with a device `reporterId` |
+| citizen | the above; reports are credited to the account (`reporterId` = `user.id`, the form field is ignored) |
+| staff | change issue status, analytics, CSV export |
+| admin | staff rights + manage users |
+
+> **Change for the dashboard:** `PATCH /api/issues/:id` now needs a staff or admin token. Until the
+> login screen exists, the backend can run with `DISABLE_STAFF_AUTH=true`. Demo accounts after
+> `npm run seed`: `staff@demo.city`, `admin@demo.city`, `ayse@demo.city`, password `demo12345`.
+
+The CSV export is a file download, so fetch it with the token and save the blob (a plain link
+cannot send the header).
 
 ## Realtime events
 

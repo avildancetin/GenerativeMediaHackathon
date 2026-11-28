@@ -127,6 +127,7 @@ export interface Badge {
 
 export interface ReporterProfile {
   reporterId: string;
+  displayName?: string; // set when the reporter is a registered user
   points: number;
   reportsSubmitted: number;
   reportsAccepted: number;
@@ -139,6 +140,76 @@ export interface Health {
   ok: true;
   pipelineMode: PipelineMode;
   models: Record<string, string>;
+}
+
+// ---------------------------------------------------------------- accounts
+
+export const USER_ROLES = ['citizen', 'staff', 'admin'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+export interface User {
+  id: string; // "usr_…"; a logged-in citizen's reports use this as reporterId
+  email: string;
+  displayName: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+/** Send `token` as `Authorization: Bearer <token>`. */
+export interface AuthResponse {
+  token: string;
+  expiresAt: string;
+  user: User;
+}
+
+export interface RegisterRequest {
+  email: string;
+  password: string; // ≥ 8 characters
+  displayName?: string;
+}
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+export interface UpdateMeRequest {
+  displayName?: string;
+  currentPassword?: string;
+  newPassword?: string;
+}
+export interface CreateUserRequest {
+  email: string;
+  password: string;
+  displayName: string;
+  role: UserRole;
+}
+
+// ---------------------------------------------------------------- analytics (staff)
+
+export interface Analytics {
+  range: { from: string; to: string };
+  timeline: {
+    date: string; // YYYY-MM-DD (UTC)
+    reports: number;
+    accepted: number;
+    merged: number;
+    rejected: number;
+    issuesOpened: number;
+    issuesResolved: number;
+  }[];
+  categories: {
+    category: CategoryId;
+    issues: number;
+    open: number;
+    inProgress: number;
+    resolved: number;
+    dismissed: number;
+    avgSeverity: number;
+    avgResolveHours: number | null;
+  }[];
+  resolution: { resolvedCount: number; avgHours: number | null; medianHours: number | null; p90Hours: number | null };
+  rejectReasons: Partial<Record<RejectReason, number>>;
+  hotspots: { center: GeoPoint; openIssues: number; avgPriority: number; topCategory: CategoryId }[];
+  cellM: number;
 }
 
 // ---------------------------------------------------------------- responses
@@ -155,6 +226,12 @@ export interface ReportsResponse {
 }
 export interface ApiError {
   error: string;
+}
+export interface MeResponse {
+  user: User;
+}
+export interface UsersResponse {
+  users: User[];
 }
 
 // ---------------------------------------------------------------- realtime (GET /api/events)
