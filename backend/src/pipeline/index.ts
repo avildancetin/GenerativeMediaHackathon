@@ -176,7 +176,9 @@ function createIssue(reportId: string, location: GeoPoint, a: Analysis, now: str
 
 function mergeInto(prev: Issue, reportId: string, at: GeoPoint, a: Analysis, now: string): Issue {
   const n = prev.reportCount;
-  const severity = Math.max(prev.severity, a.severity) as Issue['severity'];
+  // A staff override wins over later reports; the AI's own maximum keeps updating in aiSeverity.
+  const overridden = prev.aiSeverity !== undefined;
+  const severity = (overridden ? prev.severity : Math.max(prev.severity, a.severity)) as Issue['severity'];
   const reportCount = n + 1;
   return {
     ...prev,
@@ -186,6 +188,7 @@ function mergeInto(prev: Issue, reportId: string, at: GeoPoint, a: Analysis, now
       lng: (prev.location.lng * n + at.lng) / reportCount,
     },
     severity,
+    ...(overridden ? { aiSeverity: Math.max(prev.aiSeverity!, a.severity) as Issue['severity'] } : {}),
     reportCount,
     // A more severe report also brings the better description.
     description: a.severity > prev.severity ? a.description : prev.description,
