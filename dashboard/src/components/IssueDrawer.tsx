@@ -181,9 +181,6 @@ export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onS
           ) : (
             <p className="m-0 text-[12px] text-ink-3">{error ?? 'Yükleniyor…'}</p>
           )}
-          <p className="m-0 mt-3 rounded-xl bg-subtle px-3 py-2 text-[12px] text-ink-2">
-            {reports.length} birleştirilmiş fotoğrafın ortalaması. Personelin kararları AI'ın önüne geçer.
-          </p>
         </Section>
 
         <Section title="Zaman çizelgesi">
