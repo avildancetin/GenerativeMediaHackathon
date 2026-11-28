@@ -88,74 +88,76 @@ export function VoiceNote({ onText }: { onText(text: string): void }) {
   const recording = phase === 'recording';
   const working = phase === 'working';
 
+  // One row along the bottom of the note box: status on the left, the button in the corner.
   return (
-    <View style={styles.root}>
-      <View style={styles.row}>
-        <Pressable
-          onPress={recording ? stop : start}
-          disabled={working}
-          accessibilityRole="button"
-          accessibilityLabel={recording ? tr.voice.stop : tr.voice.start}
-          style={({ pressed }) => [styles.button, recording && styles.buttonRecording, pressed && styles.pressed]}>
-          {working ? (
-            <ActivityIndicator size="small" color={Colors.ink} />
-          ) : recording ? (
-            <View style={styles.stopMark} />
-          ) : (
-            <Icon name="mic" size={18} />
-          )}
-          <AppText variant="label" color={recording ? Colors.onInk : Colors.ink}>
-            {recording ? tr.voice.stop : working ? tr.voice.working : tr.voice.start}
-          </AppText>
-        </Pressable>
+    <View style={styles.row}>
+      <View style={styles.status} accessibilityLiveRegion="polite">
         {recording ? (
-          <View style={styles.live} accessibilityLiveRegion="polite">
+          <>
             <View style={styles.dot} />
             <AppText variant="sub" muted>
               {tr.voice.recording(clock(state.durationMillis))}
             </AppText>
-          </View>
+          </>
+        ) : working ? (
+          <AppText variant="sub" muted>
+            {tr.voice.working}
+          </AppText>
+        ) : problem ? (
+          <AppText variant="sub" color={Colors.red} style={styles.problem}>
+            {tr.voice[problem]}
+            {problem === 'denied' ? (
+              <AppText variant="sub" style={styles.link} onPress={() => Linking.openSettings()}>
+                {` ${tr.voice.openSettings}`}
+              </AppText>
+            ) : null}
+          </AppText>
         ) : null}
       </View>
 
-      {problem ? (
-        <View style={styles.problem} accessibilityRole="alert">
-          <AppText variant="sub" color={Colors.red}>
-            {tr.voice[problem]}
+      <Pressable
+        onPress={recording ? stop : start}
+        disabled={working}
+        accessibilityRole="button"
+        accessibilityLabel={recording ? tr.voice.stop : tr.voice.start}
+        accessibilityHint={tr.voice.hint}
+        hitSlop={4}
+        style={({ pressed }) => [styles.button, recording && styles.buttonRecording, pressed && styles.pressed]}>
+        {working ? (
+          <ActivityIndicator size="small" color={Colors.ink} />
+        ) : recording ? (
+          <View style={styles.stopMark} />
+        ) : (
+          <Icon name="mic" size={16} />
+        )}
+        {working ? null : (
+          <AppText variant="label" color={recording ? Colors.onInk : Colors.ink}>
+            {recording ? tr.voice.stop : tr.voice.start}
           </AppText>
-          {problem === 'denied' ? (
-            <Pressable onPress={() => Linking.openSettings()} accessibilityRole="button" hitSlop={8}>
-              <AppText variant="label">{tr.voice.openSettings}</AppText>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : !recording && !working ? (
-        <AppText variant="sub" muted>
-          {tr.voice.hint}
-        </AppText>
-      ) : null}
+        )}
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { gap: Space[1] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Space[2] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Space[1.5] },
+  status: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Space[1] },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: Space[1],
-    minHeight: 48,
-    paddingHorizontal: Space[2],
+    minWidth: 44,
+    height: 40,
+    paddingHorizontal: Space[1.5],
     borderRadius: Radius.pill,
-    backgroundColor: Colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.hairline,
+    backgroundColor: Colors.sunken,
   },
-  buttonRecording: { backgroundColor: Colors.ink, borderColor: Colors.ink },
-  pressed: { opacity: 0.85 },
-  stopMark: { width: 12, height: 12, borderRadius: 2, backgroundColor: Colors.onInk },
-  live: { flexDirection: 'row', alignItems: 'center', gap: Space[1] },
+  buttonRecording: { backgroundColor: Colors.ink },
+  pressed: { opacity: 0.8 },
+  stopMark: { width: 10, height: 10, borderRadius: 2, backgroundColor: Colors.onInk },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.red },
-  problem: { gap: Space[0.5] },
+  problem: { flexShrink: 1 },
+  link: { color: Colors.ink, textDecorationLine: 'underline' },
 });

@@ -59,21 +59,23 @@ export default function DetailsStep() {
           </AppText>
         </View>
 
-        <TextInput
-          value={note}
-          onChangeText={setNote}
-          placeholder={tr.report.notePlaceholder}
-          placeholderTextColor={Colors.faint}
-          multiline
-          maxLength={NOTE_MAX}
-          style={styles.note}
-          selectionColor={Colors.action}
-          submitBehavior="blurAndSubmit"
-          returnKeyType="done"
-        />
-
-        {/* Spoken text is added to whatever is already typed, and can still be edited. */}
-        <VoiceNote onText={(text) => setNote((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text).slice(0, NOTE_MAX))} />
+        {/* The note box: typed text, and "Sesle anlat" in its bottom-right corner. Spoken text is
+            added to whatever is already typed and can still be edited. */}
+        <View style={styles.noteBox}>
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            placeholder={tr.report.notePlaceholder}
+            placeholderTextColor={Colors.faint}
+            multiline
+            maxLength={NOTE_MAX}
+            style={styles.note}
+            selectionColor={Colors.action}
+            submitBehavior="blurAndSubmit"
+            returnKeyType="done"
+          />
+          <VoiceNote onText={(text) => setNote((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text).slice(0, NOTE_MAX))} />
+        </View>
 
         <View style={styles.summary}>
           <View style={styles.tiles}>
@@ -96,12 +98,17 @@ const styles = StyleSheet.create({
   flip: { transform: [{ rotate: '180deg' }] },
   content: { paddingHorizontal: Gutter, paddingTop: Space[2], paddingBottom: Space[4], gap: Space[3] },
   intro: { gap: Space[1] },
-  note: {
-    minHeight: 132,
+  noteBox: {
     borderRadius: Radius.tile,
     backgroundColor: Colors.surface,
-    padding: Space[2],
+    paddingHorizontal: Space[2],
     paddingTop: Space[2],
+    paddingBottom: Space[1.5],
+    gap: Space[1],
+  },
+  note: {
+    minHeight: 96,
+    padding: 0,
     fontFamily: Fonts.regular,
     fontSize: 17,
     lineHeight: 23,
