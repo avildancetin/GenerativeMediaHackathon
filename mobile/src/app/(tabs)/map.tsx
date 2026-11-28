@@ -6,6 +6,7 @@ import { ACTIVE_STATUSES } from '@/lib/format';
 
 import { api } from '@/api';
 import { AppText } from '@/components/app-text';
+import { Bone, SkeletonGroup } from '@/components/skeleton';
 import { Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
 import { IssueMap } from '@/components/map/issue-map';
@@ -116,7 +117,13 @@ export default function MapScreen() {
       <View style={[styles.top, { top: insets.top + Space[1] }]} pointerEvents="box-none">
         <Glass style={styles.chip}>
           <View style={styles.chipDot} />
-          <AppText variant="label">{data ? tr.map.openCount(selectedId ? sheetIssues.length : visible.length) : tr.common.loading}</AppText>
+          {data ? (
+            <AppText variant="label">{tr.map.openCount(selectedId ? sheetIssues.length : visible.length)}</AppText>
+          ) : (
+            <SkeletonGroup label={tr.common.loading}>
+              <Bone width={96} height={14} />
+            </SkeletonGroup>
+          )}
         </Glass>
       </View>
 

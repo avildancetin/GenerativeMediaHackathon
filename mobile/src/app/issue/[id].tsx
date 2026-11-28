@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
 import { AppText } from '@/components/app-text';
+import { Bone, SkeletonGroup } from '@/components/skeleton';
 import { Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
 import { JoinAction } from '@/components/join-action';
@@ -70,9 +71,35 @@ export default function IssueScreen() {
   );
 
   if (!data) {
+    if (error) {
+      return (
+        <View style={[styles.root, styles.center]}>
+          <AppText muted>{tr.common.errorGeneric}</AppText>
+          {topBar(0)}
+        </View>
+      );
+    }
+    // The page's own shape while it loads: hero, title, severity, the three numbers, a section.
     return (
-      <View style={[styles.root, styles.center]}>
-        <AppText muted>{error ? tr.common.errorGeneric : tr.common.loading}</AppText>
+      <View style={styles.root}>
+        <SkeletonGroup label={tr.common.loading}>
+          <Bone width="100%" height={Math.round(width * 0.72) + insets.top} radius={0} />
+          <View style={styles.skeletonPage}>
+            <Bone width="62%" height={30} radius={8} />
+            <Bone width="90%" height={14} />
+            <Bone width={120} height={10} />
+            <View style={styles.skeletonNumbers}>
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={styles.skeletonNumber}>
+                  <Bone width={44} height={24} />
+                  <Bone width="70%" height={11} />
+                </View>
+              ))}
+            </View>
+            <Bone width={110} height={18} />
+            <Bone width="100%" height={4} radius={2} />
+          </View>
+        </SkeletonGroup>
         {topBar(0)}
       </View>
     );
@@ -228,4 +255,7 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.hairline,
   },
   hint: { textAlign: 'center' },
+  skeletonPage: { marginTop: -Radius.hero, borderTopLeftRadius: Radius.hero, borderTopRightRadius: Radius.hero, backgroundColor: Colors.ground, paddingHorizontal: Gutter, paddingTop: Space[4], gap: Space[2] },
+  skeletonNumbers: { flexDirection: 'row', gap: Space[2], marginVertical: Space[1] },
+  skeletonNumber: { flex: 1, gap: Space[1] },
 });

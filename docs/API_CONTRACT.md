@@ -342,7 +342,7 @@ nothing. Show the history as a timeline on the issue detail page.
 
 When an issue moves to `in_progress`, `resolved` or `dismissed`, every citizen who reported it gets
 an Expo push notification in Turkish, e.g. *"Sorun çözüldü ✅ — Bildirdiğiniz sorun (çukur) çözüldü.
-Teşekkürler, +20 puan kazandınız!"*. The notification's `data` is
+Katkınız için teşekkürler."* (no points: citizens are not shown any). The notification's `data` is
 `{ type: 'issue.status', issueId, status }`, so a tap can open that issue.
 
 **Mobile setup:** `npx expo install expo-notifications expo-device`, ask for permission, get the token

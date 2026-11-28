@@ -64,7 +64,11 @@ The app should feel like a **trustworthy public service**, not a game.
   fading into the page): `problems` on the number step, `crews` on the code step, `park` on the name step.
   Session in SecureStore (`lib/auth.ts`); everything is credited to `user.id`.
 - **Live**: one SSE connection (`lib/live.ts`, react-native-sse) to `/api/events`; screens call
-  `useLiveRefresh(reload)`. Mock mode emits the same events locally.
+  `useLiveRefresh(reload)`. Mock mode emits the same events locally. The server does not replay
+  missed events, so a local `resync` event reloads every screen when the app returns to the
+  foreground, when the connection reopens and when a push notification arrives while the app is open.
+- **Loading** never shows "Yükleniyor…": screens show grey placeholders in the shape of what is coming
+  (`components/skeleton.tsx`: `SkeletonList` rows, `Bone` blocks pulsing together under `SkeletonGroup`).
 - **Push** (`lib/push.ts`): registered right after sign-in (citizens with a name only; anonymous = 401),
   unregistered on sign-out; a tap opens the issue. Needs an EAS project id (`npx eas init`); skipped without one and
   in Expo Go on Android (no remote push there).

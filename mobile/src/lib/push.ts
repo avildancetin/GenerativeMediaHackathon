@@ -18,6 +18,7 @@ import { Platform } from 'react-native';
 import { api } from '@/api';
 
 import { authStore, canAct } from './auth';
+import { emitLive } from './live';
 
 const TOKEN_KEY = 'civiclens.pushToken';
 
@@ -112,11 +113,14 @@ export function usePushNotifications(ready: boolean) {
       wasActive = active;
     });
     const sub = Notifications.addNotificationResponseReceivedListener(openFrom);
+    // A status notification while the app is open: the lists behind it must show the new status too.
+    const received = Notifications.addNotificationReceivedListener(() => emitLive({ type: 'resync' }));
     // Cold start from a notification tap.
     void Notifications.getLastNotificationResponseAsync().then(openFrom).catch(() => {});
     return () => {
       offAuth();
       sub.remove();
+      received.remove();
     };
   }, [ready]);
 }
