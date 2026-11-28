@@ -103,6 +103,11 @@ export const config = {
     mode: env('SMS_MODE', 'dev'),
     /** Wait before another code may be requested for the same number. */
     resendSec: Math.max(0, num('SMS_RESEND_SEC', 30)),
+    /**
+     * Demo only: every code is this fixed 6-digit value (e.g. 123456), so nobody has to read it
+     * from the terminal during a presentation. Ignored unless SMS_MODE=dev and exactly 6 digits.
+     */
+    devFixedCode: env('SMS_MODE', 'dev') === 'dev' && /^\d{6}$/.test(env('SMS_DEV_CODE', '')) ? env('SMS_DEV_CODE', '') : null,
   },
 
   maxUploadBytes: num('MAX_UPLOAD_MB', 12) * 1024 * 1024,

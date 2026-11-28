@@ -51,7 +51,7 @@ export function issueCode(phone: string, now = Date.now()): StartResult {
   const sentThisHour = sameHour ? prev!.sentThisHour : 0;
   if (sentThisHour >= MAX_PER_HOUR) return { ok: false, reason: 'hourly_limit' };
 
-  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  const code = config.sms.devFixedCode ?? String(randomInt(0, 1_000_000)).padStart(6, '0');
   pending.set(phone, {
     hash: hash(phone, code),
     expiresAt: now + CODE_TTL_MS,

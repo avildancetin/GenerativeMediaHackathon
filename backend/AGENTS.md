@@ -71,6 +71,7 @@ Four roles, two ways to log in (contract "Accounts"):
   (≥ 2 characters); until then reports and confirmations answer 403. No email, no password. Codes: 5 min, 5 tries,
   resend after 30 s, max 5 per hour per number (`src/phone.ts`, in memory, hashed). No SMS provider
   yet: `SMS_MODE=dev` returns the code as `devCode` and logs it masked.
+  For demos, `SMS_DEV_CODE=123456` makes every code that fixed value (dev mode only, 6 digits).
 - **Dashboard accounts: email + password** via `POST /api/auth/login` (scrypt hashes). Citizens can
   never pass it. Three levels:
   - **admin** (Yönetici): exactly one, the owner of the software. Created at startup from
