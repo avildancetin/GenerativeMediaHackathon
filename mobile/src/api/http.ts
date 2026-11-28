@@ -48,7 +48,7 @@ function post<T>(path: string, body: unknown): Promise<T> {
 
 function issueQueryString(q: IssueQuery = {}): string {
   const params = new URLSearchParams();
-  if (q.status) params.set('status', q.status);
+  if (q.status) params.set('status', typeof q.status === 'string' ? q.status : q.status.join(','));
   if (q.category) params.set('category', q.category);
   if (q.limit) params.set('limit', String(q.limit));
   if (q.near) params.set('near', `${q.near.lat},${q.near.lng}`);

@@ -113,7 +113,7 @@ export function usePushNotifications(ready: boolean) {
     });
     const sub = Notifications.addNotificationResponseReceivedListener(openFrom);
     // Cold start from a notification tap.
-    void Notifications.getLastNotificationResponseAsync().then(openFrom);
+    void Notifications.getLastNotificationResponseAsync().then(openFrom).catch(() => {});
     return () => {
       offAuth();
       sub.remove();

@@ -35,7 +35,11 @@ export default function SignInScreen() {
     setError(null);
     try {
       const res = await api.startPhoneLogin(e164);
-      router.push({ pathname: '/auth/verify', params: { phone: e164, resendIn: String(res.resendInSec), ...(reason ? { reason } : {}) } });
+      router.push({
+        pathname: '/auth/verify',
+        // Contract: while the backend has no SMS provider it returns the code as devCode and the app shows it.
+        params: { phone: e164, resendIn: String(res.resendInSec), ...(res.devCode ? { devCode: res.devCode } : {}), ...(reason ? { reason } : {}) },
+      });
     } catch (e) {
       setError(authErrorText(e, tr.auth.errorGeneric));
     } finally {
