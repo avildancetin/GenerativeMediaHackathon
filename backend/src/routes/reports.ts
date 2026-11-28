@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { ERR } from '../tr.ts';
-import type { AuthVars } from '../auth.ts';
+import { citizenNeedsName, type AuthVars } from '../auth.ts';
 import { config } from '../config.ts';
 import { ACCEPTED_MIME, submitReport } from '../pipeline/index.ts';
 import { store } from '../store.ts';
@@ -49,6 +49,7 @@ reports.post('/', async (c) => {
   // Logged in ⇒ the account id is the reporter (points follow the person across devices).
   // Anonymous reports still work with a device id, so the app is usable before login exists.
   const user = c.get('user');
+  if (citizenNeedsName(user)) return c.json({ error: ERR.nameRequired }, 403);
   const reporterId = user?.id ?? (String(form.get('reporterId') ?? '').trim().slice(0, 100) || 'anonymous');
   const noteRaw = form.get('note');
   const note = typeof noteRaw === 'string' && noteRaw.trim() ? noteRaw.trim().slice(0, 1000) : undefined;

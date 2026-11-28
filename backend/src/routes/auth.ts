@@ -19,9 +19,6 @@ import { checkCode, issueCode, normalizePhone, RESEND_SEC, sendCode } from '../p
 import { store } from '../store.ts';
 import type { PhoneStartResponse } from '../types.ts';
 
-/** Name of a citizen who did not give one (the app asks only for the number). */
-const DEFAULT_CITIZEN_NAME = 'Vatandaş';
-
 export const auth = new Hono<AuthVars>();
 
 type Body = Record<string, unknown>;
@@ -52,9 +49,11 @@ auth.post('/phone/start', async (c) => {
 });
 
 /**
- * POST /api/auth/phone/verify { phone, code, displayName? } → AuthResponse.
- * The app flow is only number → code → in. First verify creates the citizen (named "Vatandaş" unless
- * a displayName is sent); later ones log in, and take a newly sent name if there is one.
+ * POST /api/auth/phone/verify { phone, code } → AuthResponse.
+ * App flow: number → code → name → in. A new citizen is created with an empty name and gets
+ * needsName: true; the app then sends the (required) name with PATCH /api/auth/me. Until then,
+ * reports and confirmations with that token are refused. (An app that already collected the name
+ * may still send displayName here; it is used, which keeps older app builds working.)
  */
 auth.post('/phone/verify', async (c) => {
   const body = await readBody(c);
@@ -74,7 +73,7 @@ auth.post('/phone/verify', async (c) => {
       id: `usr_${randomBytes(5).toString('hex')}`,
       email: '',
       phone,
-      displayName: displayName.length >= 2 ? displayName : DEFAULT_CITIZEN_NAME,
+      displayName: displayName.length >= 2 ? displayName : '',
       role: 'citizen',
       passwordHash: null,
       createdAt: new Date().toISOString(),
@@ -125,7 +124,7 @@ auth.patch('/me', requireRole('citizen', 'staff', 'admin'), async (c) => {
   const user = { ...c.get('user')! };
   if (body.displayName !== undefined) {
     const name = str(body.displayName).trim().slice(0, 40);
-    if (!name) return c.json({ error: ERR.emptyDisplayName }, 400);
+    if (name.length < 2) return c.json({ error: ERR.emptyDisplayName }, 400);
     user.displayName = name;
   }
   if (body.newPassword !== undefined) {

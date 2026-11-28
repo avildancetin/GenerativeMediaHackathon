@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { ERR } from '../tr.ts';
-import { requireRole, type AuthVars } from '../auth.ts';
+import { citizenNeedsName, requireRole, type AuthVars } from '../auth.ts';
 import { publish } from '../events.ts';
 import { notifyStatusChange } from '../push.ts';
 import { computePriority, distanceM, withFreshPriority } from '../rules.ts';
@@ -57,6 +57,7 @@ issues.get('/:id', async (c) => {
 issues.post('/:id/confirm', async (c) => {
   const body = ((await c.req.json().catch(() => null)) ?? {}) as { reporterId?: unknown };
   const user = c.get('user');
+  if (citizenNeedsName(user)) return c.json({ error: ERR.nameRequired }, 403);
   const reporterId = user?.id ?? (typeof body.reporterId === 'string' ? body.reporterId.trim().slice(0, 100) : '');
   if (!reporterId || reporterId === 'anonymous') return c.json({ error: ERR.reporterIdRequired }, 400);
 

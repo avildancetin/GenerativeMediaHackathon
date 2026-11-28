@@ -47,8 +47,11 @@ export async function createSession(user: StoredUser): Promise<AuthResponse> {
   const now = Date.now();
   const expiresAt = new Date(now + SESSION_DAYS * 86_400_000).toISOString();
   await store.addSession({ tokenHash: sha256(token), userId: user.id, createdAt: new Date(now).toISOString(), expiresAt });
-  return { token, expiresAt, user: publicUser(user) };
+  return { token, expiresAt, user: publicUser(user), ...(citizenNeedsName(user) ? { needsName: true as const } : {}) };
 }
+
+/** Citizens must give a name after the phone code (number → code → name → in). */
+export const citizenNeedsName = (user: StoredUser | null | undefined) => !!user && user.role === 'citizen' && user.displayName.trim().length < 2;
 
 export async function revokeToken(token: string) {
   await store.deleteSession(sha256(token));

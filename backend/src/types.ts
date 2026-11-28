@@ -188,6 +188,8 @@ export interface AuthResponse {
   token: string; // send as `Authorization: Bearer <token>`
   expiresAt: string;
   user: User;
+  /** New citizen: ask for the name next and send it with PATCH /api/auth/me { displayName }. */
+  needsName?: true;
 }
 
 // ---- Push notifications (Expo). Additive, see contract "Push notifications".
