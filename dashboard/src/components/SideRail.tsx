@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Activity, Bell, CircleCheck, Inbox, Keyboard, LayoutList, LogOut, MapPinned, SlidersHorizontal, Undo2, UserMinus, UserRound, Wrench } from 'lucide-react';
 import { API_URL, type Connection } from '../api/client';
-import type { Stats } from '../types/contract';
+import { ROLE_TR, type Stats } from '../types/contract';
 import { initials, type Session } from '../auth/session';
 import type { Notification, NotificationKind } from '../types/proposed';
 import { DEPARTMENT_LABELS, RETURN_REASON_LABELS } from '../lib/departments';
@@ -140,7 +140,7 @@ export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, o
                 <span className="block truncate font-semibold">{session.name}</span>
                 <span className="block truncate text-[12px] text-ink-3">{session.email}</span>
                 <span className="mt-1 inline-block rounded-full bg-hover px-2 py-px text-[11px] font-medium text-ink-2">
-                  {admin ? 'Koordinatör · tüm birimler' : 'Birim hesabı'}
+                  {session.backendRole ? `${ROLE_TR[session.backendRole]} · sunucu hesabı` : admin ? 'Koordinatör · tüm birimler' : 'Birim hesabı'}
                 </span>
               </span>
             </div>

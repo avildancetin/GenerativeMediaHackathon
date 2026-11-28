@@ -43,6 +43,7 @@ export const exampleIssue: Issue = {
   priorityScore: 78,
   priorityBreakdown: { severity: 37.5, reports: 21.1, category: 15, age: 4.2 },
   title: 'Pothole',
+  statusHistory: [{ from: null, to: 'open', at: '2026-11-24T09:12:00.000Z', by: null }],
   description: 'Large pothole in the right lane of a two-lane street.',
   coverPhotoUrl: 'https://v3b.fal.media/files/example/pothole-first.jpg',
   reportIds: ['rep_01', 'rep_02', 'rep_03', 'rep_04', 'rep_05', 'rep_06', 'rep_7f3a91c2d0'],

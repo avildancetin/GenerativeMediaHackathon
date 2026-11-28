@@ -20,7 +20,10 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+
+    /* The API contract (shared/AGENTS.md) */
+    "paths": { "@shared": ["../shared/src/index.ts"] }
   },
   "include": ["src"]
 }

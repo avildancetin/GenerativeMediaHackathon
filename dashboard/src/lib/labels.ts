@@ -1,19 +1,10 @@
-import type { CategoryId, IssueStatus, PriorityBreakdown, RejectReason, ReportVerdict, Severity } from '../types/contract';
+import { CATEGORIES, type CategoryId, type IssueStatus, type PriorityBreakdown, type RejectReason, type ReportVerdict, type Severity } from '../types/contract';
 import type { DismissReason } from '../types/proposed';
 
 // All user-facing strings are Turkish. Contract ids stay English.
 
-export const CATEGORY_LABELS: Record<CategoryId, string> = {
-  pothole: 'Çukur',
-  sidewalk: 'Bozuk kaldırım',
-  drainage: 'Drenaj / su birikintisi',
-  streetlight: 'Arızalı sokak lambası',
-  road_sign: 'Hasarlı trafik levhası',
-  fallen_tree: 'Devrilmiş ağaç',
-  garbage: 'Kaçak döküm / çöp',
-  graffiti: 'Grafiti',
-  other: 'Diğer',
-};
+/** Turkish category names from the shared contract, so the app, panel and backend agree. */
+export const CATEGORY_LABELS = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.tr])) as Record<CategoryId, string>;
 
 export const CATEGORY_CODES: Record<CategoryId, string> = {
   pothole: 'ÇK',
@@ -23,7 +14,7 @@ export const CATEGORY_CODES: Record<CategoryId, string> = {
   road_sign: 'LV',
   fallen_tree: 'AĞ',
   garbage: 'ÇP',
-  graffiti: 'GR',
+  public_property: 'KM',
   other: 'DĞ',
 };
 

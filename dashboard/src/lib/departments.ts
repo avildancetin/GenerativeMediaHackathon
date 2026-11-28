@@ -31,7 +31,7 @@ const CATEGORY_DEPARTMENT: Record<CategoryId, DepartmentId | null> = {
   road_sign: 'trafik',
   fallen_tree: 'park_bahce',
   garbage: 'temizlik',
-  graffiti: 'temizlik',
+  public_property: 'fen_isleri',
   other: null,
 };
 

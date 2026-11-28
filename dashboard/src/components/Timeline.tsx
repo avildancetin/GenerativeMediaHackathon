@@ -1,4 +1,4 @@
-import type { Issue, Report } from '../types/contract';
+import type { Issue, Report, StatusChange } from '../types/contract';
 import type { IssueEvent } from '../types/proposed';
 import { CATEGORY_LABELS, DISMISS_REASON_LABELS } from '../lib/labels';
 import { DEPARTMENT_LABELS, RETURN_REASON_LABELS } from '../lib/departments';
@@ -54,6 +54,22 @@ function eventItem(e: IssueEvent): Item {
   }
 }
 
+/** Contract status history (real API), used when the proposed event history is not available. */
+function statusItem(change: StatusChange): Item | null {
+  if (change.from === null) return null; // creation: already shown as "İhbar alındı"
+  const by = change.by?.displayName ?? 'Sistem';
+  switch (change.to) {
+    case 'in_progress':
+      return { at: change.at, title: 'Çalışma başlatıldı', detail: by, tone: TONE.assigned };
+    case 'resolved':
+      return { at: change.at, title: 'Çözüldü olarak işaretlendi', detail: by, tone: TONE.resolved };
+    case 'dismissed':
+      return { at: change.at, title: 'Geçersiz sayıldı', detail: by, tone: TONE.neutral };
+    case 'open':
+      return { at: change.at, title: 'Yeniden açıldı', detail: by, tone: TONE.neutral };
+  }
+}
+
 /** Report arrivals plus staff and department actions, oldest first. Consecutive merges collapse. */
 function buildItems(issue: Issue, reports: Report[], history: IssueEvent[]): Item[] {
   const sortedReports = [...reports].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
@@ -68,7 +84,11 @@ function buildItems(issue: Issue, reports: Report[], history: IssueEvent[]): Ite
           }
         : { at: r.createdAt, title: '', tone: TONE.merged, merged: true },
     ),
-    ...history.map(eventItem),
+    // The proposed event history already covers every status change (with departments and notes);
+    // against the real API only the contract's statusHistory exists.
+    ...(history.length
+      ? history.map(eventItem)
+      : (issue.statusHistory ?? []).map(statusItem).filter((x): x is Item => x !== null)),
   ];
   if (!sortedReports.length) raw.push({ at: issue.createdAt, title: 'İhbar alındı', tone: TONE.report });
   raw.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
