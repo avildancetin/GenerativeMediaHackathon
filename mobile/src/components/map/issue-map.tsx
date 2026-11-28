@@ -8,7 +8,7 @@ import { IssueMarker } from './issue-marker';
 import type { IssueMapProps } from './types';
 
 /** Pitched camera for a light 3D read of the street, as in the reference design. */
-const CAMERA = { pitch: 45, heading: 0, zoom: 16, altitude: 1100 } as const;
+const CAMERA = { pitch: 35, heading: 0, zoom: 16, altitude: 1100 } as const;
 
 /**
  * Native map. iOS: Apple Maps "muted standard" (desaturated) with 3D buildings.
@@ -83,14 +83,14 @@ function IssuePin({ issue, selected, onPress }: { issue: Issue; selected: boolea
 
 /** Google Maps style: light grey land, white roads, no POIs or transit, quiet labels. */
 const ANDROID_LIGHT_STYLE: MapStyleElement[] = [
-  { elementType: 'geometry', stylers: [{ color: '#F1F2F4' }] },
+  { elementType: 'geometry', stylers: [{ color: '#EFEEEA' }] },
   { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
   { elementType: 'labels.text.fill', stylers: [{ color: '#7D838D' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#F1F2F4' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#EFEEEA' }] },
   { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
   { featureType: 'poi', stylers: [{ visibility: 'off' }] },
   { featureType: 'poi.park', elementType: 'geometry', stylers: [{ visibility: 'on' }, { color: '#E5E9E4' }] },
-  { featureType: 'landscape.man_made', elementType: 'geometry', stylers: [{ color: '#EAECEF' }] },
+  { featureType: 'landscape.man_made', elementType: 'geometry', stylers: [{ color: '#E7E5E0' }] },
   { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#FFFFFF' }] },
   { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#E2E5E9' }] },
   { featureType: 'road.local', elementType: 'labels', stylers: [{ visibility: 'off' }] },

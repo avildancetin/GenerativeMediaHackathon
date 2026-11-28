@@ -1,28 +1,25 @@
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from 'expo-router/ui';
 import { Pressable, StyleSheet } from 'react-native';
 
-import { Colors, Spacing } from '@/constants/theme';
+import { Colors, Space } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
 
 import { AppText } from './app-text';
 
-/**
- * Web fallback for the native tab bar. Web is only for quick previews in a browser;
- * the real targets are iOS and Android via Expo Go.
- */
+/** Browser-preview stand-in for the native tab bar. Real targets: iOS and Android. */
 export default function AppTabs() {
   return (
     <Tabs>
       <TabSlot style={{ flex: 1 }} />
       <TabList style={styles.bar}>
         <TabTrigger name="index" href="/" asChild>
+          <TabButton>{tr.tabs.home}</TabButton>
+        </TabTrigger>
+        <TabTrigger name="map" href="/map" asChild>
           <TabButton>{tr.tabs.map}</TabButton>
         </TabTrigger>
-        <TabTrigger name="report" href="/report" asChild>
-          <TabButton>{tr.tabs.report}</TabButton>
-        </TabTrigger>
-        <TabTrigger name="profile" href="/profile" asChild>
-          <TabButton>{tr.tabs.profile}</TabButton>
+        <TabTrigger name="reports" href="/reports" asChild>
+          <TabButton>{tr.tabs.reports}</TabButton>
         </TabTrigger>
       </TabList>
     </Tabs>
@@ -33,7 +30,7 @@ export default function AppTabs() {
 function TabButton({ children, isFocused, ref: _ref, ...props }: TabTriggerSlotProps) {
   return (
     <Pressable {...props} style={styles.button}>
-      <AppText variant="bodyStrong" color={isFocused ? Colors.ink : Colors.textMuted}>
+      <AppText variant="label" color={isFocused ? Colors.ink : Colors.faint}>
         {children}
       </AppText>
     </Pressable>
@@ -44,10 +41,10 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.ground,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: Colors.hairline,
-    paddingVertical: Spacing.md,
+    paddingVertical: Space[1.5],
   },
-  button: { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.xs },
+  button: { paddingHorizontal: Space[2], paddingVertical: Space[0.5] },
 });

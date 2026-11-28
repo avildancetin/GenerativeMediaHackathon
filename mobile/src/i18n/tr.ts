@@ -1,57 +1,127 @@
 /**
- * All user-facing text lives here (UI language: Turkish).
- * Screens never hard-code strings; enum values from the API map to labels below,
- * so the app does not depend on the backend's wording.
+ * All user-facing text (Turkish). Screens never hard-code strings. Write uppercase text directly:
+ * never call toUpperCase()/toLowerCase() on Turkish text (i/İ, ı/I).
  */
 import type { CategoryId, IssueStatus, RejectReason, ReportVerdict, Severity } from '@/api/types';
 
 export const tr = {
   appName: 'CivicLens',
 
-  tabs: {
-    map: 'Harita',
-    report: 'Bildir',
-    profile: 'Profil',
+  tabs: { home: 'Ana sayfa', map: 'Harita', reports: 'Bildirimlerim' },
+
+  home: {
+    fallbackPlace: 'Mahallen',
+    openCount: (n: number) => `${n} açık sorun`,
+    points: (n: number) => `${n} puan`,
+    heroTitle: 'Bir sorun mu gördün?',
+    heroBody: 'Fotoğrafını çek, konumu onayla. Gerisini biz hallederiz.',
+    heroAction: 'Fotoğraf çek',
+    nearby: 'Yakınında',
+    seeMap: 'Haritada gör',
+    mine: 'Son bildirimlerin',
+    seeAll: 'Tümü',
   },
 
-  screens: {
-    map: {
-      title: 'Açık sorunlar',
-      filterAll: 'Tümü',
-      tiers: { high: 'Yüksek', medium: 'Orta', low: 'Düşük' },
-      loading: 'Sorunlar yükleniyor…',
-      empty: 'Bu filtrede açık sorun yok.',
-      error: 'Sorunlar yüklenemedi.',
-      locate: 'Konumuma git',
-      openDetail: 'Sorun detayını aç',
-      filterA11y: (label: string, n: number) => `${label}: ${n} sorun`,
+  map: {
+    filters: { all: 'Tümü', high: 'Ciddi', medium: 'Orta', low: 'Hafif' },
+    report: 'Sorun bildir',
+    locate: 'Konumuma git',
+    open: 'Detaylar',
+    empty: 'Bu filtrede açık sorun yok.',
+  },
+
+  report: {
+    title: 'Yeni bildirim',
+    close: 'Kapat',
+    photoStep: 'Fotoğraf',
+    photoHint: 'Sorunu kadrajın ortasına al. Gün ışığında daha iyi sonuç verir.',
+    takePhoto: 'Fotoğraf çek',
+    fromGallery: 'Galeriden seç',
+    change: 'Değiştir',
+    locationStep: 'Konum',
+    locating: 'Konum alınıyor…',
+    locationDenied: 'Konum izni olmadan bildirimin yeri belirlenemez.',
+    allowLocation: 'İzin ver',
+    accuracy: (m: number) => `±${Math.round(m)} m doğruluk`,
+    noteStep: 'Not',
+    optional: 'isteğe bağlı',
+    notePlaceholder: 'Örn. otobüs durağının hemen önünde',
+    send: 'Gönder',
+    cameraDenied: 'Kamera izni verilmedi. Galeriden bir fotoğraf seçebilirsin.',
+  },
+
+  analyzing: {
+    title: 'İnceleniyor',
+    body: 'Fotoğrafın yapay zekâ ile kontrol ediliyor. Birkaç saniye sürer.',
+    stages: ['Fotoğraf yükleniyor', 'Sorun tanımlanıyor', 'Yakındaki bildirimler kontrol ediliyor', 'Öncelik belirleniyor'],
+    failed: 'Bildirim gönderilemedi. Bağlantını kontrol edip tekrar dene.',
+    retry: 'Tekrar dene',
+    back: 'Geri dön',
+  },
+
+  result: {
+    accepted: { title: 'Bildirimin alındı', body: 'Belediyenin iş listesine eklendi. Durumu buradan takip edebilirsin.' },
+    merged: {
+      title: 'Komşuların da görmüş',
+      body: (others: number) =>
+        others === 1
+          ? 'Bu sorunu senden önce 1 kişi bildirdi. Bildirimin önceliğini yükseltti.'
+          : `Bu sorunu senden önce ${others} kişi bildirdi. Bildirimin önceliğini yükseltti.`,
     },
-    report: {
-      title: 'Sorun bildir',
-      subtitle: 'Fotoğrafını çekin, konumu doğrulayın, gönderin. Sonucu birkaç saniyede görürsünüz.',
-    },
-    profile: {
-      title: 'Katkılarım',
-      subtitle: 'Bildirimleriniz, durumları ve kazandığınız puanlar.',
-    },
-    issue: {
-      title: 'Sorun detayı',
-    },
-    result: {
-      title: 'Bildirim sonucu',
-    },
+    rejected: { title: 'Bu fotoğrafı kullanamadık' },
+    category: 'Sorun',
+    severity: 'Şiddet',
+    tracking: 'Takip no',
+    analysis: 'Analiz',
+    analysisValue: (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} sn`,
+    pointsLabel: 'Puan',
+    points: (n: number) => `+${n} puan`,
+    follow: 'Takip et',
+    done: 'Tamam',
+    retake: 'Tekrar çek',
+    cancel: 'Vazgeç',
+  },
+
+  issue: {
+    title: 'Sorun',
+    reports: 'Bildiren',
+    reportsValue: (n: number) => `${n} kişi`,
+    firstSeen: 'İlk bildirim',
+    priority: 'Öncelik',
+    priorityValue: (n: number) => `${n} / 100`,
+    distance: 'Uzaklık',
+    timeline: 'Durum',
+    steps: ['Bildirildi', 'İnceleniyor', 'Ekip yönlendirildi', 'Çözüldü'],
+    dismissed: 'Belediye bu bildirimi kapattı.',
+    aiNote: 'Yapay zekâ değerlendirmesi',
+    confidence: (n: number) => `%${Math.round(n * 100)} güven`,
+    fixPreview: 'Onarılmış hali',
+    fixPreviewNote: 'Yapay zekâ önizlemesi, gerçek fotoğraf değildir.',
+    seenToo: 'Ben de gördüm',
+  },
+
+  reports: {
+    title: 'Bildirimlerin',
+    summary: (points: number, badges: number) => `${points} puan · ${badges} rozet`,
+    filters: { all: 'Tümü', open: 'Açık', resolved: 'Çözülen' },
+    emptyTitle: 'Henüz bildirimin yok',
+    emptyBody: 'Sokakta bir sorun gördüğünde fotoğrafını çek. Belediyeye iletilir, sen de takip edersin.',
+    emptyAction: 'İlk bildirimini yap',
+    emptyFilter: 'Bu filtrede bildirimin yok.',
+    rejected: 'Kabul edilmedi',
+    badges: 'Rozetler',
   },
 
   categories: {
     pothole: 'Çukur',
     sidewalk: 'Bozuk kaldırım',
-    drainage: 'Tıkalı rögar / su birikintisi',
+    drainage: 'Tıkalı rögar',
     streetlight: 'Arızalı sokak lambası',
-    road_sign: 'Hasarlı / eksik tabela',
-    fallen_tree: 'Devrilmiş ağaç / dal',
-    garbage: 'Kaçak döküm / taşan çöp',
-    graffiti: 'Grafiti / vandalizm',
-    other: 'Diğer altyapı sorunu',
+    road_sign: 'Hasarlı tabela',
+    fallen_tree: 'Devrilmiş ağaç',
+    garbage: 'Taşan çöp',
+    graffiti: 'Grafiti',
+    other: 'Diğer sorun',
   } satisfies Record<CategoryId, string>,
 
   severity: {
@@ -61,6 +131,7 @@ export const tr = {
     4: 'Ciddi',
     5: 'Tehlikeli',
   } satisfies Record<Severity, string>,
+  severityA11y: (s: number) => `Şiddet ${s} / 5`,
 
   status: {
     open: 'Açık',
@@ -70,45 +141,25 @@ export const tr = {
   } satisfies Record<IssueStatus, string>,
 
   verdict: {
-    accepted: 'Bildiriminiz alındı',
-    merged: 'Mevcut bir bildirime eklendi',
-    rejected: 'Bildirim kabul edilmedi',
+    accepted: 'Bildirimin alındı',
+    merged: 'Mevcut bildirime eklendi',
+    rejected: 'Kabul edilmedi',
   } satisfies Record<ReportVerdict, string>,
 
   rejectReason: {
-    not_infrastructure: 'Fotoğrafta bir altyapı sorunu göremedik. Sorunu kadrajın ortasına alarak tekrar deneyin.',
-    blurry: 'Fotoğraf bulanık ya da karanlık. Biraz yaklaşıp gün ışığında tekrar çekin.',
+    not_infrastructure: 'Fotoğrafta bir altyapı sorunu göremedik. Sorunu kadrajın ortasına alarak tekrar dene.',
+    blurry: 'Fotoğraf bulanık ya da karanlık çıktı. Biraz yaklaşıp gün ışığında tekrar çek.',
     unsafe_content: 'Bu fotoğraf bildirim için uygun değil.',
-    not_a_real_photo: 'Ekran görüntüsü veya çizim kabul edilmiyor. Sorunun yerinde çekilmiş bir fotoğrafını gönderin.',
-    low_confidence: 'Fotoğraftan emin olamadık. Farklı bir açıdan tekrar deneyin.',
+    not_a_real_photo: 'Ekran görüntüsü veya çizim kabul edilmiyor. Sorunun yerinde çekilmiş bir fotoğrafını gönder.',
+    low_confidence: 'Fotoğraftan emin olamadık. Farklı bir açıdan tekrar dene.',
   } satisfies Record<RejectReason, string>,
-
-  pipelineStages: {
-    upload: 'Fotoğraf yükleniyor',
-    analyze: 'Fotoğraf inceleniyor',
-    dedupe: 'Yakındaki bildirimlerle karşılaştırılıyor',
-    priority: 'Öncelik hesaplanıyor',
-  },
 
   common: {
     loading: 'Yükleniyor…',
     retry: 'Tekrar dene',
     back: 'Geri',
-    points: (n: number) => `${n} puan`,
+    errorGeneric: 'Bir sorun oluştu. Bağlantını kontrol edip tekrar dene.',
     reports: (n: number) => `${n} bildirim`,
-    errorGeneric: 'Bir sorun oluştu. Bağlantınızı kontrol edip tekrar deneyin.',
-    severityOf: (n: number) => `Şiddet ${n}/5`,
-    priorityOf: (n: number) => `Öncelik ${n}/100`,
-  },
-
-  dev: {
-    title: 'GELİŞTİRİCİ DURUMU',
-    modeMock: 'Örnek veri (mock) modu: backend gerekmiyor',
-    modeHttp: (url: string) => `Backend: ${url}`,
-    openIssues: (n: number) => `${n} açık sorun yüklendi`,
-    reporterId: (id: string) => `Cihaz kimliği: ${id}`,
-    openSampleIssue: 'Örnek sorun detayını aç',
-    previewResult: 'Sonuç ekranını önizle',
   },
 } as const;
 

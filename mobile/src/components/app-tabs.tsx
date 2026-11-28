@@ -1,30 +1,34 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
-import { Colors } from '@/constants/theme';
+import { Colors, Fonts } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
 
-/** Bottom tabs. Icons: SF Symbols on iOS (`sf`), Material Symbols on Android (`md`). */
+/**
+ * Three sections. Reporting is an action, not a section (HIG / Material), so it lives in the
+ * yellow buttons on Home and Map rather than in the tab bar.
+ */
 export default function AppTabs() {
   return (
     <NativeTabs
-      backgroundColor={Colors.surface}
+      backgroundColor={Colors.ground}
       tintColor={Colors.ink}
-      iconColor={{ default: Colors.textMuted, selected: Colors.ink }}
-      indicatorColor={Colors.surfaceMuted}
-      labelStyle={{ default: { color: Colors.textMuted }, selected: { color: Colors.ink } }}>
+      iconColor={{ default: Colors.faint, selected: Colors.ink }}
+      indicatorColor={Colors.signal}
+      labelStyle={{
+        default: { color: Colors.faint, fontFamily: Fonts.medium },
+        selected: { color: Colors.ink, fontFamily: Fonts.semibold },
+      }}>
       <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Label>{tr.tabs.home}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="map">
         <NativeTabs.Trigger.Label>{tr.tabs.map}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'map', selected: 'map.fill' }} md="map" />
       </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="report">
-        <NativeTabs.Trigger.Label>{tr.tabs.report}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'camera', selected: 'camera.fill' }} md="photo_camera" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Label>{tr.tabs.profile}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="account_circle" />
+      <NativeTabs.Trigger name="reports">
+        <NativeTabs.Trigger.Label>{tr.tabs.reports}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'list.bullet.rectangle', selected: 'list.bullet.rectangle.fill' }} md="receipt_long" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );

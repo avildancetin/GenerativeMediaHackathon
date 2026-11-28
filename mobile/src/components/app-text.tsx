@@ -1,19 +1,14 @@
 import { Text, type TextProps } from 'react-native';
 
-import { Colors, Typography, type TypographyVariant } from '@/constants/theme';
+import { Colors, Type, type TypeVariant } from '@/constants/theme';
 
 type Props = TextProps & {
-  variant?: TypographyVariant;
+  variant?: TypeVariant;
   color?: string;
   muted?: boolean;
 };
 
-/** The only text component screens should use, so typography stays consistent. */
+/** The only text component screens use, so the type scale stays consistent. */
 export function AppText({ variant = 'body', color, muted, style, ...rest }: Props) {
-  return (
-    <Text
-      style={[Typography[variant], { color: color ?? (muted ? Colors.textMuted : Colors.ink) }, style]}
-      {...rest}
-    />
-  );
+  return <Text style={[Type[variant], { color: color ?? (muted ? Colors.muted : Colors.ink) }, style]} {...rest} />;
 }

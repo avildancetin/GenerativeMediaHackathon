@@ -1,211 +1,137 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FlatList,
-  Platform,
-  Pressable,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCallback, useMemo } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { api, type Issue } from '@/api';
+import { api } from '@/api';
 import { AppText } from '@/components/app-text';
-import { Icon } from '@/components/icon';
-import { IssueCard } from '@/components/map/issue-card';
-import { IssueMap } from '@/components/map/issue-map';
-import { MapHeader, type TierFilter } from '@/components/map/map-header';
-import type { IssueMapHandle } from '@/components/map/types';
-import { Colors, Elevation, Radius, Spacing, TabBarOverlap, severityTier } from '@/constants/theme';
+import { IssueRow } from '@/components/issue-row';
+import { PillButton } from '@/components/pill-button';
+import { Section } from '@/components/section';
+import { SeverityDashes } from '@/components/severity-dashes';
+import { StatusLabel } from '@/components/status-label';
+import { Colors, Gutter, Radius, Space } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
+import { useMyReports } from '@/hooks/use-my-reports';
+import { usePlaceName } from '@/hooks/use-place-name';
 import { useUserLocation } from '@/hooks/use-user-location';
-import { tr } from '@/i18n/tr';
+import { categoryLabel, tr } from '@/i18n/tr';
+import { distanceMeters, formatAge, formatDistance } from '@/lib/format';
 
-const CARD_GAP = Spacing.md;
+/** Ana sayfa: where am I, the one big report action, what is broken nearby, how my reports are doing. */
+export default function HomeScreen() {
+  const { location } = useUserLocation();
+  const place = usePlaceName(location);
+  const issues = useAsync(() => api.getIssues({ status: 'open' }));
+  const mine = useMyReports();
 
-/** Harita: open issues as a public map, with a swipeable card per issue. */
-export default function MapScreen() {
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const mapRef = useRef<IssueMapHandle>(null);
-  const listRef = useRef<FlatList<Issue>>(null);
-
-  const { location, refresh: refreshLocation } = useUserLocation();
-  const { data, error, loading, reload } = useAsync(() => api.getIssues({ status: 'open' }));
-
-  // Reload when coming back to the tab (e.g. after sending a report); skip the first focus.
-  const focusedOnce = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      if (focusedOnce.current) void reload();
-      focusedOnce.current = true;
-    }, [reload]),
+      void issues.reload();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
   );
 
-  const [filter, setFilter] = useState<TierFilter>('all');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const nearby = useMemo(() => {
+    const list = issues.data ?? [];
+    if (!location) return list.slice(0, 4);
+    return [...list].sort((a, b) => distanceMeters(location, a.location) - distanceMeters(location, b.location)).slice(0, 4);
+  }, [issues.data, location]);
 
-  const issues = data ?? [];
-  const counts = useMemo(() => {
-    const c: Record<TierFilter, number> = { all: issues.length, high: 0, medium: 0, low: 0 };
-    for (const i of issues) c[severityTier(i.severity)] += 1;
-    return c;
-  }, [issues]);
-  const visible = useMemo(
-    () => (filter === 'all' ? issues : issues.filter((i) => severityTier(i.severity) === filter)),
-    [issues, filter],
-  );
-  const selected = visible.find((i) => i.id === selectedId) ?? visible[0] ?? null;
-
-  // Measured heights of the floating UI, so the camera centres in the uncovered part of the map.
-  const [headerH, setHeaderH] = useState(112);
-  const [bottomH, setBottomH] = useState(200);
-  const top = insets.top + Spacing.sm;
-  const bottom = Platform.select({ ios: insets.bottom + TabBarOverlap, android: TabBarOverlap, default: 0 }) + Spacing.md;
-
-  const cardWidth = width - Spacing.lg * 2 - 24; // leaves the next card peeking in
-  const snap = cardWidth + CARD_GAP;
-
-  // One place keeps map and cards in sync with the selection.
-  useEffect(() => {
-    if (!selected) return;
-    mapRef.current?.focus(selected.location);
-    const index = visible.indexOf(selected);
-    if (index >= 0) listRef.current?.scrollToOffset({ offset: index * snap, animated: true });
-  }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const onFilter = (f: TierFilter) => {
-    setFilter(f);
-    setSelectedId(null); // falls back to the top-priority issue of the new filter
-  };
-
-  const onCardsSettled = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const index = Math.round(e.nativeEvent.contentOffset.x / snap);
-    const issue = visible[Math.min(Math.max(index, 0), visible.length - 1)];
-    if (issue && issue.id !== selected?.id) setSelectedId(issue.id);
-  };
-
-  const onLocate = async () => {
-    const point = location ?? (await refreshLocation());
-    if (point) mapRef.current?.focus(point);
-  };
-
-  const openIssue = (id: string) => router.push({ pathname: '/issue/[id]', params: { id } });
+  const openCount = issues.data?.length ?? 0;
+  const points = mine.data?.profile.points ?? 0;
+  const recent = mine.data?.items.slice(0, 2) ?? [];
 
   return (
-    <View style={styles.root}>
-      <IssueMap
-        ref={mapRef}
-        issues={visible}
-        selectedId={selected?.id ?? null}
-        onSelect={setSelectedId}
-        insets={{ top: top + headerH, bottom: bottom + bottomH }}
-      />
-
-      <View
-        style={[styles.header, { top }]}
-        pointerEvents="box-none"
-        onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)}>
-        <MapHeader counts={counts} filter={filter} onFilter={onFilter} />
-      </View>
-
-      <View
-        style={[styles.bottom, { bottom }]}
-        pointerEvents="box-none"
-        onLayout={(e) => setBottomH(e.nativeEvent.layout.height)}>
-        <View style={styles.controls} pointerEvents="box-none">
+    <SafeAreaView style={styles.root} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="never">
+        <View style={styles.header}>
+          <View style={styles.headerText}>
+            <AppText variant="display" numberOfLines={1} adjustsFontSizeToFit>
+              {place?.primary ?? tr.home.fallbackPlace}
+            </AppText>
+            <AppText variant="sub" muted>
+              {[place?.secondary, issues.data ? tr.home.openCount(openCount) : null].filter(Boolean).join(' · ')}
+            </AppText>
+          </View>
           <Pressable
-            onPress={onLocate}
+            onPress={() => router.navigate('/reports')}
             accessibilityRole="button"
-            accessibilityLabel={tr.screens.map.locate}
-            style={({ pressed }) => [styles.roundButton, Elevation.floating, pressed && styles.roundPressed]}>
-            <Icon name="locate" size={18} />
+            style={({ pressed }) => [styles.points, pressed && styles.pressed]}>
+            <AppText variant="label">{tr.home.points(points)}</AppText>
           </Pressable>
         </View>
 
-        {loading && !data ? (
-          <Notice text={tr.screens.map.loading} />
-        ) : error ? (
-          <Notice text={tr.screens.map.error} actionLabel={tr.common.retry} onAction={reload} />
-        ) : visible.length === 0 ? (
-          <Notice text={tr.screens.map.empty} />
-        ) : (
-          <FlatList
-            ref={listRef}
-            data={visible}
-            keyExtractor={(i) => i.id}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={snap}
-            decelerationRate="fast"
-            contentContainerStyle={styles.cards}
-            ItemSeparatorComponent={CardGap}
-            onMomentumScrollEnd={onCardsSettled}
-            getItemLayout={(_, index) => ({ length: snap, offset: snap * index, index })}
-            renderItem={({ item }) => (
-              <IssueCard
-                issue={item}
-                width={cardWidth}
-                userLocation={location}
-                onPress={() => setSelectedId(item.id)}
-                onOpen={() => openIssue(item.id)}
+        <View style={styles.hero}>
+          <AppText variant="title" color={Colors.onSignal}>
+            {tr.home.heroTitle}
+          </AppText>
+          <AppText variant="body" color={Colors.onSignal} style={styles.heroBody}>
+            {tr.home.heroBody}
+          </AppText>
+          <PillButton label={tr.home.heroAction} icon="camera" variant="ink" onPress={() => router.push('/report')} style={styles.heroAction} />
+        </View>
+
+        <Section title={tr.home.nearby} action={tr.home.seeMap} onAction={() => router.navigate('/map')}>
+          {nearby.map((issue, i) => (
+            <IssueRow
+              key={issue.id}
+              category={issue.category}
+              photoUrl={issue.coverPhotoUrl || undefined}
+              title={categoryLabel(issue.category)}
+              meta={[
+                location ? formatDistance(distanceMeters(location, issue.location)) : null,
+                tr.common.reports(issue.reportCount),
+                formatAge(issue.createdAt),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              trailing={<SeverityDashes severity={issue.severity} />}
+              divider={i < nearby.length - 1}
+              onPress={() => router.push({ pathname: '/issue/[id]', params: { id: issue.id } })}
+            />
+          ))}
+          {issues.loading && !issues.data ? <AppText muted>{tr.common.loading}</AppText> : null}
+          {issues.error ? <AppText muted>{tr.common.errorGeneric}</AppText> : null}
+        </Section>
+
+        {recent.length > 0 ? (
+          <Section title={tr.home.mine} action={tr.home.seeAll} onAction={() => router.navigate('/reports')}>
+            {recent.map(({ report, issue }, i) => (
+              <IssueRow
+                key={report.id}
+                category={report.analysis.category}
+                photoUrl={report.photoUrl}
+                title={categoryLabel(issue?.category ?? report.analysis.category)}
+                meta={formatAge(report.createdAt)}
+                trailing={<StatusLabel status={issue ? issue.status : 'rejected'} />}
+                divider={i < recent.length - 1}
+                onPress={issue ? () => router.push({ pathname: '/issue/[id]', params: { id: issue.id } }) : undefined}
               />
-            )}
-          />
-        )}
-      </View>
-    </View>
-  );
-}
-
-function CardGap() {
-  return <View style={{ width: CARD_GAP }} />;
-}
-
-function Notice({ text, actionLabel, onAction }: { text: string; actionLabel?: string; onAction?: () => void }) {
-  return (
-    <View style={[styles.notice, Elevation.floating]}>
-      <AppText variant="small" muted style={styles.noticeText}>
-        {text}
-      </AppText>
-      {actionLabel && onAction ? (
-        <Pressable onPress={onAction} accessibilityRole="button" style={styles.noticeAction}>
-          <Icon name="retry" size={14} />
-          <AppText variant="smallStrong">{actionLabel}</AppText>
-        </Pressable>
-      ) : null}
-    </View>
+            ))}
+          </Section>
+        ) : null}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.surfaceMuted },
-  header: { position: 'absolute', left: Spacing.lg, right: Spacing.lg },
-  bottom: { position: 'absolute', left: 0, right: 0, gap: Spacing.md },
-  controls: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: Spacing.lg },
-  roundButton: {
-    width: 44,
-    height: 44,
+  root: { flex: 1, backgroundColor: Colors.ground },
+  content: { paddingHorizontal: Gutter, paddingTop: Space[2], paddingBottom: Space[6] * 2, gap: Space[5] },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: Space[2] },
+  headerText: { flex: 1, gap: Space[0.5] },
+  points: {
+    minHeight: 44,
+    paddingHorizontal: Space[2],
     borderRadius: Radius.pill,
     backgroundColor: Colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: Space[0.5],
   },
-  roundPressed: { backgroundColor: Colors.surfaceMuted },
-  cards: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xs },
-  notice: {
-    marginHorizontal: Spacing.lg,
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md + 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  noticeText: { flex: 1 },
-  noticeAction: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  pressed: { opacity: 0.6 },
+  hero: { backgroundColor: Colors.signal, borderRadius: Radius.hero, padding: Space[3], paddingTop: Space[4] },
+  heroBody: { marginTop: Space[1], opacity: 0.8, maxWidth: 300 },
+  heroAction: { alignSelf: 'flex-start', marginTop: Space[3] },
 });

@@ -50,6 +50,6 @@ export function IssueMap({ ref, issues, selectedId, onSelect, insets }: IssueMap
 }
 
 const styles = StyleSheet.create({
-  surface: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: Colors.surfaceMuted },
+  surface: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: Colors.sunken },
   pin: { position: 'absolute', transform: [{ translateX: '-50%' }, { translateY: '-50%' }] },
 });

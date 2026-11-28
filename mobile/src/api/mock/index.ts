@@ -31,6 +31,14 @@ import { computePriority } from './priority';
 
 const DEDUPE_RADIUS_M = 40;
 
+const RATIONALES: Record<Severity, string> = {
+  1: 'Görünümü etkiliyor, güvenlik riski yok.',
+  2: 'Küçük bir sorun, insanlar ve araçlar için risk düşük.',
+  3: 'Gelip geçenlerin konforunu belirgin şekilde etkiliyor.',
+  4: 'Araçlara zarar verebilir ya da yayaların düşmesine yol açabilir.',
+  5: 'İnsanlar ve araçlar için hemen tehlike oluşturuyor.',
+};
+
 const CATEGORY_KEYWORDS: [RegExp, CategoryId][] = [
   [/pothole|çukur|cukur|asphalt|asfalt/i, 'pothole'],
   [/sidewalk|pavement|kaldırım|kaldirim/i, 'sidewalk'],
@@ -99,7 +107,7 @@ function fakeAnalysis(forced?: { category: CategoryId; rejectReason?: RejectReas
     category,
     categoryConfidence: Number(rand(0.75, 0.97).toFixed(2)),
     severity,
-    severityRationale: `Örnek değerlendirme: ${tr.severity[severity].toLowerCase()} seviyede bir sorun.`,
+    severityRationale: RATIONALES[severity],
     description: `${categoryLabel(category)} (örnek veri).`,
   };
 }
@@ -216,9 +224,9 @@ function profile(reporterId: string): ReporterProfile {
   const accepted = mine.filter((r) => r.verdict === 'accepted').length;
   const merged = mine.filter((r) => r.verdict === 'merged').length;
   const badges: Badge[] = [];
-  if (mine.length >= 1) badges.push({ id: 'first_report', label: 'İlk bildirim', emoji: '📍', description: 'İlk bildiriminizi yaptınız.' });
-  if (accepted >= 5) badges.push({ id: 'watcher', label: 'Mahalle gözcüsü', emoji: '🔎', description: '5 yeni sorun bildirdiniz.' });
-  if (merged >= 3) badges.push({ id: 'confirmer', label: 'Teyitçi', emoji: '✅', description: '3 mevcut sorunu teyit ettiniz.' });
+  if (mine.length >= 1) badges.push({ id: 'first_report', label: 'İlk bildirim', emoji: '📍', description: 'İlk bildirimini yaptın.' });
+  if (accepted >= 5) badges.push({ id: 'watcher', label: 'Mahalle gözcüsü', emoji: '🔎', description: '5 yeni sorun bildirdin.' });
+  if (merged >= 3) badges.push({ id: 'confirmer', label: 'Teyitçi', emoji: '✅', description: '3 mevcut sorunu teyit ettin.' });
   return {
     reporterId,
     points: accepted * POINTS.accepted + merged * POINTS.merged,

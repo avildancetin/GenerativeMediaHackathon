@@ -1,34 +1,36 @@
 /**
- * Design tokens. Light theme only: the app never follows the system dark mode
- * (app.json has "userInterfaceStyle": "light").
+ * Design tokens. Light theme only (app.json "userInterfaceStyle": "light").
  *
- * Tone: an official public-service app. Neutral, slightly cool greys; one ink colour for text and
- * primary actions; colour is reserved for meaning, and only two signal colours exist (amber, red),
- * both tied to severity.
+ * World: a calm, pale street with one roadworks sign on it. Off-white ground, ink text, hairline
+ * rows. Signal yellow with black text is reserved for the one "report / send" action; black pills
+ * carry every other primary action. Severity is drawn as road-marking dashes (see SeverityDashes).
+ * Visual system notes for agents: .impeccable/surfaces/src-app.md
  */
 import { Platform } from 'react-native';
 
 import type { IssueStatus, Severity } from '@/api/types';
 
 export const Colors = {
-  background: '#F3F4F6',
-  surface: '#FFFFFF',
-  surfaceMuted: '#F1F2F4',
-  hairline: '#E4E6EA',
+  ground: '#F3F2EF', // page background
+  surface: '#FFFFFF', // raised panels, inputs, sheets
+  sunken: '#E9E8E4', // tiles, empty dashes, pressed rows
+  hairline: '#DEDCD7',
 
-  ink: '#15181D', // text + primary actions
-  inkPressed: '#2B2F36',
-  textMuted: '#5D6470', // 6.0:1 on white
-  textFaint: '#8A909A', // only for non-essential meta, ≥ 14 px
+  ink: '#141414', // text, black pills
+  inkPressed: '#2E2E2E',
+  muted: '#62605B', // secondary text, 6.1:1 on ground
+  faint: '#8C8A84', // meta only, ≥ 13 px
 
+  signal: '#FFD21F', // the report action, and nothing else
+  signalPressed: '#F2C200',
+  onSignal: '#141414',
   onInk: '#FFFFFF',
 
-  amber: '#B26B00',
-  red: '#C2372B',
-  green: '#2E7D4F', // resolved status only
+  red: '#D23A2A', // severity 4–5, rejected
+  amber: '#C97A00', // in progress
+  green: '#2F7D4E', // resolved, accepted
 } as const;
 
-/** Severity is grouped into three tiers. The tier decides the colour; the number is always shown too. */
 export type SeverityTier = 'high' | 'medium' | 'low';
 
 export function severityTier(severity: Severity): SeverityTier {
@@ -37,70 +39,61 @@ export function severityTier(severity: Severity): SeverityTier {
   return 'low';
 }
 
-export const TierColors: Record<SeverityTier, string> = {
-  high: Colors.red,
-  medium: Colors.amber,
-  low: '#9AA0A9',
-};
-
 export const StatusColors: Record<IssueStatus, string> = {
   open: Colors.ink,
   in_progress: Colors.amber,
   resolved: Colors.green,
-  dismissed: Colors.textFaint,
+  dismissed: Colors.faint,
 };
 
-export const Spacing = {
-  xxs: 2,
-  xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
-  xxl: 32,
+/** One 8 pt grid everywhere. */
+export const Space = {
+  0.5: 4,
+  1: 8,
+  1.5: 12,
+  2: 16,
+  2.5: 20,
+  3: 24,
+  4: 32,
+  5: 40,
+  6: 48,
 } as const;
 
+/** Screen side margin. */
+export const Gutter = 20;
+
 export const Radius = {
-  sm: 8,
-  md: 12,
-  lg: 18,
+  tile: 14,
+  panel: 24,
+  hero: 28,
   pill: 999,
 } as const;
 
-/**
- * Floating surfaces over the map get a soft shadow and no border (one edge treatment, not two).
- * `boxShadow` is supported natively on iOS and Android in this React Native version.
- */
-export const Elevation = {
-  floating: { boxShadow: '0 1px 2px rgba(21, 24, 29, 0.06), 0 6px 20px rgba(21, 24, 29, 0.08)' },
-  raised: { boxShadow: '0 1px 2px rgba(21, 24, 29, 0.08), 0 2px 8px rgba(21, 24, 29, 0.06)' },
-} as const;
+/** Only for things floating over the map. Everything else sits flat on the ground. */
+export const Float = { boxShadow: '0 2px 6px rgba(20, 20, 20, 0.06), 0 12px 32px rgba(20, 20, 20, 0.10)' } as const;
 
-/**
- * Public Sans: an open typeface made for government interfaces (USWDS), full Turkish support.
- * Loaded in app/_layout.tsx. Custom fonts select weight by family, so every variant names its family.
- */
+/** Urbanist: geometric, light at display sizes, full Turkish set. Loaded in app/_layout.tsx. */
 export const Fonts = {
-  regular: 'PublicSans_400Regular',
-  medium: 'PublicSans_500Medium',
-  semibold: 'PublicSans_600SemiBold',
-  bold: 'PublicSans_700Bold',
+  light: 'Urbanist_300Light',
+  regular: 'Urbanist_400Regular',
+  medium: 'Urbanist_500Medium',
+  semibold: 'Urbanist_600SemiBold',
+  bold: 'Urbanist_700Bold',
 } as const;
 
-export const Typography = {
-  title: { fontFamily: Fonts.bold, fontSize: 26, lineHeight: 32, letterSpacing: -0.3 },
-  heading: { fontFamily: Fonts.semibold, fontSize: 17, lineHeight: 22, letterSpacing: -0.1 },
-  body: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 21 },
-  bodyStrong: { fontFamily: Fonts.semibold, fontSize: 15, lineHeight: 21 },
-  small: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 19 },
-  smallStrong: { fontFamily: Fonts.medium, fontSize: 14, lineHeight: 19 },
-  caption: { fontFamily: Fonts.medium, fontSize: 12, lineHeight: 16 },
+export const Type = {
+  display: { fontFamily: Fonts.light, fontSize: 40, lineHeight: 44, letterSpacing: -1 },
+  title: { fontFamily: Fonts.light, fontSize: 30, lineHeight: 36, letterSpacing: -0.6 },
+  headline: { fontFamily: Fonts.regular, fontSize: 21, lineHeight: 26, letterSpacing: -0.3 },
+  body: { fontFamily: Fonts.regular, fontSize: 17, lineHeight: 23 },
+  bodyMedium: { fontFamily: Fonts.medium, fontSize: 17, lineHeight: 23 },
+  label: { fontFamily: Fonts.semibold, fontSize: 16, lineHeight: 20 },
+  sub: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 20 },
+  meta: { fontFamily: Fonts.medium, fontSize: 13, lineHeight: 17, letterSpacing: 0.1 },
+  figure: { fontFamily: Fonts.semibold, fontSize: 15, lineHeight: 20, letterSpacing: 0.6 },
 } as const;
 
-export type TypographyVariant = keyof typeof Typography;
+export type TypeVariant = keyof typeof Type;
 
-/**
- * Space the bottom tab bar takes over full-bleed screens (the map draws under it).
- * Values are estimates for the native tab bar; adjust after checking on both phones.
- */
+/** Height the native tab bar covers on full-bleed screens (map). Tune on device. */
 export const TabBarOverlap = Platform.select({ ios: 56, android: 80, default: 64 });
