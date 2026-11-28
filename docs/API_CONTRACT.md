@@ -22,7 +22,7 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | GET    | `/api/stats`                 | dashboard        | –                                | `Stats`                |
 | GET    | `/api/reporters/:reporterId` | mobile           | –                                | `ReporterProfile`      |
 | POST   | `/api/auth/phone/start`      | mobile           | `{ phone }` (E.164, e.g. `+905321234567`; `0532…` also accepted) | `PhoneStartResponse`; 400 bad number, 429 asked again too soon |
-| POST   | `/api/auth/phone/verify`     | mobile           | `{ phone, code, displayName? }`  | `AuthResponse`; creates the citizen on first login. 401 wrong/expired code, 429 too many tries |
+| POST   | `/api/auth/phone/verify`     | mobile           | `{ phone, code }`                | `AuthResponse` (`needsName: true` for a new citizen); creates the citizen on first login. 401 wrong/expired code, 429 too many tries |
 | POST   | `/api/auth/login`            | dashboard        | `{ email, password }` (**staff and admins only**) | `AuthResponse`; 401 wrong credentials, 429 after 10 failures |
 | POST   | `/api/auth/logout`           | mobile, dashboard| – (bearer token)                 | `{ ok: true }`, revokes that token only |
 | GET    | `/api/auth/me`               | mobile, dashboard| – (bearer token)                 | `{ user: User }`       |
@@ -186,7 +186,12 @@ interface User {
   createdAt: string;
 }
 
-interface AuthResponse { token: string; expiresAt: string; user: User }
+interface AuthResponse {
+  token: string;
+  expiresAt: string;
+  user: User;
+  needsName?: true;            // new citizen: ask for the name next, then PATCH /api/auth/me
+}
 
 interface PhoneStartResponse {
   ok: true;
@@ -212,9 +217,12 @@ interface Analytics {
 One account system, three roles, **two ways to log in**:
 
 - **Citizens (mobile): phone number + SMS code only.** `POST /api/auth/phone/start` sends a 6-digit
-  code; `POST /api/auth/phone/verify` checks it and returns an `AuthResponse`. The first verify creates
-  the citizen; later ones just log in. The app flow is only: number → code → in. `displayName`
-  is optional: when sent it sets/updates the name, otherwise a new citizen is called "Vatandaş". Codes are valid 5 minutes,
+  code; `POST /api/auth/phone/verify` checks it and returns an `AuthResponse`. App flow:
+  **number → code → name → in.** The first verify creates the citizen with an empty name and
+  answers `needsName: true`; the app then asks for the name and sends it with
+  `PATCH /api/auth/me { displayName }` (≥ 2 characters). The name is required: until it is set,
+  `POST /api/reports` and `POST /api/issues/:id/confirm` with that token answer `403`. Returning
+  citizens already have a name (`needsName` absent): number → code → in. Codes are valid 5 minutes,
   allow 5 wrong tries, and a new one can be requested after `resendInSec` (30 s). Citizens have no
   password and no email. Signing in is optional: anonymous device reports keep working.
 - **Staff and admins (dashboard): email + password** via `POST /api/auth/login`. They never sign

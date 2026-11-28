@@ -207,6 +207,8 @@ export interface AuthResponse {
   token: string;
   expiresAt: string;
   user: User;
+  /** New citizen: ask for the name next and send it with PATCH /api/auth/me { displayName }. */
+  needsName?: true;
 }
 
 /** POST /api/auth/phone/start (citizens). */
@@ -222,7 +224,6 @@ export interface PhoneStartResponse {
 export interface PhoneVerifyRequest {
   phone: string;
   code: string;
-  displayName?: string; // optional; a new citizen without one is called "Vatandaş"
 }
 /** POST /api/auth/login: staff and admins only. */
 export interface LoginRequest {
