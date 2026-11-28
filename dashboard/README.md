@@ -37,10 +37,12 @@ The pill in the top-right corner shows which source is active.
 | `src/api/client.ts` | `GET /api/issues`, `GET /api/issues/:id`, `PATCH /api/issues/:id`, `GET /api/stats`, `GET /api/health`, plus the fixture fallback |
 | `src/fixtures/` | Contract example (verbatim) and an in-memory fixture backend generated around it |
 | `src/hooks/useDashboard.ts` | Connection, polling, optimistic status updates, "new report" highlighting |
-| `src/components/` | Command bar (KPIs + system status popover), filters, ranked table, Leaflet map, issue drawer |
+| `src/components/` | Icon side rail (with system status and shortcut popovers), floating worklist card with status chips, filter panel, ranked table, Leaflet map, floating issue detail card |
+| `src/lib/ui.ts` | Shared class strings (card, buttons) |
+| `src/types/proposed.ts` | **Proposed, not in the contract yet:** resolution notice (staff send a photo of the repaired spot to everyone who reported a resolved issue). Works in fixture mode; with the real API the button shows "backend support pending" until `POST/GET /api/issues/:id/resolution-notice` is added to the contract and `supportsResolutionNotice` is switched on in `src/api/client.ts`. |
 
 ## Design rules
 
-"Civic brutalism": matte concrete surfaces, a sharp 1px grid, no radius or shadow, signal orange (`#E85D04`) as the single accent, IBM Plex Sans for text and JetBrains Mono for numbers and labels. The UI is in Turkish (`src/lib/labels.ts`, `src/lib/format.ts`). Severity is always colour **and** number. Every AI decision
+Map first: the light map fills the screen and every panel is a floating white card (16 px radius, soft shadow) over it. A slim icon rail on the left toggles the worklist and filters. Inter for all text with tabular numbers, black for primary actions, coloured dots for status and severity. The UI is in Turkish (`src/lib/labels.ts`, `src/lib/format.ts`). Severity is always colour **and** number. Every AI decision
 shows its confidence, and staff can override it (start work, resolve, dismiss, reopen).
 Keyboard: `J`/`K` move, `Enter` open, `Esc` close, `/` search.

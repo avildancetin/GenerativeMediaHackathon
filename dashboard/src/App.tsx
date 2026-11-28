@@ -1,19 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDashboard, useIssueDetail } from './hooks/useDashboard';
-import { Filters } from './components/Filters';
-import { IssueTable } from './components/IssueTable';
-import { IssueMap, MapLegend } from './components/IssueMap';
-import { IssueDrawer } from './components/IssueDrawer';
-import { CommandBar } from './components/CommandBar';
-import { SectionLabel } from './components/badges';
-import { applyFilters, DEFAULT_FILTERS, sortIssues, type FilterState, type Sort, type SortKey } from './lib/filters';
+import { SideRail } from './components/SideRail';
+import { FilterPanel } from './components/Filters';
+import { Worklist } from './components/Worklist';
+import { IssueMap, MapLegend, type MapInsets } from './components/IssueMap';
+import { DRAWER_WIDTH, IssueDrawer } from './components/IssueDrawer';
+import { applyFilters, DEFAULT_FILTERS, sortIssues, type FilterState, type Sort } from './lib/filters';
+import { CATEGORY_IDS } from './types/contract';
 
-const SORT_LABELS: Record<SortKey, string> = {
-  priority: 'önceliğe',
-  severity: 'öneme',
-  reports: 'ihbar sayısına',
-  age: 'bekleme süresine',
-};
+const GAP = 16;
+const LIST_WIDTH = 640;
+const FILTER_WIDTH = 272;
+
+function countActiveFilters(f: FilterState): number {
+  const statusesDefault =
+    f.statuses.size === DEFAULT_FILTERS.statuses.size && [...f.statuses].every((s) => DEFAULT_FILTERS.statuses.has(s));
+  return [f.query.trim() !== '', !statusesDefault, f.categories.size !== CATEGORY_IDS.length, f.minSeverity > 1].filter(Boolean).length;
+}
 
 export default function App() {
   const { api, connection, issues, stats, error, lastUpdated, freshIds, setStatus } = useDashboard();
@@ -22,12 +25,23 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [listOpen, setListOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const visible = useMemo(() => sortIssues(applyFilters(issues, filters), sort), [issues, filters, sort]);
   const selected = issues.find((i) => i.id === selectedId) ?? null;
   const { detail, error: detailError } = useIssueDetail(api, drawerOpen ? selectedId : null, lastUpdated);
   const criticalNotStarted = issues.filter((i) => i.status === 'open' && i.severity >= 4).length;
+  const showDrawer = drawerOpen && !!selected;
+
+  const insets: MapInsets = useMemo(
+    () => ({
+      left: GAP + (filtersOpen ? FILTER_WIDTH + GAP : 0) + (listOpen ? LIST_WIDTH + GAP : 0),
+      right: showDrawer ? DRAWER_WIDTH + GAP * 2 : 0,
+    }),
+    [filtersOpen, listOpen, showDrawer],
+  );
 
   const open = (id: string) => {
     setSelectedId(id);
@@ -43,7 +57,8 @@ export default function App() {
       }
       if (e.key === '/') {
         e.preventDefault();
-        searchRef.current?.focus();
+        setListOpen(true);
+        requestAnimationFrame(() => searchRef.current?.focus());
       } else if (e.key === 'Escape') {
         setDrawerOpen(false);
       } else if (e.key === 'Enter' && selectedId) {
@@ -60,53 +75,58 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [visible, selectedId]);
 
-  const reportTotal = visible.reduce((s, i) => s + i.reportCount, 0);
-
   return (
-    <div className="flex h-screen flex-col overflow-hidden">
-      <CommandBar stats={stats} connection={connection} error={error} lastUpdated={lastUpdated} criticalNotStarted={criticalNotStarted} />
+    <div className="flex h-screen overflow-hidden bg-canvas">
+      <SideRail
+        listOpen={listOpen}
+        filtersOpen={filtersOpen}
+        activeFilters={countActiveFilters(filters)}
+        onToggleList={() => setListOpen((o) => !o)}
+        onToggleFilters={() => setFiltersOpen((o) => !o)}
+        stats={stats}
+        connection={connection}
+        error={error}
+        lastUpdated={lastUpdated}
+      />
 
-      <div className="grid min-h-0 flex-1 grid-cols-[236px_minmax(620px,55%)_1fr]">
-        <Filters issues={issues} value={filters} onChange={setFilters} searchRef={searchRef} />
+      <main className="relative min-w-0 flex-1">
+        <IssueMap issues={visible} selectedId={selectedId} hoveredId={hoveredId} insets={insets} onSelect={open} />
 
-        <section className="flex min-h-0 min-w-0 flex-col border-r border-frame bg-panel">
-          <div className="flex h-9 shrink-0 items-center justify-between border-b border-line px-3">
-            <span className="flex items-center gap-3">
-              <SectionLabel>İş listesi</SectionLabel>
-              <span className="font-mono text-[11px] text-ink-2 tabular">
-                <b className="text-ink">{visible.length}</b> sorun · {reportTotal} ihbar · {SORT_LABELS[sort.key]} göre
-              </span>
-            </span>
-            {error && <span className="font-mono text-[11px] text-danger">{error}</span>}
-          </div>
-          <div className="min-h-0 flex-1 overflow-auto">
-            <IssueTable
-              issues={visible}
-              selectedId={selectedId}
-              freshIds={freshIds}
+        <div className="pointer-events-none absolute inset-y-4 left-4 z-[700] flex gap-4">
+          {filtersOpen && <FilterPanel issues={issues} value={filters} onChange={setFilters} onClose={() => setFiltersOpen(false)} />}
+          {listOpen && (
+            <Worklist
+              issues={issues}
+              visible={visible}
+              filters={filters}
+              onFilters={setFilters}
               sort={sort}
               onSort={setSort}
+              selectedId={selectedId}
+              freshIds={freshIds}
               onSelect={open}
               onHover={setHoveredId}
-            />
-          </div>
-        </section>
-
-        <section className="relative h-full min-h-0 w-full">
-          <IssueMap issues={visible} selectedId={selectedId} hoveredId={hoveredId} drawerOpen={drawerOpen} onSelect={open} />
-          <MapLegend />
-          {drawerOpen && selected && (
-            <IssueDrawer
-              key={selected.id}
-              issue={selected}
-              detail={detail}
-              error={detailError}
-              onClose={() => setDrawerOpen(false)}
-              onSetStatus={setStatus}
+              searchRef={searchRef}
+              criticalNotStarted={criticalNotStarted}
+              error={error}
             />
           )}
-        </section>
-      </div>
+        </div>
+
+        <MapLegend right={insets.right} />
+
+        {showDrawer && api && (
+          <IssueDrawer
+            api={api}
+            key={selected.id}
+            issue={selected}
+            detail={detail}
+            error={detailError}
+            onClose={() => setDrawerOpen(false)}
+            onSetStatus={setStatus}
+          />
+        )}
+      </main>
     </div>
   );
 }

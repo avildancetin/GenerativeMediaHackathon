@@ -1,72 +1,84 @@
 import { useEffect, useRef } from 'react';
 import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
+import { Maximize2, Minus, Plus } from 'lucide-react';
 import type { Issue } from '../types/contract';
 import { CATEGORY_LABELS, SEVERITY_COLORS, SEVERITY_LABELS } from '../lib/labels';
-import { SectionLabel } from './badges';
+import { card } from '../lib/ui';
+import { Dot } from './badges';
 
 const DEFAULT_CENTER: [number, number] = [41.0662, 29.0098]; // contract example location
-const DRAWER_WIDTH = 440;
+
+/** Horizontal space (px) covered by floating cards on each side of the full-bleed map. */
+export interface MapInsets {
+  left: number;
+  right: number;
+}
 
 function radius(i: Issue, emphasised: boolean) {
   return 5 + Math.sqrt(i.reportCount) * 2.2 + (emphasised ? 2 : 0);
 }
 
-function boundsOf(issues: Issue[]) {
-  return L.latLngBounds(issues.map((i) => [i.location.lat, i.location.lng]));
+function fitAll(map: L.Map, issues: Issue[], insets: MapInsets) {
+  if (!issues.length) return;
+  map.fitBounds(L.latLngBounds(issues.map((i) => [i.location.lat, i.location.lng])), {
+    paddingTopLeft: [insets.left + 32, 40],
+    paddingBottomRight: [insets.right + 32, 40],
+  });
 }
 
-/** Fits all pins once on first load, then pans to the selected issue (left of the drawer). */
-function Camera({ issues, selected, drawerOpen }: { issues: Issue[]; selected: Issue | null; drawerOpen: boolean }) {
+/** Fits all pins once, then keeps the selected pin centred in the area not covered by cards. */
+function Camera({ issues, selected, insets }: { issues: Issue[]; selected: Issue | null; insets: MapInsets }) {
   const map = useMap();
   const fitted = useRef(false);
 
   useEffect(() => {
     if (fitted.current || issues.length === 0) return;
     fitted.current = true;
-    map.fitBounds(boundsOf(issues), { padding: [40, 40] });
-  }, [issues, map]);
+    fitAll(map, issues, insets);
+  }, [issues, insets, map]);
 
-  // Primitive deps on purpose: pan when the selection changes, not on every poll.
+  // Primitive deps on purpose: pan when the selection or layout changes, not on every poll.
   const lat = selected?.location.lat;
   const lng = selected?.location.lng;
+  const { left, right } = insets;
   useEffect(() => {
     if (lat == null || lng == null) return;
     const zoom = map.getZoom();
     const point = map.project([lat, lng], zoom);
-    const target = map.unproject(point.add([drawerOpen ? DRAWER_WIDTH / 2 : 0, 0]), zoom);
+    const target = map.unproject(point.add([(right - left) / 2, 0]), zoom);
     map.panTo(target, { animate: true });
-  }, [lat, lng, drawerOpen, map]);
+  }, [lat, lng, left, right, map]);
 
   return null;
 }
 
-/** Sharp-edged zoom / fit controls replacing Leaflet's default buttons. */
-function HudControls({ issues }: { issues: Issue[] }) {
+function MapControls({ issues, insets }: { issues: Issue[]; insets: MapInsets }) {
   const map = useMap();
-  const btn = 'grid h-8 w-8 place-items-center font-mono text-[15px] font-bold text-ink hover:bg-ink hover:text-panel';
+  const btn = 'grid h-10 w-10 place-items-center text-ink-2 transition-colors hover:bg-hover hover:text-ink';
   return (
-    <div className="absolute left-3 top-3 z-[500] flex flex-col border border-frame bg-panel">
-      <button type="button" className={btn} onClick={() => map.zoomIn()} aria-label="Yakınlaştır" title="Yakınlaştır">+</button>
-      <button type="button" className={`${btn} border-t border-frame`} onClick={() => map.zoomOut()} aria-label="Uzaklaştır" title="Uzaklaştır">−</button>
-      <button
-        type="button"
-        className={`${btn} border-t border-frame text-[12px]`}
-        onClick={() => issues.length && map.fitBounds(boundsOf(issues), { padding: [40, 40] })}
-        aria-label="Tüm sorunları göster"
-        title="Tüm sorunları göster"
-      >
-        ⤢
+    <div className="absolute bottom-4 z-[500] flex flex-col gap-2 transition-[right]" style={{ right: insets.right + 16 }}>
+      <button type="button" className={`${card} ${btn} rounded-xl`} onClick={() => fitAll(map, issues, insets)} aria-label="Tüm sorunları göster" title="Tüm sorunları göster">
+        <Maximize2 size={17} />
       </button>
+      <div className={`${card} flex flex-col overflow-hidden rounded-xl`}>
+        <button type="button" className={btn} onClick={() => map.zoomIn()} aria-label="Yakınlaştır" title="Yakınlaştır">
+          <Plus size={18} />
+        </button>
+        <span className="mx-2 h-px bg-line" />
+        <button type="button" className={btn} onClick={() => map.zoomOut()} aria-label="Uzaklaştır" title="Uzaklaştır">
+          <Minus size={18} />
+        </button>
+      </div>
     </div>
   );
 }
 
-export function IssueMap({ issues, selectedId, hoveredId, drawerOpen, onSelect }: {
+export function IssueMap({ issues, selectedId, hoveredId, insets, onSelect }: {
   issues: Issue[];
   selectedId: string | null;
   hoveredId: string | null;
-  drawerOpen: boolean;
+  insets: MapInsets;
   onSelect: (id: string) => void;
 }) {
   const selected = issues.find((i) => i.id === selectedId) ?? null;
@@ -81,8 +93,8 @@ export function IssueMap({ issues, selectedId, hoveredId, drawerOpen, onSelect }
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         maxZoom={19}
       />
-      <Camera issues={issues} selected={selected} drawerOpen={drawerOpen} />
-      <HudControls issues={issues} />
+      <Camera issues={issues} selected={selected} insets={insets} />
+      <MapControls issues={issues} insets={insets} />
       {ordered.map((i) => {
         const isSel = i.id === selectedId;
         const isHover = i.id === hoveredId;
@@ -93,58 +105,53 @@ export function IssueMap({ issues, selectedId, hoveredId, drawerOpen, onSelect }
             center={[i.location.lat, i.location.lng]}
             radius={radius(i, isSel || isHover)}
             pathOptions={{
-              color: isSel || isHover ? '#f7f7f4' : '#141413',
-              weight: isSel ? 2.5 : isHover ? 2 : 1,
+              color: '#ffffff',
+              weight: isSel || isHover ? 3 : 2,
               fillColor: SEVERITY_COLORS[i.severity],
-              fillOpacity: muted ? 0.35 : 0.95,
+              fillOpacity: muted ? 0.4 : 1,
             }}
             eventHandlers={{ click: () => onSelect(i.id) }}
           >
-            <Tooltip direction="top" offset={[0, -6]} permanent={isHover && !isSel}>
-              <b>{CATEGORY_LABELS[i.category]}</b>
-              <br />
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
-                ÖNEM {i.severity} · ÖNCELİK {i.priorityScore} · {i.reportCount} İHBAR
-              </span>
+            <Tooltip direction="top" offset={[0, -8]} permanent={isHover && !isSel}>
+              <div className="font-semibold">{CATEGORY_LABELS[i.category]}</div>
+              <div className="text-[11.5px] text-ink-2">
+                Önem {i.severity} · Öncelik {i.priorityScore} · {i.reportCount} ihbar
+              </div>
             </Tooltip>
           </CircleMarker>
         );
       })}
       {selected && (
-        // Targeting ring around the selected pin, linking it to the highlighted table row.
+        // Ring around the selected pin, matching the highlighted row in the list.
         <CircleMarker
           key={`ring-${selected.id}`}
           center={[selected.location.lat, selected.location.lng]}
-          radius={radius(selected, true) + 7}
+          radius={radius(selected, true) + 6}
           interactive={false}
-          pathOptions={{ color: '#e85d04', weight: 2, fill: false, dashArray: '4 3' }}
+          pathOptions={{ color: '#15171a', weight: 2, fill: false }}
         />
       )}
     </MapContainer>
   );
 }
 
-export function MapLegend() {
+export function MapLegend({ right }: { right: number }) {
   const items: [string, string, string][] = [
-    ['1–2', SEVERITY_COLORS[1], `${SEVERITY_LABELS[1]} / ${SEVERITY_LABELS[2]}`],
-    ['3', SEVERITY_COLORS[3], SEVERITY_LABELS[3]],
-    ['4', SEVERITY_COLORS[4], SEVERITY_LABELS[4]],
     ['5', SEVERITY_COLORS[5], SEVERITY_LABELS[5]],
+    ['4', SEVERITY_COLORS[4], SEVERITY_LABELS[4]],
+    ['3', SEVERITY_COLORS[3], SEVERITY_LABELS[3]],
+    ['1–2', SEVERITY_COLORS[2], `${SEVERITY_LABELS[2]} / ${SEVERITY_LABELS[1]}`],
   ];
   return (
-    <div className="pointer-events-none absolute right-0 top-0 z-[500] flex items-stretch border-b border-l border-frame bg-panel">
-      <span className="flex items-center border-r border-line px-2.5">
-        <SectionLabel>Önem</SectionLabel>
-      </span>
+    <div className={`${card} pointer-events-none absolute top-4 z-[500] flex flex-col gap-1.5 px-3.5 py-3 transition-[right]`} style={{ right: right + 16 }}>
       {items.map(([n, color, title]) => (
-        <span key={n} className="flex items-center gap-1.5 border-r border-line px-2.5 py-1.5 font-mono text-[10.5px] font-semibold tabular" title={title}>
-          <i className="inline-block h-2.5 w-2.5" style={{ background: color }} />
-          {n}
+        <span key={n} className="flex items-center gap-2 text-[12.5px]">
+          <Dot color={color} size={9} />
+          <span className="w-7 font-semibold tabular">{n}</span>
+          <span className="text-ink-2">{title}</span>
         </span>
       ))}
-      <span className="flex items-center px-2.5 font-mono text-[10px] uppercase tracking-wider text-ink-3" title="Nokta boyutu = ihbar sayısı">
-        ● = ihbar
-      </span>
+      <span className="mt-1 border-t border-line pt-1.5 text-[11px] text-ink-3">Nokta boyutu = ihbar sayısı</span>
     </div>
   );
 }

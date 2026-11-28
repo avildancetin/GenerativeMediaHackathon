@@ -72,17 +72,25 @@ export const PRIORITY_PART_LABELS: Record<keyof PriorityBreakdown, string> = {
 
 /** Severity colours. Always shown together with the number, never colour only. */
 export const SEVERITY_COLORS: Record<Severity, string> = {
-  1: '#575752',
-  2: '#575752',
-  3: '#ca8a04',
-  4: '#e85d04',
-  5: '#d00000',
+  1: '#b4bac3',
+  2: '#8c939e',
+  3: '#e9a426',
+  4: '#f08a24',
+  5: '#e5484d',
 };
 
-/** Colour for a 0–100 priority score badge. */
-export function priorityColor(score: number): { bg: string; fg: string; border: string } {
-  if (score >= 75) return { bg: '#d00000', fg: '#ffffff', border: '#d00000' };
-  if (score >= 55) return { bg: '#e85d04', fg: '#ffffff', border: '#e85d04' };
-  if (score >= 35) return { bg: '#f7f7f4', fg: '#8a5d00', border: '#ca8a04' };
-  return { bg: '#f7f7f4', fg: '#575752', border: '#d4d4ce' };
+/** Dot colour per issue status (status pills, legend). */
+export const STATUS_COLORS: Record<IssueStatus, string> = {
+  open: '#8c939e',
+  in_progress: '#2f5bd3',
+  resolved: '#3e8e5e',
+  dismissed: '#c3c8cf',
+};
+
+/** Tinted background + text colour for a 0–100 priority score badge. */
+export function priorityTone(score: number): { bg: string; fg: string } {
+  if (score >= 75) return { bg: '#fdeced', fg: '#c4343a' };
+  if (score >= 55) return { bg: '#fef0e2', fg: '#b8590b' };
+  if (score >= 35) return { bg: '#fdf5df', fg: '#94680a' };
+  return { bg: '#f1f2f4', fg: '#5b616b' };
 }

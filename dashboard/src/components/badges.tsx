@@ -1,61 +1,61 @@
 import { useState, type ReactNode } from 'react';
 import type { CategoryId, IssueStatus, Severity } from '../types/contract';
-import { priorityColor, SEVERITY_COLORS, SEVERITY_LABELS, STATUS_LABELS } from '../lib/labels';
+import { priorityTone, SEVERITY_COLORS, SEVERITY_LABELS, STATUS_COLORS, STATUS_LABELS } from '../lib/labels';
 import { placeholderPhoto } from '../lib/placeholder';
 
-/** 10px uppercase mono header used for every section label. */
 export function SectionLabel({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <span className={`font-mono text-[10px] font-medium uppercase tracking-widest text-ink-2 ${className}`}>{children}</span>;
+  return <span className={`text-[12px] font-semibold text-ink-2 ${className}`}>{children}</span>;
 }
 
-/** Tactile keycap. */
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="mr-1 inline-block border border-b-2 border-frame bg-panel px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink">
+    <kbd className="inline-grid h-5 min-w-5 place-items-center rounded-md border border-line bg-surface px-1.5 font-sans text-[11px] font-medium text-ink-2 shadow-[0_1px_0_var(--color-line)]">
       {children}
     </kbd>
   );
 }
 
+export function Dot({ color, size = 8 }: { color: string; size?: number }) {
+  return <i className="inline-block shrink-0 rounded-full" style={{ width: size, height: size, background: color }} />;
+}
+
 /** Colour + number + label: severity is never conveyed by colour alone. */
 export function SeverityBadge({ severity, showLabel = true }: { severity: Severity; showLabel?: boolean }) {
+  const color = SEVERITY_COLORS[severity];
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <span
-        className="inline-grid h-[18px] w-[18px] place-items-center font-mono text-[11px] font-bold text-white tabular"
-        style={{ background: SEVERITY_COLORS[severity] }}
-        aria-label={`Önem ${severity} / 5`}
-      >
-        {severity}
-      </span>
-      {showLabel && <span className="text-xs text-ink-2">{SEVERITY_LABELS[severity]}</span>}
+    <span
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px]"
+      style={{ background: `${color}1f` }}
+      aria-label={`Önem ${severity} / 5`}
+    >
+      <Dot color={color} size={7} />
+      <b className="font-semibold tabular">{severity}</b>
+      {showLabel && <span className="text-ink-2">{SEVERITY_LABELS[severity]}</span>}
     </span>
   );
 }
 
-const STATUS_STYLES: Record<IssueStatus, string> = {
-  open: 'border-frame text-ink bg-panel',
-  in_progress: 'border-accent text-white bg-accent',
-  resolved: 'border-ink text-panel bg-ink',
-  dismissed: 'border-line text-ink-3 bg-transparent line-through',
-};
-
 export function StatusBadge({ status }: { status: IssueStatus }) {
   return (
-    <span className={`inline-block whitespace-nowrap border px-1.5 py-px font-mono text-[10.5px] font-medium uppercase tracking-wide ${STATUS_STYLES[status]}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-2 py-0.5 text-[12px] font-medium ${
+        status === 'dismissed' ? 'text-ink-3 line-through' : 'text-ink'
+      }`}
+    >
+      <Dot color={STATUS_COLORS[status]} size={7} />
       {STATUS_LABELS[status]}
     </span>
   );
 }
 
-/** Square mono badge for the 0–100 priority score, coloured by urgency. */
+/** Tinted rounded badge for the 0–100 priority score. */
 export function PriorityBadge({ score, size = 'md' }: { score: number; size?: 'md' | 'lg' }) {
-  const c = priorityColor(score);
-  const box = size === 'lg' ? 'h-9 min-w-9 text-base' : 'h-7 min-w-8 text-[13px]';
+  const t = priorityTone(score);
+  const box = size === 'lg' ? 'h-11 w-11 rounded-xl text-[17px]' : 'h-8 w-9 rounded-lg text-[13px]';
   return (
     <span
-      className={`inline-grid place-items-center border px-1 font-mono font-bold tabular ${box}`}
-      style={{ background: c.bg, color: c.fg, borderColor: c.border }}
+      className={`inline-grid shrink-0 place-items-center font-semibold tabular ${box}`}
+      style={{ background: t.bg, color: t.fg }}
       aria-label={`Öncelik ${score} / 100`}
     >
       {score}
@@ -64,15 +64,13 @@ export function PriorityBadge({ score, size = 'md' }: { score: number; size?: 'm
 }
 
 export function ConfidenceMeter({ value }: { value: number }) {
-  const color = value >= 0.8 ? 'var(--color-ink)' : value >= 0.6 ? 'var(--color-amber)' : 'var(--color-danger)';
+  const color = value >= 0.8 ? 'var(--color-green)' : value >= 0.6 ? 'var(--color-amber)' : 'var(--color-red)';
   return (
     <span className="inline-flex items-center gap-2">
-      <span className="h-1.5 w-16 border border-line bg-canvas">
-        <i className="block h-full" style={{ width: `${value * 100}%`, background: color }} />
+      <span className="h-1.5 w-16 overflow-hidden rounded-full bg-hover">
+        <i className="block h-full rounded-full" style={{ width: `${value * 100}%`, background: color }} />
       </span>
-      <span className="font-mono text-xs tabular" style={{ color }}>
-        %{Math.round(value * 100)}
-      </span>
+      <span className="text-xs font-medium tabular text-ink-2">%{Math.round(value * 100)}</span>
     </span>
   );
 }

@@ -16,6 +16,7 @@ import {
 import { placeholderPhoto } from '../lib/placeholder';
 import { CATEGORY_LABELS } from '../lib/labels';
 import { exampleIssue, exampleReport } from './contractExample';
+import type { ResolutionNotice } from '../types/proposed';
 
 // Neighbourhood centres around the contract example (Şişli / Beşiktaş, Istanbul).
 const AREAS: [number, number][] = [
@@ -214,7 +215,6 @@ function seed() {
   ex.reportIds.push(exampleReport.id);
   ex.reportCount = ex.reportIds.length;
   ex.coverPhotoUrl = exampleIssue.coverPhotoUrl;
-  ex.fixPreviewUrl = placeholderPhoto('pothole', 0, 'after');
 
   for (let i = 0; i < 55; i++) {
     const age = Math.pow(r(), 1.5) * 30 * 86_400_000;
@@ -225,7 +225,6 @@ function seed() {
     const roll = r();
     issue.status = roll < 0.6 ? 'open' : roll < 0.8 ? 'in_progress' : roll < 0.94 ? 'resolved' : 'dismissed';
     if (issue.status === 'resolved') issue.resolvedAt = new Date(createdAt + r() * age).toISOString();
-    if (r() < 0.35) issue.fixPreviewUrl = placeholderPhoto(issue.category, 0, 'after');
   }
   for (let i = 0; i < 24; i++) addRejected(now - r() * 30 * 86_400_000);
 }
@@ -248,6 +247,9 @@ export function startFixtureSimulation(intervalMs = 15_000) {
 
 const clone = <T,>(x: T): T => structuredClone(x);
 
+// Proposed resolution notices (types/proposed.ts), kept in memory for the fixture backend.
+const notices = new Map<string, ResolutionNotice>();
+
 export const fixtureApi = {
   async listIssues(): Promise<Issue[]> {
     return clone([...issues.values()].sort((a, b) => b.priorityScore - a.priorityScore));
@@ -265,6 +267,27 @@ export const fixtureApi = {
     if (status === 'resolved') issue.resolvedAt = issue.updatedAt;
     else delete issue.resolvedAt;
     return clone(issue);
+  },
+  supportsResolutionNotice: true,
+  async getResolutionNotice(id: string): Promise<ResolutionNotice | null> {
+    return clone(notices.get(id) ?? null);
+  },
+  async sendResolutionNotice(id: string, photo: File, message: string): Promise<ResolutionNotice> {
+    const issue = issues.get(id);
+    if (!issue) throw new Error(`Issue ${id} not found`);
+    if (!photo.type.startsWith('image/')) throw new Error('Photo must be an image');
+    const reporters = new Set(
+      issue.reportIds.map((rid) => reports.get(rid)?.reporterId).filter((x): x is string => !!x && x !== 'anonymous'),
+    );
+    const notice: ResolutionNotice = {
+      issueId: id,
+      photoUrl: URL.createObjectURL(photo),
+      message,
+      recipients: reporters.size,
+      sentAt: new Date().toISOString(),
+    };
+    notices.set(id, notice);
+    return clone(notice);
   },
   async getStats(): Promise<Stats> {
     const all = [...issues.values()];

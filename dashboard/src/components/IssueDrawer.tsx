@@ -1,17 +1,30 @@
 import { useState, type ReactNode } from 'react';
+import { ArrowUpRight, ChevronDown, X } from 'lucide-react';
 import { PRIORITY_MAX, type Issue, type IssueDetail, type IssueStatus, type Report } from '../types/contract';
 import { CATEGORY_LABELS, PRIORITY_PART_LABELS, REJECT_REASON_LABELS, STAGE_LABELS, VERDICT_LABELS } from '../lib/labels';
 import { formatAgo, formatDateTime, formatMs, formatUsd } from '../lib/format';
+import { card, iconButton, primaryButton, secondaryButton } from '../lib/ui';
 import { ConfidenceMeter, Photo, PriorityBadge, SectionLabel, SeverityBadge, StatusBadge } from './badges';
+import { ResolutionNoticePanel } from './ResolutionNotice';
+import type { Api } from '../api/client';
 
-const STATUS_ACTIONS: { to: IssueStatus; label: string; from: IssueStatus[]; style: string }[] = [
-  { to: 'in_progress', label: 'Çalışmaya başla', from: ['open'], style: 'bg-accent text-white border-accent hover:bg-[#c94f02]' },
-  { to: 'resolved', label: 'Çözüldü olarak işaretle', from: ['open', 'in_progress'], style: 'bg-ink text-panel border-ink hover:bg-[#2a2a28]' },
-  { to: 'dismissed', label: 'Geçersiz say', from: ['open', 'in_progress'], style: 'bg-panel text-danger border-frame hover:bg-hover' },
-  { to: 'open', label: 'Yeniden aç', from: ['resolved', 'dismissed', 'in_progress'], style: 'bg-panel text-ink border-frame hover:bg-hover' },
+export const DRAWER_WIDTH = 420;
+
+const STATUS_ACTIONS: { to: IssueStatus; label: string; from: IssueStatus[]; kind: 'primary' | 'secondary' | 'danger' }[] = [
+  { to: 'in_progress', label: 'Çalışmaya başla', from: ['open'], kind: 'primary' },
+  { to: 'resolved', label: 'Çözüldü olarak işaretle', from: ['open', 'in_progress'], kind: 'secondary' },
+  { to: 'dismissed', label: 'Geçersiz say', from: ['open', 'in_progress'], kind: 'danger' },
+  { to: 'open', label: 'Yeniden aç', from: ['resolved', 'dismissed', 'in_progress'], kind: 'secondary' },
 ];
 
-export function IssueDrawer({ issue, detail, error, onClose, onSetStatus }: {
+const ACTION_CLASS = {
+  primary: primaryButton,
+  secondary: secondaryButton,
+  danger: `${secondaryButton} text-[#c4343a]`,
+};
+
+export function IssueDrawer({ api, issue, detail, error, onClose, onSetStatus }: {
+  api: Api;
   issue: Issue;
   detail: IssueDetail | null;
   error: string | null;
@@ -22,28 +35,26 @@ export function IssueDrawer({ issue, detail, error, onClose, onSetStatus }: {
   const latest = reports[reports.length - 1];
 
   return (
-    <aside className="absolute inset-y-0 right-0 z-[600] flex w-[440px] flex-col border-l border-frame bg-panel">
-      <header className="flex h-10 shrink-0 items-stretch border-b border-frame">
-        <span className="flex items-center border-r border-line px-3 font-mono text-[11px] text-ink-2">{issue.id}</span>
-        <span className="flex items-center px-3"><StatusBadge status={issue.status} /></span>
-        <button
-          type="button"
-          onClick={onClose}
-          className="ml-auto flex items-center gap-2 border-l border-frame px-3 font-mono text-[11px] uppercase tracking-widest hover:bg-ink hover:text-panel"
-          aria-label="Detayı kapat"
-          title="Kapat (Esc)"
-        >
-          Kapat ✕
+    <aside
+      className={`${card} pop-in absolute bottom-4 right-4 top-4 z-[600] flex flex-col overflow-hidden`}
+      style={{ width: DRAWER_WIDTH }}
+      aria-label="Sorun detayı"
+    >
+      <header className="flex items-center gap-2 px-4 pb-2 pt-3">
+        <StatusBadge status={issue.status} />
+        <span className="font-mono text-[11px] text-ink-3">{issue.id}</span>
+        <button type="button" onClick={onClose} className={`${iconButton} ml-auto`} aria-label="Detayı kapat" title="Kapat (Esc)">
+          <X size={18} />
         </button>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex gap-3 border-b border-line p-4">
+      <div className="soft-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        <div className="flex gap-3 pb-4">
           <PriorityBadge score={issue.priorityScore} size="lg" />
           <div className="min-w-0">
-            <h2 className="m-0 text-[17px] font-semibold leading-snug">{issue.title}</h2>
+            <h2 className="m-0 text-[18px] font-semibold leading-snug tracking-tight">{issue.title}</h2>
             <p className="m-0 mt-0.5 text-ink-2">{issue.description}</p>
-            <p className="m-0 mt-1 font-mono text-[10.5px] text-ink-3 tabular">
+            <p className="m-0 mt-1 text-[11.5px] text-ink-3 tabular">
               İlk ihbar {formatDateTime(issue.createdAt)} · güncellendi {formatAgo(issue.updatedAt)}
               {issue.resolvedAt ? ` · çözüldü ${formatDateTime(issue.resolvedAt)}` : ''}
             </p>
@@ -52,49 +63,44 @@ export function IssueDrawer({ issue, detail, error, onClose, onSetStatus }: {
 
         <Gallery issue={issue} reports={reports} />
 
-        <Section title="İşlemler">
-          <div className="grid grid-cols-2 gap-px border border-frame bg-frame">
-            {STATUS_ACTIONS.filter((a) => a.from.includes(issue.status)).map((a) => (
-              <button
-                key={a.to}
-                type="button"
-                onClick={() => onSetStatus(issue.id, a.to)}
-                className={`h-9 px-3 text-[12.5px] font-semibold ${a.style}`}
-              >
-                {a.label}
-              </button>
-            ))}
-            <a
-              className="grid h-9 place-items-center bg-panel text-[12.5px] font-semibold hover:bg-hover"
-              href={`https://www.openstreetmap.org/?mlat=${issue.location.lat}&mlon=${issue.location.lng}#map=19/${issue.location.lat}/${issue.location.lng}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Haritada aç ↗
-            </a>
-          </div>
-        </Section>
+        <div className="grid grid-cols-2 gap-2 py-4">
+          {STATUS_ACTIONS.filter((a) => a.from.includes(issue.status)).map((a) => (
+            <button key={a.to} type="button" onClick={() => onSetStatus(issue.id, a.to)} className={ACTION_CLASS[a.kind]}>
+              {a.label}
+            </button>
+          ))}
+          <a
+            className={secondaryButton}
+            href={`https://www.openstreetmap.org/?mlat=${issue.location.lat}&mlon=${issue.location.lng}#map=19/${issue.location.lat}/${issue.location.lng}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Haritada aç <ArrowUpRight size={15} />
+          </a>
+        </div>
 
-        <Section title={`Öncelik dökümü · ${issue.priorityScore} / 100`}>
+        {issue.status === 'resolved' && detail && <ResolutionNoticePanel api={api} issue={issue} reports={reports} />}
+
+        <Section title="Öncelik dökümü" aside={`${issue.priorityScore} / 100`}>
           {(Object.keys(PRIORITY_MAX) as (keyof typeof PRIORITY_MAX)[]).map((k) => (
-            <div key={k} className="mb-1.5 grid grid-cols-[96px_1fr_72px] items-center gap-2 text-xs">
+            <div key={k} className="mb-2 grid grid-cols-[92px_1fr_64px] items-center gap-3 text-[12.5px]">
               <span className="text-ink-2">{PRIORITY_PART_LABELS[k]}</span>
-              <span className="h-2 border border-line bg-canvas">
-                <i className="block h-full bg-ink" style={{ width: `${(issue.priorityBreakdown[k] / PRIORITY_MAX[k]) * 100}%` }} />
+              <span className="h-1.5 overflow-hidden rounded-full bg-hover">
+                <i className="block h-full rounded-full bg-primary" style={{ width: `${(issue.priorityBreakdown[k] / PRIORITY_MAX[k]) * 100}%` }} />
               </span>
-              <span className="text-right font-mono text-[11px] text-ink-2 tabular">
+              <span className="text-right text-[12px] text-ink-2 tabular">
                 {issue.priorityBreakdown[k].toFixed(1).replace('.', ',')} / {PRIORITY_MAX[k]}
               </span>
             </div>
           ))}
-          <p className="m-0 mt-1.5 text-xs text-ink-3">
+          <p className="m-0 text-[12px] text-ink-3">
             Önem {issue.severity}/5 · {issue.reportCount} birleştirilmiş ihbar · {CATEGORY_LABELS[issue.category]} ağırlığı · açık kaldığı gün
           </p>
         </Section>
 
         <Section title="AI analizi">
           {latest ? (
-            <dl className="m-0 grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 text-[12.5px]">
+            <dl className="m-0 grid grid-cols-[116px_1fr] gap-x-3 gap-y-2.5 text-[13px]">
               <Dt>Kategori</Dt>
               <dd className="m-0 flex items-center gap-2">{CATEGORY_LABELS[issue.category]} <ConfidenceMeter value={avg(reports.map((r) => r.analysis.categoryConfidence))} /></dd>
               <Dt>Önem</Dt>
@@ -104,19 +110,19 @@ export function IssueDrawer({ issue, detail, error, onClose, onSetStatus }: {
               <Dt>Görüntü kalitesi</Dt>
               <dd className="m-0"><ConfidenceMeter value={avg(reports.map((r) => r.analysis.imageQuality))} /></dd>
               <Dt>Konum</Dt>
-              <dd className="m-0 font-mono text-xs tabular">{issue.location.lat.toFixed(5)}, {issue.location.lng.toFixed(5)}</dd>
+              <dd className="m-0 font-mono text-[12px] tabular">{issue.location.lat.toFixed(5)}, {issue.location.lng.toFixed(5)}</dd>
             </dl>
           ) : (
-            <p className="m-0 font-mono text-xs text-ink-3">{error ?? 'Yükleniyor…'}</p>
+            <p className="m-0 text-[12px] text-ink-3">{error ?? 'Yükleniyor…'}</p>
           )}
-          <p className="m-0 mt-2 text-xs text-ink-3">
-            {reports.length} birleştirilmiş fotoğrafın ortalaması. Personelin yukarıdaki kararları AI'ın önüne geçer.
+          <p className="m-0 mt-3 rounded-xl bg-subtle px-3 py-2 text-[12px] text-ink-2">
+            {reports.length} birleştirilmiş fotoğrafın ortalaması. Personelin kararları AI'ın önüne geçer.
           </p>
         </Section>
 
         {reports.length > 0 && (
-          <Section title={`Vatandaş ihbarları · ${reports.length}`}>
-            <ul className="m-0 flex list-none flex-col border-t border-line p-0">
+          <Section title="Vatandaş ihbarları" aside={String(reports.length)}>
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {[...reports].reverse().map((r, k) => (
                 <ReportRow key={r.id} report={r} seed={reports.length - k} />
               ))}
@@ -131,24 +137,20 @@ export function IssueDrawer({ issue, detail, error, onClose, onSetStatus }: {
 function Gallery({ issue, reports }: { issue: Issue; reports: Report[] }) {
   const photos = [issue.coverPhotoUrl, ...reports.map((r) => r.photoUrl)].filter((u, i, a) => u && a.indexOf(u) === i);
   const [index, setIndex] = useState(0);
-  const [showFix, setShowFix] = useState(false);
-  const current = showFix && issue.fixPreviewUrl ? issue.fixPreviewUrl : photos[Math.min(index, photos.length - 1)];
+  const current = photos[Math.min(index, photos.length - 1)];
 
   return (
-    <div className="border-b border-line">
-      <div className="relative">
-        <Photo key={current} src={current} category={issue.category} seed={index} className="block aspect-[16/10] w-full bg-canvas object-cover" alt="İhbar fotoğrafı" />
-        {issue.fixPreviewUrl && (
-          <div className="absolute left-3 top-3 flex border border-frame bg-panel font-mono text-[10.5px] font-semibold uppercase tracking-wide">
-            <button type="button" onClick={() => setShowFix(false)} className={`px-2.5 py-1 ${!showFix ? 'bg-ink text-panel' : 'hover:bg-hover'}`}>İhbar edilen</button>
-            <button type="button" onClick={() => setShowFix(true)} className={`border-l border-frame px-2.5 py-1 ${showFix ? 'bg-accent text-white' : 'hover:bg-hover'}`}>Onarım sonrası (AI)</button>
-          </div>
-        )}
-      </div>
-      {photos.length > 1 && !showFix && (
-        <div className="flex gap-px overflow-x-auto border-t border-line bg-line">
+    <div>
+      <Photo key={current} src={current} category={issue.category} seed={index} className="block aspect-[16/10] w-full rounded-xl bg-hover object-cover" alt="İhbar fotoğrafı" />
+      {photos.length > 1 && (
+        <div className="soft-scroll mt-2 flex gap-1.5 overflow-x-auto pb-1">
           {photos.map((p, k) => (
-            <button key={p} type="button" onClick={() => setIndex(k)} className={`shrink-0 border-b-2 ${k === index ? 'border-accent' : 'border-transparent opacity-60 hover:opacity-100'}`}>
+            <button
+              key={p}
+              type="button"
+              onClick={() => setIndex(k)}
+              className={`shrink-0 overflow-hidden rounded-lg ring-2 ring-offset-1 ${k === index ? 'ring-primary' : 'ring-transparent opacity-70 hover:opacity-100'}`}
+            >
               <Photo src={p} category={issue.category} seed={k} className="block h-11 w-16 object-cover" />
             </button>
           ))}
@@ -160,46 +162,56 @@ function Gallery({ issue, reports }: { issue: Issue; reports: Report[] }) {
 
 function ReportRow({ report: r, seed }: { report: Report; seed: number }) {
   const [open, setOpen] = useState(false);
-  const verdictColor = r.verdict === 'rejected' ? 'text-danger' : r.verdict === 'accepted' ? 'text-accent' : 'text-ink-2';
+  const verdictColor = r.verdict === 'rejected' ? 'text-[#c4343a]' : r.verdict === 'accepted' ? 'text-green' : 'text-ink-2';
   return (
-    <li className="grid grid-cols-[48px_1fr] gap-2.5 border-b border-line py-2 last:border-b-0">
-      <Photo src={r.photoUrl} category={r.analysis.category} seed={seed} className="h-9 w-12 object-cover" />
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-1.5 font-mono text-[10.5px] text-ink-3 tabular">
-          <span>{formatDateTime(r.createdAt)}</span>·
-          <span className={`font-semibold uppercase ${verdictColor}`}>
-            {VERDICT_LABELS[r.verdict]}{r.analysis.rejectReason ? ` (${REJECT_REASON_LABELS[r.analysis.rejectReason]})` : ''}
-          </span>
-          ·<span>{formatMs(r.pipeline.totalMs)}</span>·<span>{formatUsd(r.pipeline.totalCostUsd)}</span>
-          {r.pipeline.mode === 'mock' && <span className="border border-line px-1 text-[9.5px] uppercase">mock</span>}
-          <button type="button" className="ml-auto font-semibold uppercase tracking-wider text-accent hover:underline" onClick={() => setOpen((o) => !o)}>
-            {open ? 'Gizle' : 'Hat'}
-          </button>
+    <li className="rounded-xl p-2 hover:bg-subtle">
+      <div className="grid grid-cols-[48px_1fr] gap-3">
+        <Photo src={r.photoUrl} category={r.analysis.category} seed={seed} className="h-10 w-12 rounded-lg object-cover" />
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-ink-3 tabular">
+            <span className={`font-semibold ${verdictColor}`}>
+              {VERDICT_LABELS[r.verdict]}{r.analysis.rejectReason ? ` (${REJECT_REASON_LABELS[r.analysis.rejectReason]})` : ''}
+            </span>
+            · <span>{formatDateTime(r.createdAt)}</span>
+            {r.pipeline.mode === 'mock' && <span className="rounded-full bg-hover px-1.5 text-[10px]">mock</span>}
+            <button
+              type="button"
+              className="ml-auto inline-flex items-center gap-0.5 font-medium text-ink-2 hover:text-ink"
+              onClick={() => setOpen((o) => !o)}
+              aria-expanded={open}
+            >
+              {formatMs(r.pipeline.totalMs)} · {formatUsd(r.pipeline.totalCostUsd)}
+              <ChevronDown size={13} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+          {r.note && <div className="text-[13px]">“{r.note}”</div>}
         </div>
-        {r.note && <div className="text-[12.5px]">“{r.note}”</div>}
-        {open && (
-          <table className="mt-1.5 w-full border border-line font-mono text-[10.5px] tabular">
-            <tbody>
-              {r.pipeline.stages.map((s, k) => (
-                <tr key={k} className="border-b border-line last:border-b-0">
-                  <td className="px-1.5 py-0.5 font-semibold">{STAGE_LABELS[s.stage] ?? s.stage}</td>
-                  <td className="max-w-[140px] truncate px-1.5 py-0.5 text-ink-2">{s.model ?? '—'}</td>
-                  <td className="px-1.5 py-0.5 text-right">{formatMs(s.ms)}</td>
-                  <td className="px-1.5 py-0.5 text-right">{s.costUsd != null ? formatUsd(s.costUsd) : ''}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
       </div>
+      {open && (
+        <table className="mt-2 w-full overflow-hidden rounded-lg bg-subtle text-[11.5px] tabular">
+          <tbody>
+            {r.pipeline.stages.map((s, k) => (
+              <tr key={k}>
+                <td className="px-2 py-1 font-medium">{STAGE_LABELS[s.stage] ?? s.stage}</td>
+                <td className="max-w-[140px] truncate px-2 py-1 font-mono text-[10.5px] text-ink-2">{s.model ?? '—'}</td>
+                <td className="px-2 py-1 text-right">{formatMs(s.ms)}</td>
+                <td className="px-2 py-1 text-right">{s.costUsd != null ? formatUsd(s.costUsd) : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </li>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, aside, children }: { title: string; aside?: string; children: ReactNode }) {
   return (
-    <section className="border-b border-line p-4">
-      <SectionLabel className="mb-2.5 block">{title}</SectionLabel>
+    <section className="border-t border-line py-4">
+      <div className="mb-3 flex items-center justify-between">
+        <SectionLabel className="text-[13px] text-ink">{title}</SectionLabel>
+        {aside && <span className="text-[12px] font-medium text-ink-3 tabular">{aside}</span>}
+      </div>
       {children}
     </section>
   );

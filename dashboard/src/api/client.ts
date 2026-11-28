@@ -1,4 +1,5 @@
 import type { Health, Issue, IssueDetail, IssueStatus, Stats } from '../types/contract';
+import type { ResolutionNotice } from '../types/proposed';
 
 // Data source selection (env vars, see .env.example):
 //   VITE_DATA_SOURCE = auto (default) | api | fixtures
@@ -19,7 +20,14 @@ export interface Api {
   getIssue(id: string): Promise<IssueDetail>;
   patchIssue(id: string, status: IssueStatus): Promise<Issue>;
   getStats(): Promise<Stats>;
+
+  /** Proposed resolution notice (see types/proposed.ts). False until the backend implements it. */
+  supportsResolutionNotice: boolean;
+  getResolutionNotice(id: string): Promise<ResolutionNotice | null>;
+  sendResolutionNotice(id: string, photo: File, message: string): Promise<ResolutionNotice>;
 }
+
+const notInContract = () => Promise.reject(new Error('Resolution notices are not in the API contract yet'));
 
 async function request<T>(path: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
   const ctrl = new AbortController();
@@ -44,6 +52,10 @@ const httpApi: Api = {
   patchIssue: (id, status) =>
     request<Issue>(`/api/issues/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   getStats: () => request<Stats>('/api/stats'),
+  // Switch on (and call the endpoints in types/proposed.ts) once the contract PR lands.
+  supportsResolutionNotice: false,
+  getResolutionNotice: async () => null,
+  sendResolutionNotice: notInContract,
 };
 
 export async function connect(): Promise<{ api: Api; connection: Connection }> {
