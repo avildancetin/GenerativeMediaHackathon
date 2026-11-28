@@ -11,13 +11,30 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | Method | Path                         | Used by          | Request                          | Response               |
 | ------ | ---------------------------- | ---------------- | -------------------------------- | ---------------------- |
 | GET    | `/api/health`                | all              | –                                | `Health`               |
-| POST   | `/api/reports`               | mobile           | multipart, see below             | `SubmitReportResponse` |
+| POST   | `/api/reports`               | mobile (**citizen login**) | multipart, see below    | `SubmitReportResponse`; 401 not logged in, 403 staff account or name not set yet |
+| GET    | `/api/reports`               | mobile, dashboard| query: `reporterId`, `verdict`, `issueId`, `limit` (default 50) | `{ reports: Report[] }` newest first |
 | GET    | `/api/reports/:id`           | mobile           | –                                | `Report`               |
+| GET    | `/api/events`                | dashboard, mobile| query: `types`, `reporterId`; header `Last-Event-ID` | `text/event-stream` of `ServerEvent`, see **Realtime events** |
 | GET    | `/api/issues`                | dashboard, mobile| query: `status`, `category`, `limit`, `near=lat,lng`, `radius` (m) | `{ issues: Issue[] }` sorted by `priorityScore` desc |
 | GET    | `/api/issues/:id`            | dashboard, mobile| –                                | `{ issue: Issue, reports: Report[] }` |
-| PATCH  | `/api/issues/:id`            | dashboard        | `{ "status": IssueStatus }`      | `Issue`                |
+| POST   | `/api/issues/:id/confirm`    | mobile (**citizen login**) | – (empty body)          | `Issue` (current); 401 not logged in. See **"Ben de gördüm"** |
+| PATCH  | `/api/issues/:id`            | dashboard (**staff+**) | `{ "status": IssueStatus }`      | `Issue`; 401 without login, 403 for citizens |
 | GET    | `/api/stats`                 | dashboard        | –                                | `Stats`                |
 | GET    | `/api/reporters/:reporterId` | mobile           | –                                | `ReporterProfile`      |
+| POST   | `/api/auth/phone/start`      | mobile           | `{ phone }` (E.164, e.g. `+905321234567`; `0532…` also accepted) | `PhoneStartResponse`; 400 bad number, 429 asked again too soon |
+| POST   | `/api/auth/phone/verify`     | mobile           | `{ phone, code }`                | `AuthResponse` (`needsName: true` for a new citizen); creates the citizen on first login. 401 wrong/expired code, 429 too many tries |
+| POST   | `/api/auth/login`            | dashboard        | `{ email, password }` (**staff and admins only**) | `AuthResponse`; 401 wrong credentials, 429 after 10 failures |
+| POST   | `/api/auth/logout`           | mobile, dashboard| – (bearer token)                 | `{ ok: true }`, revokes that token only |
+| GET    | `/api/auth/me`               | mobile, dashboard| – (bearer token)                 | `{ user: User }`       |
+| PATCH  | `/api/auth/me`               | mobile, dashboard| `{ displayName? }` or `{ currentPassword, newPassword }` | `{ user }`; a password change returns a new `AuthResponse` and logs out other devices |
+| POST   | `/api/push/register`         | mobile (**citizen login**) | `{ expoPushToken }`     | `{ ok: true, reporterId }` (= the account id); 401 not logged in |
+| POST   | `/api/push/unregister`       | mobile           | `{ expoPushToken }`              | `{ ok: true }`         |
+| GET    | `/api/admin/users`           | dashboard (**admin, coordinator**) | query: `role`  | `{ users: User[] }`: admin sees all dashboard accounts, a coordinator only `staff` |
+| POST   | `/api/admin/users`           | dashboard (**admin, coordinator**) | `{ email, password, displayName, role }` | `{ user }` (201). Admin: role `coordinator` or `staff`; coordinator: only `staff`. Never `admin` |
+| PATCH  | `/api/admin/users/:id`       | dashboard (**admin, coordinator**) | `{ role?, displayName? }` | `{ user }`. Admin: role `coordinator` ↔ `staff`; coordinator: only a staff member's name. A role change logs that user out |
+| POST   | `/api/admin/users/:id/password` | dashboard (**admin, coordinator**) | `{ newPassword }` (≥ 8) | `{ ok: true }`; logs that user out everywhere. Admin: any coordinator/staff; coordinator: only staff |
+| GET    | `/api/analytics`             | dashboard (**staff+**) | query: `from`, `to` (YYYY-MM-DD, default last 30 days), `cellM` (hotspot grid, default 300) | `Analytics` |
+| GET    | `/api/export/issues.csv`     | dashboard (**staff+**) | query: `status`, `category` | `text/csv` download, sorted by priority |
 
 ### `POST /api/reports` (multipart/form-data)
 
@@ -25,18 +42,28 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | ------------ | ------ | -------- | ------------------------------------------ |
 | `photo`      | file   | yes      | JPEG/PNG, resized on device to ~1024 px    |
 | `lat`, `lng` | number | yes      | device GPS                                 |
-| `reporterId` | string | no       | anonymous device id; `"anonymous"` if absent |
+| `reporterId` | string | no       | **ignored**: the report always belongs to the logged-in citizen (`user.id`) |
 | `note`       | string | no       | free text from the citizen                 |
 
 The call is **synchronous**: it returns after the pipeline finishes (target < 4 s), so the app can show
 the verdict immediately. Slow optional steps (fix preview) run afterwards and update the issue later.
+
+## Language
+
+**All human-readable text is Turkish (tr-TR):** `analysis.description`, `analysis.severityRationale`,
+`issue.title`, `issue.description`, `message`, stage `note`s, badge labels, `{ error }` messages
+and the CSV export. **Ids and enum values stay English** (`pothole`, `in_progress`,
+`not_infrastructure`, …): they are keys, never shown to users. To display an enum, use the Turkish
+label tables in `shared/` (`CATEGORIES[].tr`, `STATUS_TR`, `SEVERITY_TR`, `REJECT_REASON_TR`).
 
 ## Enumerations
 
 ```ts
 type CategoryId =
   | 'pothole' | 'sidewalk' | 'drainage' | 'streetlight' | 'road_sign'
-  | 'fallen_tree' | 'garbage' | 'graffiti' | 'other';
+  | 'fallen_tree' | 'garbage' | 'other'
+  | 'public_property';   // added: damaged or vandalised municipal property (benches, playgrounds,
+                        // bus shelters, bins, park fences, graffiti on municipal walls…)
 
 type Severity = 1 | 2 | 3 | 4 | 5;          // 1 cosmetic … 5 dangerous to people/vehicles
 type IssueStatus = 'open' | 'in_progress' | 'resolved' | 'dismissed';
@@ -49,8 +76,12 @@ type RejectReason = 'not_infrastructure' | 'blurry' | 'unsafe_content'
 ```
 
 Category weights for priority (also in `shared/`): pothole 1.0, drainage 0.9, fallen_tree 0.9,
-sidewalk 0.8, road_sign 0.8, streetlight 0.7, garbage 0.5, other 0.4, graffiti 0.3.
+sidewalk 0.8, road_sign 0.8, streetlight 0.7, public_property 0.6, garbage 0.5, other 0.4.
 New categories go at the end; existing ids are never renamed.
+
+> **Removed: `graffiti`** (team decision, 2026-11-28). Graffiti now counts as `public_property`.
+> The backend converts old `graffiti` data automatically, and never sends `graffiti` again.
+> Apps: delete `graffiti` from category lists, labels and filters.
 
 ## Objects
 
@@ -95,17 +126,26 @@ interface Issue {
   status: IssueStatus;
   location: GeoPoint;          // mean of merged reports
   severity: Severity;          // max over merged reports
-  reportCount: number;
+  reportCount: number;        // photo reports + "Ben de gördüm" confirmations
+  confirmCount?: number;       // of which confirmations (0 when absent)
   priorityScore: number;       // 0..100, see below
   priorityBreakdown: { severity: number; reports: number; category: number; age: number };
   title: string;
   description: string;
   coverPhotoUrl: string;
   fixPreviewUrl?: string;      // optional generated "after repair" image
+  statusHistory: StatusChange[]; // oldest first; see "Status history and push notifications"
   reportIds: string[];
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
+}
+
+interface StatusChange {
+  from: IssueStatus | null;    // null for the creation entry
+  to: IssueStatus;
+  at: string;
+  by: { id: string; displayName: string } | null;   // null = system (the AI pipeline opened it)
 }
 
 interface SubmitReportResponse {
@@ -125,6 +165,7 @@ interface Stats {
 
 interface ReporterProfile {
   reporterId: string;
+  displayName?: string;        // set when the reporter is a registered user
   points: number;
   reportsSubmitted: number;
   reportsAccepted: number;
@@ -134,7 +175,187 @@ interface ReporterProfile {
 }
 
 interface Health { ok: true; pipelineMode: 'fal' | 'mock'; models: Record<string, string> }
+
+type UserRole = 'citizen' | 'staff' | 'admin'
+  | 'coordinator';               // added: "Koordinatör", manages staff accounts
+
+interface User {
+  id: string;                  // "usr_…"; a logged-in citizen's reports use this as reporterId
+  email: string;               // staff/admin login; "" for citizens (they log in by phone)
+  phone?: string;              // citizens: E.164, e.g. "+905321234567"
+  displayName: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+interface AuthResponse {
+  token: string;
+  expiresAt: string;
+  user: User;
+  needsName?: true;            // new citizen: ask for the name next, then PATCH /api/auth/me
+}
+
+interface PhoneStartResponse {
+  ok: true;
+  resendInSec: number;         // wait this long before asking for another code
+  devCode?: string;            // only while the backend has no SMS provider (demo): the code itself
+}
+
+interface Analytics {
+  range: { from: string; to: string };
+  timeline: { date: string; reports: number; accepted: number; merged: number; rejected: number;
+              issuesOpened: number; issuesResolved: number }[];          // one row per UTC day
+  categories: { category: CategoryId; issues: number; open: number; inProgress: number; resolved: number;
+                dismissed: number; avgSeverity: number; avgResolveHours: number | null }[];
+  resolution: { resolvedCount: number; avgHours: number | null; medianHours: number | null; p90Hours: number | null };
+  rejectReasons: Partial<Record<RejectReason, number>>;                  // is the AI gate too strict?
+  hotspots: { center: GeoPoint; openIssues: number; avgPriority: number; topCategory: CategoryId }[];
+  cellM: number;                                                         // hotspot grid cell size
+}
 ```
+
+## Accounts
+
+One account system, three roles, **two ways to log in**:
+
+- **Citizens (mobile): phone number + SMS code only.** `POST /api/auth/phone/start` sends a 6-digit
+  code; `POST /api/auth/phone/verify` checks it and returns an `AuthResponse`. App flow:
+  **number → code → name → in.** The first verify creates the citizen with an empty name and
+  answers `needsName: true`; the app then asks for the name and sends it with
+  `PATCH /api/auth/me { displayName }` (≥ 2 characters). The name is required: until it is set,
+  `POST /api/reports` and `POST /api/issues/:id/confirm` with that token answer `403`. Returning
+  citizens already have a name (`needsName` absent): number → code → in. Codes are valid 5 minutes,
+  allow 5 wrong tries, and a new one can be requested after `resendInSec` (30 s). Citizens have no
+  password and no email.
+- **Viewing is public, acting needs a citizen login.** Anyone can read issues, the map, stats and
+  live events. Creating a report, "Ben de gördüm" and push registration need a logged-in citizen
+  whose name is set; there are no anonymous reports (team decision). Staff and admin accounts
+  cannot report through the API: they use the dashboard.
+- **Dashboard accounts: email + password** via `POST /api/auth/login`, three levels:
+  - **Admin** (`admin`, "Yönetici"): exactly **one**, the software owner. Created from the backend's
+    `.env` (only if no admin exists yet); nobody can create a second admin or promote to admin.
+    Manages coordinators and staff, resets their passwords.
+  - **Koordinatör** (`coordinator`, many): municipality managers. Staff rights plus managing staff
+    accounts: create them, rename them, reset their passwords.
+  - **Personel** (`staff`, many): field staff. Change issue status, analytics, CSV export.
+
+  Nobody signs up for a dashboard account; a password reset or role change logs the account out
+  everywhere. A citizen cannot use email login.
+
+> **Removed:** `POST /api/auth/register` (citizen email sign-up). Team decision: citizens use phone login.
+
+> **SMS in the demo:** there is no SMS provider yet, so `phone/start` returns the code as `devCode`
+> and the app shows it. With a provider configured, `devCode` disappears and nothing else changes.
+
+Login returns a bearer token (valid 30 days):
+send `Authorization: Bearer <token>` on every request. Store it in `SecureStore` (mobile) or
+`localStorage` (dashboard); log out with `POST /api/auth/logout` and drop it.
+
+| Who | Can |
+| --- | --- |
+| anyone (no login) | read issues, issue details, the map, stats, live events, reporter profiles |
+| citizen (name set) | the above + report, "Ben de gördüm", push notifications; everything is credited to `user.id` |
+| staff (Personel) | change issue status, analytics, CSV export |
+| coordinator (Koordinatör) | staff rights + create / rename staff accounts, reset their passwords |
+| admin (Yönetici, exactly one) | everything: manage coordinators and staff, reset any of their passwords |
+
+> **Change for the dashboard:** `PATCH /api/issues/:id` now needs a staff or admin token. Until the
+> login screen exists, the backend can run with `DISABLE_STAFF_AUTH=true`. Demo accounts after
+> `npm run seed`: admin `admin@demo.city`, coordinator `koordinator@demo.city`, staff
+> `staff@demo.city`, password `demo12345`;
+> citizens log in by phone (`+905550000001` … `+905550000006`, code from `devCode`).
+
+The CSV export is a file download, so fetch it with the token and save the blob (a plain link
+cannot send the header).
+
+## "Ben de gördüm" (confirm without a photo)
+
+`POST /api/issues/:id/confirm` (empty body, citizen login required) lets a citizen confirm an issue
+they also saw, without taking a photo. The confirmation belongs to the logged-in account; without a
+login the answer is `401` (the app disables the button for logged-out users).
+
+- The first confirmation from an account adds 1 to `reportCount` and `confirmCount`, recomputes
+  `priorityScore`, and sends `issue.updated` with `change: "confirmed"`.
+- Confirming again, or confirming an issue you already reported with a photo, changes nothing and
+  still returns 200 with the current issue (safe to retry).
+- Only `open` and `in_progress` issues can be confirmed: `409` for `resolved` / `dismissed`,
+  `404` for an unknown id, `401` without login, `403` for a staff account or a citizen without a name.
+- Confirmers are treated like reporters for push: they get the status notifications.
+- Confirmations earn no points (points stay tied to photo reports).
+
+## Status history and push notifications
+
+Staff move an issue with `PATCH /api/issues/:id`: `open` → `in_progress` (İşlemde) → `resolved`
+(Çözüldü), or `dismissed` (Geçersiz: staff found the report invalid). Every real change is appended
+to `issue.statusHistory` with the staff member and time; sending the current status again changes
+nothing. Show the history as a timeline on the issue detail page.
+
+When an issue moves to `in_progress`, `resolved` or `dismissed`, every citizen who reported it gets
+an Expo push notification in Turkish, e.g. *"Sorun çözüldü ✅ — Bildirdiğiniz sorun (çukur) çözüldü.
+Teşekkürler, +20 puan kazandınız!"*. The notification's `data` is
+`{ type: 'issue.status', issueId, status }`, so a tap can open that issue.
+
+**Mobile setup:** `npx expo install expo-notifications expo-device`, ask for permission, get the token
+with `Notifications.getExpoPushTokenAsync({ projectId })` and send it to `POST /api/push/register`
+after login (only logged-in citizens report, so only they get notifications), and call
+`POST /api/push/unregister` on logout. Push only works on a real device.
+
+## Realtime events
+
+The fal pipeline result reaches both apps **live**, without polling. `GET /api/events` is a
+[Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events) stream.
+Every message has `event:` set to the event `type`, an increasing `id:`, and `data:` holding the
+JSON below. The objects are exactly the ones the REST endpoints return, so the same rendering code
+works for both.
+
+```ts
+type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview';
+
+type ServerEvent =
+  | { type: 'hello'; pipelineMode: 'fal' | 'mock'; serverTime: string }      // first message
+  | { type: 'report.created'; report: Report; issue: Issue | null }          // any verdict
+  | { type: 'issue.updated'; change: IssueChange; issue: Issue }             // full current issue
+  | { type: 'stats.updated'; stats: Stats };                                 // after every change
+```
+
+| Event | When | Dashboard uses it for | Mobile uses it for |
+| ----- | ---- | --------------------- | ------------------ |
+| `report.created` | a report finished the pipeline | live feed; per-stage ms, model and cost (`report.pipeline`) | own report history (filter with `reporterId`) |
+| `issue.updated` `created` / `merged` / `confirmed` | new issue, or a duplicate report or a "Ben de gördüm" raised `reportCount` / `priorityScore` | re-rank the worklist, add or move map pins | public map pins |
+| `issue.updated` `status` | staff `PATCH`ed the status | keep several open panels in sync | "your pothole is being fixed / was fixed" (+20 bonus via `/api/reporters/:id`) |
+| `issue.updated` `fix_preview` | the async "after repair" image is ready | show `fixPreviewUrl` | show `fixPreviewUrl` on the result card |
+| `stats.updated` | after any of the above | KPI tiles (avg latency, cost per report) | – |
+
+Query parameters (all optional):
+
+- `types=issue.updated,stats.updated`: only these event types (default: all).
+- `reporterId=usr_ab12cd34ef`: `report.created` only for this citizen's reports (their `user.id`). Issue and stats events
+  stay public, because they power the public map.
+- `Last-Event-ID` header (browsers send it automatically on reconnect) or `?lastEventId=`: replays
+  missed events from a short in-memory buffer (last 200). After a server restart, refetch over REST.
+
+A `: ping` comment line arrives every 20 s to keep the connection open. Reconnect delay: 3 s.
+
+**Dashboard (browser):**
+
+```ts
+const es = new EventSource(`${API}/api/events`);
+es.addEventListener('report.created', (e) => onReport(JSON.parse(e.data).report));
+es.addEventListener('issue.updated', (e) => upsertIssue(JSON.parse(e.data).issue));
+es.addEventListener('stats.updated', (e) => setStats(JSON.parse(e.data).stats));
+```
+
+**Mobile (Expo):** React Native has no built-in `EventSource`; use `react-native-sse`
+(`npx expo install react-native-sse`), same events:
+
+```ts
+import EventSource from 'react-native-sse';
+const es = new EventSource(`${API}/api/events?reporterId=${user.id}&types=report.created,issue.updated`);
+es.addEventListener('issue.updated' as any, (e: any) => upsertIssue(JSON.parse(e.data).issue));
+```
+
+If streaming is not possible (some tunnels buffer it), polling `GET /api/issues` and
+`GET /api/reports?reporterId=` every few seconds gives the same data.
 
 ## Rules both sides rely on
 
@@ -157,7 +378,7 @@ Copy this into fixtures while the backend is not ready.
 ```json
 {
   "verdict": "merged",
-  "message": "Thanks! 6 neighbours reported this too. You raised its priority.",
+  "message": "Teşekkürler! 6 komşunuz da bu sorunu bildirdi. Önceliğini artırdınız.",
   "pointsEarned": 5,
   "report": {
     "id": "rep_7f3a91c2d0",
@@ -172,8 +393,8 @@ Copy this into fixtures while the backend is not ready.
       "category": "pothole",
       "categoryConfidence": 0.94,
       "severity": 4,
-      "severityRationale": "Deep pothole in the right lane, wide enough to damage a tyre.",
-      "description": "Large pothole in the right lane of a two-lane street."
+      "severityRationale": "Sağ şeritte, lastiğe zarar verecek genişlikte derin bir çukur.",
+      "description": "İki şeritli caddenin sağ şeridinde büyük bir çukur."
     },
     "issueId": "iss_19c0a7e4b2",
     "pipeline": {
@@ -182,8 +403,8 @@ Copy this into fixtures while the backend is not ready.
       "totalCostUsd": 0.0013,
       "stages": [
         { "stage": "upload", "ms": 420 },
-        { "stage": "analyze", "ms": 1480, "model": "google/gemini-2.5-flash", "costUsd": 0.0007, "note": "pothole, severity 4" },
-        { "stage": "dedupe", "ms": 790, "model": "google/gemini-2.5-flash", "costUsd": 0.0006, "note": "matched iss_19c0a7e4b2 (12 m)" },
+        { "stage": "analyze", "ms": 1480, "model": "google/gemini-2.5-flash", "costUsd": 0.0007, "note": "Çukur, şiddet 4" },
+        { "stage": "dedupe", "ms": 790, "model": "google/gemini-2.5-flash", "costUsd": 0.0006, "note": "iss_19c0a7e4b2 ile eşleşti (12 m, güven 0.94): Aynı çukur, farklı açıdan." },
         { "stage": "priority", "ms": 1, "note": "78" }
       ]
     }
@@ -197,8 +418,8 @@ Copy this into fixtures while the backend is not ready.
     "reportCount": 7,
     "priorityScore": 78,
     "priorityBreakdown": { "severity": 37.5, "reports": 21.1, "category": 15, "age": 4.2 },
-    "title": "Pothole",
-    "description": "Large pothole in the right lane of a two-lane street.",
+    "title": "Çukur",
+    "description": "İki şeritli caddenin sağ şeridinde büyük bir çukur.",
     "coverPhotoUrl": "https://v3b.fal.media/files/example/pothole-first.jpg",
     "reportIds": ["rep_01", "rep_02", "rep_03", "rep_04", "rep_05", "rep_06", "rep_7f3a91c2d0"],
     "createdAt": "2026-11-24T09:12:00.000Z",
@@ -212,7 +433,7 @@ Copy this into fixtures while the backend is not ready.
 ```json
 {
   "verdict": "rejected",
-  "message": "We couldn't see a street problem in this photo. Try again closer, in daylight.",
+  "message": "Bu fotoğrafta bir sokak sorunu göremedik. Gün ışığında, daha yakından tekrar deneyin.",
   "pointsEarned": 0,
   "issue": null,
   "report": {
@@ -227,7 +448,7 @@ Copy this into fixtures while the backend is not ready.
       "categoryConfidence": 0.2,
       "severity": 1,
       "severityRationale": "",
-      "description": "A plate of food on a table."
+      "description": "Masada bir tabak yemek."
     },
     "…": "other Report fields as above"
   }
