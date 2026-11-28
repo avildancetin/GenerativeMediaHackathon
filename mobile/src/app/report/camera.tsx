@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/app-text';
 import { FlowHeader } from '@/components/flow-steps';
 import { Glass } from '@/components/glass';
-import { Icon } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
 import { PillButton } from '@/components/pill-button';
 import { Colors, Gutter, Radius, Space } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
@@ -120,19 +120,9 @@ export default function CameraScreen() {
             </View>
           ) : (
             <View style={styles.shootRow}>
-              <View style={styles.sideStart}>
+              <View style={styles.slot}>
                 {Platform.OS === 'web' ? null : (
-                  <Pressable
-                    onPress={() => setZoomed((z) => !z)}
-                    accessibilityRole="switch"
-                    accessibilityState={{ checked: zoomed }}
-                    accessibilityLabel={tr.camera.zoom}
-                    style={[styles.toggle, zoomed && styles.toggleOn]}>
-                    <Icon name="zoom" size={16} color={zoomed ? Colors.onInk : Colors.ink} />
-                    <AppText variant="label" color={zoomed ? Colors.onInk : Colors.ink}>
-                      {tr.camera.zoom}
-                    </AppText>
-                  </Pressable>
+                  <CameraToggle icon="zoom" label={tr.camera.zoom} on={zoomed} onPress={() => setZoomed((z) => !z)} />
                 )}
               </View>
               <Pressable
@@ -150,19 +140,9 @@ export default function CameraScreen() {
                 style={({ pressed }) => [styles.shutter, (pressed || busy) && styles.shutterPressed]}>
                 <View style={styles.shutterCore} />
               </Pressable>
-              <View style={styles.side}>
+              <View style={styles.slot}>
                 {Platform.OS === 'web' ? null : (
-                  <Pressable
-                    onPress={() => setTorch((t) => !t)}
-                    accessibilityRole="switch"
-                    accessibilityState={{ checked: torch }}
-                    accessibilityLabel={tr.camera.torch}
-                    style={[styles.toggle, torch && styles.toggleOn]}>
-                    <Icon name={torch ? 'flashOn' : 'flashOff'} size={16} color={torch ? Colors.onInk : Colors.ink} />
-                    <AppText variant="label" color={torch ? Colors.onInk : Colors.ink}>
-                      {tr.camera.torch}
-                    </AppText>
-                  </Pressable>
+                  <CameraToggle icon={torch ? 'flashOn' : 'flashOff'} label={tr.camera.torch} on={torch} onPress={() => setTorch((t) => !t)} />
                 )}
               </View>
             </View>
@@ -192,6 +172,26 @@ function TopBar({ top }: { top: number }) {
   );
 }
 
+/** A round on/off control beside the shutter: icon in a disc, its name underneath. Both sides match. */
+function CameraToggle({ icon, label, on, onPress }: { icon: IconName; label: string; on: boolean; onPress(): void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={label}
+      hitSlop={6}
+      style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}>
+      <View style={[styles.toggleDisc, on && styles.toggleDiscOn]}>
+        <Icon name={icon} size={20} color={on ? Colors.onInk : Colors.ink} />
+      </View>
+      <AppText variant="meta" color={on ? Colors.ink : Colors.muted}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
 /**
  * Zoom for a problem across the road, so nobody has to step into traffic. expo-camera's zoom is 0..1
  * over the lens's whole range; this is about 2× on current phones.
@@ -210,13 +210,14 @@ const styles = StyleSheet.create({
   trayWrap: { position: 'absolute', left: Space[1.5], right: Space[1.5], bottom: 0 },
   tray: { borderRadius: Radius.hero + 4, overflow: 'hidden', paddingHorizontal: Space[2], paddingVertical: Space[2] },
   shootRow: { flexDirection: 'row', alignItems: 'center' },
-  sideStart: { flex: 1, alignItems: 'flex-start' },
-  side: { flex: 1, alignItems: 'flex-end' },
+  slot: { flex: 1, alignItems: 'center' },
   shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
   shutterPressed: { transform: [{ scale: 0.94 }] },
   shutterCore: { width: 60, height: 60, borderRadius: 30, backgroundColor: Colors.action },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: Space[1.5], borderRadius: Radius.pill, backgroundColor: 'rgba(20,20,20,0.06)' },
-  toggleOn: { backgroundColor: Colors.ink },
+  toggle: { alignItems: 'center', gap: 6 },
+  togglePressed: { opacity: 0.7 },
+  toggleDisc: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20,20,20,0.07)' },
+  toggleDiscOn: { backgroundColor: Colors.ink },
 
   confirm: { gap: Space[1.5] },
   confirmRow: { flexDirection: 'row', gap: Space[1] },
