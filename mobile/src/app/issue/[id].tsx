@@ -52,7 +52,7 @@ export default function IssueScreen() {
       />
       <View style={[styles.topBar, { top: insets.top + Space[1] }]} pointerEvents="box-none">
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" hitSlop={6}>
-          <Glass solid style={styles.capsule}>
+          <Glass interactive style={styles.capsule}>
             <View style={styles.flip}>
               <Icon name="chevron" size={14} />
             </View>
@@ -60,7 +60,7 @@ export default function IssueScreen() {
           </Glass>
         </Pressable>
         {data ? (
-          <Glass solid style={styles.capsule}>
+          <Glass style={styles.capsule}>
             <View style={[styles.statusDot, { backgroundColor: StatusColors[data.issue.status] }]} />
             <AppText variant="label">{tr.status[data.issue.status]}</AppText>
           </Glass>

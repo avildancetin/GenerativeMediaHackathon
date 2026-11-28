@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { useCameraPermissions } from 'expo-camera';
 import * as Location from 'expo-location';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -20,11 +20,10 @@ import { api } from '@/api';
 import { PillButton } from '@/components/pill-button';
 import { authStore, formatPhone, useSession } from '@/lib/auth';
 import { useChosenPlace } from '@/lib/place';
-import { registerForPush, unregisterPush } from '@/lib/push';
-import { getReporterId } from '@/lib/reporter-id';
+import { unregisterPush } from '@/lib/push';
 
 /**
- * Profil: who the app thinks you are (an anonymous device id, no account), what you have sent,
+ * Profil: the citizen's account (or, as a guest, why and how to sign in), what they have sent,
  * your neighbourhood, the two permissions reporting needs, and how a report is handled.
  */
 export default function ProfileScreen() {
@@ -36,7 +35,6 @@ export default function ProfileScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [camera, requestCamera] = useCameraPermissions();
   const [locationPerm, requestLocation] = Location.useForegroundPermissions();
-  const [reporterId, setReporterId] = useState<string | null>(null);
   const session = useSession();
   const user = session?.user ?? null;
 
@@ -44,12 +42,8 @@ export default function ProfileScreen() {
     await api.logout().catch(() => {});
     await unregisterPush();
     await authStore.signOut();
-    void registerForPush({ ask: false }); // back to the device id
   };
 
-  useEffect(() => {
-    void getReporterId().then(setReporterId);
-  }, []);
 
   const items = data?.items ?? [];
   const stats = [
@@ -69,11 +63,11 @@ export default function ProfileScreen() {
           <View style={styles.identity}>
             <View style={[styles.avatar, styles.avatarSigned]}>
               <AppText variant="headline" color={Colors.action}>
-                {initials(user.displayName)}
+                {initials(user.displayName) || '?'}
               </AppText>
             </View>
             <View style={styles.identityText}>
-              <AppText variant="headline">{user.displayName}</AppText>
+              <AppText variant="headline">{user.displayName || tr.profile.noName}</AppText>
               {user.phone ? (
                 <AppText variant="meta" muted style={styles.mono}>
                   {tr.profile.accountLine(formatPhone(user.phone))}
@@ -88,12 +82,10 @@ export default function ProfileScreen() {
                 <Icon name="person" size={26} color={Colors.muted} />
               </View>
               <View style={styles.identityText}>
-                <AppText variant="headline">{tr.profile.anonymous}</AppText>
-                {reporterId ? (
-                  <AppText variant="meta" muted style={styles.mono}>
-                    {tr.profile.idLine(shortId(reporterId))}
-                  </AppText>
-                ) : null}
+                <AppText variant="headline">{tr.profile.guest}</AppText>
+                <AppText variant="meta" muted>
+                  {tr.profile.guestLine}
+                </AppText>
               </View>
             </View>
             <View style={styles.signIn}>
@@ -106,6 +98,16 @@ export default function ProfileScreen() {
           </>
         )}
 
+        {user && !user.displayName.trim() ? (
+          <View style={styles.signIn}>
+            <AppText variant="sub" muted>
+              {tr.profile.nameMissing}
+            </AppText>
+            <PillButton label={tr.profile.addName} variant="ink" size="small" onPress={() => router.push('/auth/name')} style={styles.signInButton} />
+          </View>
+        ) : null}
+
+        {user ? (
         <View style={styles.stats}>
           {stats.map((s, i) => (
             <View key={s.label} style={[styles.stat, i > 0 && styles.statDivider]}>
@@ -118,6 +120,7 @@ export default function ProfileScreen() {
             </View>
           ))}
         </View>
+        ) : null}
 
         <Section title={tr.profile.place}>
           <Row icon="location" label={placeLabel} trailing={<Icon name="chevron" size={13} color={Colors.faint} />} onPress={() => setPickerOpen(true)} />
@@ -186,12 +189,6 @@ function initials(name: string) {
     .slice(0, 2)
     .map((w) => w[0])
     .join('');
-}
-
-/** "dev_k3j9x2ab" → "K3J9-X2AB": short enough to read out to the municipality's support line. */
-function shortId(id: string) {
-  const core = id.replace(/^dev_/, '').slice(-8);
-  return `${core.slice(0, 4)}-${core.slice(4)}`.toUpperCase();
 }
 
 function Row({ icon, label, trailing, onPress, divider }: { icon: IconName; label: string; trailing?: ReactNode; onPress?: () => void; divider?: boolean }) {

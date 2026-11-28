@@ -6,6 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/app-text';
 import { MyReportRow } from '@/components/my-report-row';
 import { useTabBarSpace } from '@/components/app-tabs';
+import { PillButton } from '@/components/pill-button';
+import { useSession } from '@/lib/auth';
 import { FilterTabs } from '@/components/filter-tabs';
 import { Colors, Gutter, Radius, Space } from '@/constants/theme';
 import { useMyReports } from '@/hooks/use-my-reports';
@@ -29,7 +31,8 @@ export default function ReportsScreen() {
   }, [data]);
   const items = groups[filter];
 
-  const none = data && data.items.length === 0;
+  const session = useSession();
+  const none = !session || (data && data.items.length === 0);
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -41,7 +44,7 @@ export default function ReportsScreen() {
         </View>
 
         {none ? (
-          <EmptyReports />
+          <EmptyReports guest={!session} />
         ) : (
           <>
             <FilterTabs<Filter>
@@ -74,7 +77,7 @@ export default function ReportsScreen() {
  * First visit: a faint outline of the ticket a report becomes (the same ticket the result screen
  * hands out), so the empty page shows what will live here instead of describing it.
  */
-function EmptyReports() {
+function EmptyReports({ guest }: { guest: boolean }) {
   return (
     <View style={styles.empty}>
       <View style={styles.ghost} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -90,10 +93,11 @@ function EmptyReports() {
         ))}
       </View>
       <View style={styles.emptyText}>
-        <AppText variant="bodyMedium">{tr.reports.emptyTitle}</AppText>
+        <AppText variant="bodyMedium">{guest ? tr.reports.guestTitle : tr.reports.emptyTitle}</AppText>
         <AppText variant="sub" muted>
-          {tr.reports.emptyBody}
+          {guest ? tr.reports.guestBody : tr.reports.emptyBody}
         </AppText>
+        {guest ? <PillButton label={tr.profile.signIn} variant="ink" size="small" onPress={() => router.push('/auth')} style={styles.guestButton} /> : null}
       </View>
     </View>
   );
@@ -110,6 +114,7 @@ const styles = StyleSheet.create({
   ghostLineThin: { height: 8 },
   ghostDot: { width: 44, height: 8, borderRadius: 4, backgroundColor: Colors.sunken },
   emptyText: { gap: Space[0.5] },
+  guestButton: { alignSelf: 'flex-start', marginTop: Space[1.5] },
   root: { flex: 1, backgroundColor: Colors.ground },
   content: { paddingHorizontal: Gutter, paddingTop: Space[2], gap: Space[3] },
   header: { flexDirection: 'row', alignItems: 'center', gap: Space[2], marginBottom: -Space[1.5] },

@@ -43,7 +43,6 @@ const CATEGORY_ICONS: Record<CategoryId, SymbolName> = {
   road_sign: { ios: 'signpost.right', android: 'signpost', web: 'signpost' },
   fallen_tree: { ios: 'tree', android: 'park', web: 'park' },
   garbage: { ios: 'trash', android: 'delete', web: 'delete' },
-  graffiti: { ios: 'paintbrush', android: 'brush', web: 'brush' },
   other: { ios: 'questionmark.circle', android: 'help', web: 'help' },
   public_property: { ios: 'chair.lounge', android: 'chair', web: 'chair' },
 };

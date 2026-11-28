@@ -1,11 +1,11 @@
 /**
  * Push notifications: the backend sends one when a municipality changes the status of an issue I
- * reported (data `{ type: 'issue.status', issueId, status }`, see the contract). The token is tied to
- * the device id while anonymous and to the account once signed in.
+ * reported or confirmed (data `{ type: 'issue.status', issueId, status }`, see the contract). The
+ * token is registered for the signed-in citizen only, right after sign-in, and removed on sign-out.
  *
  * Needs an EAS project id (`npx eas init` writes it to app.json `extra.eas.projectId`). Without
  * one, or in Expo Go on Android (no remote push there since SDK 53), registration is skipped quietly.
- * The permission is not asked on first launch: only after the first report or after signing in.
+ * The permission is asked right after sign-in, never on first launch.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
@@ -17,7 +17,7 @@ import { Platform } from 'react-native';
 
 import { api } from '@/api';
 
-import { authStore, getActiveReporterId } from './auth';
+import { authStore, canAct } from './auth';
 
 const TOKEN_KEY = 'civiclens.pushToken';
 
@@ -43,7 +43,8 @@ function supported(): boolean {
  * (after a report or sign-in); otherwise only registers when permission was already given.
  */
 export async function registerForPush({ ask }: { ask: boolean }): Promise<void> {
-  if (!supported()) return;
+  // Only signed-in citizens with a name report, so only they get notifications (anonymous = 401).
+  if (!supported() || !canAct()) return;
   try {
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') {
@@ -55,7 +56,7 @@ export async function registerForPush({ ask }: { ask: boolean }): Promise<void> 
       await Notifications.setNotificationChannelAsync('default', { name: 'Durum bildirimleri', importance: Notifications.AndroidImportance.HIGH });
     }
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId: projectId() });
-    await api.registerPush(token, await getActiveReporterId());
+    await api.registerPush(token);
     await AsyncStorage.setItem(TOKEN_KEY, token);
   } catch (e) {
     console.info('[push] not registered:', (e as Error).message);
@@ -83,11 +84,12 @@ export function usePushNotifications(ready: boolean) {
   useEffect(() => {
     if (!ready || Platform.OS === 'web') return;
     void registerForPush({ ask: false });
-    let lastUser = authStore.get()?.user.id ?? null;
+    // Register right after sign-in, once the name is set (the name step comes after the code).
+    let wasActive = canAct();
     const offAuth = authStore.subscribe(() => {
-      const user = authStore.get()?.user.id ?? null;
-      if (user && user !== lastUser) void registerForPush({ ask: true }); // moves the token to the account
-      lastUser = user;
+      const active = canAct();
+      if (active && !wasActive) void registerForPush({ ask: true });
+      wasActive = active;
     });
     const sub = Notifications.addNotificationResponseReceivedListener(openFrom);
     // Cold start from a notification tap.

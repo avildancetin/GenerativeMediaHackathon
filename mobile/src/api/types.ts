@@ -11,7 +11,6 @@ export const CATEGORY_IDS = [
   'road_sign',
   'fallen_tree',
   'garbage',
-  'graffiti',
   'other',
   // Added in the contract later; new categories go at the end.
   'public_property',
@@ -89,7 +88,10 @@ export interface Issue {
   status: IssueStatus;
   location: GeoPoint;
   severity: Severity;
+  /** Photo reports + "Ben de gördüm" confirmations. */
   reportCount: number;
+  /** Of which confirmations (absent = 0). */
+  confirmCount?: number;
   priorityScore: number;
   priorityBreakdown: PriorityBreakdown;
   title: string;
@@ -153,9 +155,9 @@ export type UserRole = 'citizen' | 'staff' | 'admin';
 
 export interface User {
   id: string;
-  /** Empty for accounts created with a phone number. */
+  /** Staff/admin login; "" for citizens (they log in by phone). */
   email: string;
-  /** PROPOSED (phone login): E.164, e.g. "+905321234567". */
+  /** Citizens: E.164, e.g. "+905321234567". */
   phone?: string;
   displayName: string;
   role: UserRole;
@@ -166,9 +168,11 @@ export interface AuthResponse {
   token: string;
   expiresAt: string;
   user: User;
+  /** New citizen: ask for the name next, then PATCH /api/auth/me. */
+  needsName?: true;
 }
 
-/** PROPOSED: answer of POST /api/auth/phone/start. */
+/** Answer of POST /api/auth/phone/start. */
 export interface PhoneStartResponse {
   ok: true;
   /** Seconds until another code may be requested. */
@@ -207,26 +211,22 @@ export interface Api {
   getIssues(query?: IssueQuery): Promise<Issue[]>;
   getIssue(id: string): Promise<IssueDetailResponse>;
   getReporter(reporterId: string): Promise<ReporterProfile>;
-  /**
-   * "Ben de gördüm": join an existing issue without a photo; raises its report count.
-   * PROPOSED contract addition (POST /api/issues/:id/confirm, body { reporterId } -> Issue);
-   * not yet in docs/API_CONTRACT.md, needs a contract/* PR with Vildan.
-   */
-  confirmIssue(issueId: string, reporterId: string): Promise<Issue>;
+  /** "Ben de gördüm": POST /api/issues/:id/confirm (citizen login, empty body) -> current Issue. */
+  confirmIssue(issueId: string): Promise<Issue>;
 
   /**
-   * Phone + SMS login for citizens. PROPOSED contract addition (needs Vildan):
-   * POST /api/auth/phone/start { phone } -> PhoneStartResponse, then
-   * POST /api/auth/phone/verify { phone, code, displayName } -> AuthResponse (creates the citizen
-   * on first login, logs in afterwards).
+   * Citizens log in by phone: POST /api/auth/phone/start { phone } -> PhoneStartResponse, then
+   * POST /api/auth/phone/verify { phone, code } -> AuthResponse (`needsName` for a new citizen).
    */
   startPhoneLogin(phone: string): Promise<PhoneStartResponse>;
-  verifyPhoneLogin(input: { phone: string; code: string; displayName: string }): Promise<AuthResponse>;
+  verifyPhoneLogin(input: { phone: string; code: string }): Promise<AuthResponse>;
   /** GET /api/auth/me */
   me(): Promise<{ user: User }>;
+  /** PATCH /api/auth/me { displayName } (≥ 2 characters) */
+  updateName(displayName: string): Promise<{ user: User }>;
   /** POST /api/auth/logout */
   logout(): Promise<void>;
-  /** POST /api/push/register, POST /api/push/unregister */
-  registerPush(expoPushToken: string, reporterId: string): Promise<void>;
+  /** POST /api/push/register (citizen login), POST /api/push/unregister */
+  registerPush(expoPushToken: string): Promise<void>;
   unregisterPush(expoPushToken: string): Promise<void>;
 }

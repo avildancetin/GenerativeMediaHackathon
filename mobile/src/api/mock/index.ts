@@ -5,7 +5,7 @@
  * Steered by keywords in the note field, the SAME keywords as the backend's mock mode
  * (backend/src/pipeline/mock.ts), so test notes behave the same after switching to the backend:
  *   category: "çukur"/"pothole", "kaldırım"/"sidewalk", "rögar"/"drain", "lamba"/"light",
- *             "tabela"/"sign", "ağaç"/"tree", "çöp"/"garbage", "grafiti"/"graffiti"
+ *             "tabela"/"sign", "ağaç"/"tree", "çöp"/"garbage", "bank"/"grafiti" (kent mobilyası)
  *   reject:   "selfie", "bulanık"/"blurry", "ekran görüntüsü"/"screenshot", "nsfw", "emin değil"/"unsure"
  * No category keyword → random category. A report merges into the nearest OPEN issue of the same
  * category within 40 m; otherwise it creates a new issue.
@@ -50,7 +50,8 @@ const CATEGORY_KEYWORDS: [RegExp, CategoryId][] = [
   [/sign|tabela|levha|işaret/i, 'road_sign'],
   [/tree|branch|ağaç|agac|dal\b/i, 'fallen_tree'],
   [/garbage|trash|rubbish|dump|çöp|cop\b/i, 'garbage'],
-  [/graffiti|grafiti|vandal/i, 'graffiti'],
+  // Graffiti counts as damaged municipal property (contract, 2026-11-28).
+  [/graffiti|grafiti|vandal|bank|bench|oyun parkı|durak/i, 'public_property'],
 ];
 
 const REJECT_KEYWORDS: [RegExp, RejectReason][] = [
@@ -302,13 +303,24 @@ export const mockApi: Api = {
     return { ok: true, resendInSec: 60, devCode: MOCK_SMS_CODE };
   },
 
-  async verifyPhoneLogin({ phone, code, displayName }) {
+  async verifyPhoneLogin({ phone, code }) {
     await sleep(600);
     if (code !== MOCK_SMS_CODE) throw new Error('Kod hatalı. Tekrar dene.');
     const existing = mockUsers.get(phone);
-    const user: User = existing ?? { id: newId('usr'), email: '', phone, displayName: displayName.trim(), role: 'citizen', createdAt: new Date().toISOString() };
+    const user: User = existing ?? { id: newId('usr'), email: '', phone, displayName: '', role: 'citizen', createdAt: new Date().toISOString() };
     mockUsers.set(phone, user);
-    return { token: newId('tok'), expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), user };
+    mockCurrent = phone;
+    return { token: newId('tok'), expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), user, ...(user.displayName ? {} : { needsName: true as const }) };
+  },
+
+  async updateName(displayName) {
+    await sleep(300);
+    const user = mockCurrent ? mockUsers.get(mockCurrent) : undefined;
+    if (!user) throw new Error('Önce giriş yapın.');
+    if (displayName.trim().length < 2) throw new Error('Adın en az 2 harf olmalı.');
+    const next = { ...user, displayName: displayName.trim() };
+    mockUsers.set(user.phone!, next);
+    return { user: next };
   },
 
   async me() {
@@ -324,3 +336,4 @@ export const mockApi: Api = {
 
 const MOCK_SMS_CODE = '123456';
 const mockUsers = new Map<string, User>();
+let mockCurrent: string | null = null;

@@ -11,7 +11,6 @@ const CATEGORY_WEIGHT: Record<CategoryId, number> = {
   garbage: 0.5,
   other: 0.4,
   public_property: 0.6,
-  graffiti: 0.3,
 };
 
 /** Same formula as the backend (docs/API_CONTRACT.md → Priority score). Mock mode only. */

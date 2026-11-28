@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { FlowHeader } from '@/components/flow-steps';
+import { Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
 import { LocationPreview } from '@/components/map/location-preview';
 import { PillButton } from '@/components/pill-button';
@@ -35,11 +36,13 @@ export default function DetailsStep() {
         <FlowHeader
           step={3}
           left={
-            <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={6} style={styles.back}>
-              <View style={styles.flip}>
-                <Icon name="chevron" size={14} />
-              </View>
-              <AppText variant="label">{tr.common.back}</AppText>
+            <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={6}>
+              <Glass interactive style={styles.back}>
+                <View style={styles.flip}>
+                  <Icon name="chevron" size={14} />
+                </View>
+                <AppText variant="label">{tr.common.back}</AppText>
+              </Glass>
             </Pressable>
           }
         />
@@ -83,7 +86,7 @@ export default function DetailsStep() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.ground },
-  back: { flexDirection: 'row', alignItems: 'center', gap: Space[1], height: 44, paddingHorizontal: Space[2], borderRadius: Radius.pill, backgroundColor: Colors.surface },
+  back: { flexDirection: 'row', alignItems: 'center', gap: Space[1], height: 44, paddingHorizontal: Space[2], borderRadius: Radius.pill, overflow: 'hidden' },
   flip: { transform: [{ rotate: '180deg' }] },
   content: { paddingHorizontal: Gutter, paddingTop: Space[2], paddingBottom: Space[4], gap: Space[3] },
   intro: { gap: Space[1] },

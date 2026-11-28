@@ -179,6 +179,7 @@ function TopBar({ top }: { top: number }) {
   return (
     <FlowHeader
       step={1}
+      solid
       top={top + Space[1]}
       left={
         <Pressable onPress={exitReportFlow} accessibilityRole="button" hitSlop={6}>

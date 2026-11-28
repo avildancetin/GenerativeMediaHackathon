@@ -29,9 +29,10 @@ export type MyItem = {
 /** My reports and joined issues, newest first, with their issue's current status. Reloads on focus. */
 export function useMyReports() {
   const state = useAsync(async () => {
-    // Reports sent anonymously from this device and, once signed in, those credited to the account.
-    const deviceId = await getReporterId();
+    // Reports belong to the signed-in citizen; a guest has none (reporting needs a sign-in).
     const accountId = authStore.get()?.user.id;
+    if (!accountId) return { items: [] as MyItem[] };
+    const deviceId = await getReporterId(); // earlier anonymous reports from this phone, if any
     const [ids, confirmations] = await Promise.all([getMyReportIds(), getConfirmations()]);
 
     // The server's list for this device id is the source of truth; ids remembered on the device fill

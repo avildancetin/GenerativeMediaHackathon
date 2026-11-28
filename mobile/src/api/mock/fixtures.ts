@@ -21,7 +21,7 @@ const SEEDS: Seed[] = [
   ['road_sign', 4, 2, 1, 'Dur levhası devrilmiş, kavşakta görünmüyor.', -0.0007, -0.0035],
   ['fallen_tree', 5, 5, 0, 'Fırtınada kopan dal kaldırımı kapatıyor.', 0.0014, -0.0041],
   ['garbage', 2, 3, 4, 'Konteyner taşmış, çevreye çöp dağılmış.', -0.0038, 0.0011],
-  ['graffiti', 1, 1, 15, 'Duvarda boya ile yazılar.', 0.0026, 0.0038],
+  ['public_property', 2, 1, 15, 'Parktaki bankın oturma tahtaları kırık.', 0.0026, 0.0038],
   ['sidewalk', 2, 1, 7, 'Engelli rampası kırık.', -0.0019, 0.0042, 'in_progress'],
   ['pothole', 3, 2, 20, 'Otopark girişinde çukur.', 0.0041, -0.0027, 'resolved'],
 ];

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 
 import { ApiError } from '@/api/http';
+import { authStore, canAct } from '@/lib/auth';
 
 /** Phone input "532 123 45 67" (any spacing, optional leading 0 / +90) → "+905321234567", or null. */
 export function toE164(input: string): string | null {
@@ -19,18 +20,34 @@ export function formatTyping(input: string): string {
   return [d.slice(0, 3), d.slice(3, 6), d.slice(6, 8), d.slice(8, 10)].filter(Boolean).join(' ');
 }
 
-/** Leave the sign-in flow, back to wherever it was opened from. */
-export function closeAuth() {
+/** Why sign-in was opened: the action to continue with once the citizen is in. */
+export type AuthReason = 'report' | 'join' | 'profile';
+
+/** Leave the sign-in flow, back to wherever it was opened from; a report continues into the camera. */
+export function closeAuth(reason?: string) {
   if (router.canDismiss()) router.dismissAll();
   if (router.canGoBack()) router.back();
   else router.replace('/');
+  if (reason === 'report') setTimeout(() => router.push('/report/camera'), 350);
+}
+
+/**
+ * Gate for actions that need a citizen with a name. Returns true when allowed; otherwise opens
+ * sign-in (or just the name step for a signed-in citizen without one) and returns false.
+ */
+export function requireCitizen(reason: AuthReason): boolean {
+  const s = authStore.get();
+  if (canAct(s)) return true;
+  if (s) router.push({ pathname: '/auth/name', params: { reason } });
+  else router.push({ pathname: '/auth', params: { reason } });
+  return false;
 }
 
 /**
  * Text for a failed sign-in step. The backend's own Turkish message for what the citizen can fix
  * (wrong or expired code, too many tries, bad number); a generic line for everything else.
  */
-export function authErrorText(e: unknown, generic: string): string {
-  if (e instanceof ApiError) return [400, 410, 422, 429].includes(e.status) ? e.message : generic;
+export function authErrorText(e: unknown, generic: string, own: number[] = [400, 410, 422, 429]): string {
+  if (e instanceof ApiError) return own.includes(e.status) ? e.message : generic;
   return e instanceof Error && e.message ? e.message : generic; // mock mode
 }

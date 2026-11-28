@@ -89,23 +89,20 @@ export const httpApi: Api = {
 
   me: () => request<{ user: User }>('/api/auth/me'),
 
+  updateName: (displayName) =>
+    request<{ user: User }>('/api/auth/me', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName }) }),
+
   logout: async () => {
     await post('/api/auth/logout', {});
   },
 
-  registerPush: async (expoPushToken, reporterId) => {
-    await post('/api/push/register', { expoPushToken, reporterId });
+  registerPush: async (expoPushToken) => {
+    await post('/api/push/register', { expoPushToken });
   },
 
   unregisterPush: async (expoPushToken) => {
     await post('/api/push/unregister', { expoPushToken });
   },
 
-  // Proposed endpoint, see Api.confirmIssue.
-  confirmIssue: (issueId, reporterId) =>
-    request(`/api/issues/${encodeURIComponent(issueId)}/confirm`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reporterId }),
-    }),
+  confirmIssue: (issueId) => request(`/api/issues/${encodeURIComponent(issueId)}/confirm`, { method: 'POST' }),
 };

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@/api';
 import type { Issue } from '@/api/types';
 import { getConfirmedIssueIds, getMyReportIds, rememberConfirmation } from '@/lib/my-reports';
-import { getActiveReporterId } from '@/lib/auth';
+import { requireCitizen } from '@/lib/auth-flow';
 
 export type JoinState = 'unknown' | 'mine' | 'joined' | 'idle' | 'sending' | 'failed';
 
@@ -34,9 +34,11 @@ export function useJoinIssue(issue: Issue | null) {
 
   const join = async () => {
     if (!issue || state === 'sending') return;
+    // Signed out (or no name yet): sign-in first; the citizen taps again afterwards.
+    if (!requireCitizen('join')) return;
     setState('sending');
     try {
-      await api.confirmIssue(issue.id, await getActiveReporterId());
+      await api.confirmIssue(issue.id);
       await rememberConfirmation(issue.id);
       setAdded(1);
       setState('joined');

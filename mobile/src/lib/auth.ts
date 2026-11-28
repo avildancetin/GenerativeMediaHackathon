@@ -1,7 +1,7 @@
 /**
  * The citizen's session: bearer token + user, kept in SecureStore (AsyncStorage in the browser
- * preview, which has no SecureStore). Anonymous use stays possible: with no session the device id
- * is the reporter (see lib/reporter-id.ts).
+ * preview, which has no SecureStore). Viewing is public; reporting, "Ben de gördüm" and push need a
+ * signed-in citizen whose name is set (team decision against spam, see the contract).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
@@ -57,17 +57,33 @@ export const authStore = {
     notify();
     await storage.del(KEY).catch(() => {});
   },
+  /** After the name step (PATCH /api/auth/me). */
+  async updateUser(user: User) {
+    if (!session) return;
+    session = { ...session, user };
+    notify();
+    await storage.set(KEY, JSON.stringify(session)).catch(() => {});
+  },
   /** For the HTTP client. */
   token: () => session?.token ?? null,
 };
+
+/** May act (report, "Ben de gördüm", push): signed in and the name is set. */
+export function canAct(s: Session | null = session): boolean {
+  return !!s && s.user.displayName.trim().length >= 2;
+}
+
+export function useCanAct() {
+  return canAct(useSession());
+}
 
 export function useSession() {
   return useSyncExternalStore(authStore.subscribe, authStore.get, authStore.get);
 }
 
 /**
- * Who reports: the account when signed in (the backend credits reports to `user.id`), otherwise
- * the anonymous device id.
+ * Who reports: the account (the backend credits everything to `user.id` and ignores the form
+ * field). The device id only remains as a harmless fallback for filters while signed out.
  */
 export async function getActiveReporterId(): Promise<string> {
   return session?.user.id ?? getReporterId();

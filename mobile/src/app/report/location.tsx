@@ -96,7 +96,7 @@ export default function LocationStep() {
           top={insets.top + Space[1]}
           left={
             <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={6}>
-              <Glass solid style={styles.capsule}>
+              <Glass interactive style={styles.capsule}>
                 <View style={styles.flip}>
                   <Icon name="chevron" size={14} />
                 </View>
