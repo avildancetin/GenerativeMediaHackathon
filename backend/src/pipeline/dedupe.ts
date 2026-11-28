@@ -6,6 +6,7 @@ import type { CategoryId, GeoPoint, Issue } from '../types.ts';
 import { callVision, extractJson } from './fal.ts';
 import { dedupeSystemPrompt, dedupeUserPrompt } from './prompts.ts';
 import type { StageResult } from './analyze.ts';
+import { NOTE_TR } from '../tr.ts';
 
 export interface Candidate {
   issue: Issue;
@@ -37,7 +38,7 @@ export async function dedupeWithFal(
   photoUrl: string,
   candidates: Candidate[],
 ): Promise<StageResult<DedupeDecision>> {
-  if (candidates.length === 0) return { value: { match: null, candidates }, note: 'no issues nearby' };
+  if (candidates.length === 0) return { value: { match: null, candidates }, note: NOTE_TR.noneNearby };
   const model = config.models.dedupe;
   try {
     const res = await callVision({
@@ -58,8 +59,8 @@ export async function dedupeWithFal(
       costUsd: res.costUsd,
       note:
         (match
-          ? `matched ${match.issue.id} (${Math.round(match.distanceM)} m, conf ${out.confidence.toFixed(2)})`
-          : `${candidates.length} nearby, none the same${hit ? ` (best conf ${out.confidence.toFixed(2)})` : ''}`) +
+          ? NOTE_TR.matched(match.issue.id, Math.round(match.distanceM), out.confidence)
+          : NOTE_TR.noneSame(candidates.length, hit ? out.confidence : undefined)) +
         (out.reason ? `: ${out.reason}` : ''),
     };
   } catch (err) {
@@ -68,7 +69,7 @@ export async function dedupeWithFal(
     return {
       value: { match: null, candidates },
       model,
-      note: `check failed, kept as new issue (${candidates.length} nearby)`,
+      note: NOTE_TR.dedupeFailed(candidates.length),
     };
   }
 }

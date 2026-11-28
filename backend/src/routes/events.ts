@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { ERR } from '../tr.ts';
 import { streamSSE } from 'hono/streaming';
 import { config } from '../config.ts';
 import { since, subscribe, type Envelope } from '../events.ts';
@@ -20,7 +21,7 @@ events.get('/', (c) => {
   const typesParam = c.req.query('types');
   const types = typesParam ? typesParam.split(',').map((t) => t.trim()) : ALL;
   const unknown = types.filter((t) => !(ALL as string[]).includes(t));
-  if (unknown.length) return c.json({ error: `unknown event type(s): ${unknown.join(', ')}` }, 400);
+  if (unknown.length) return c.json({ error: ERR.unknownEventTypes(unknown) }, 400);
   const reporterId = c.req.query('reporterId');
   const lastId = Number(c.req.header('last-event-id') ?? c.req.query('lastEventId') ?? 0) || 0;
 

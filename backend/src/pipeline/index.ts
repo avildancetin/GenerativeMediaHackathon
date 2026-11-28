@@ -6,7 +6,6 @@ import { computeStats } from '../stats.ts';
 import { computePriority, newId, pointsFor } from '../rules.ts';
 import { store, withLock } from '../store.ts';
 import {
-  CATEGORY_LABELS,
   type Analysis,
   type GeoPoint,
   type Issue,
@@ -16,6 +15,7 @@ import {
   type ReportVerdict,
   type SubmitReportResponse,
 } from '../types.ts';
+import { acceptedMessageTr, CATEGORY_TR, mergedMessageTr, REJECT_MESSAGE_TR } from '../tr.ts';
 import { analyzeWithFal, type StageResult } from './analyze.ts';
 import { dedupeWithFal, geoCandidates, type DedupeDecision } from './dedupe.ts';
 import { uploadToFal } from './fal.ts';
@@ -98,7 +98,7 @@ export async function submitReport(input: ReportInput): Promise<SubmitReportResp
     const report = finish('rejected', null);
     store.addReport(report);
     announce(report, null);
-    return { verdict: 'rejected', report, issue: null, message: rejectMessage(analysis.rejectReason), pointsEarned: 0 };
+    return { verdict: 'rejected', report, issue: null, message: REJECT_MESSAGE_TR[analysis.rejectReason ?? 'not_infrastructure'], pointsEarned: 0 };
   }
 
   // Lock from "look for neighbours" to "write", so concurrent reports of one pothole merge.
@@ -125,7 +125,7 @@ export async function submitReport(input: ReportInput): Promise<SubmitReportResp
       verdict,
       report,
       issue,
-      message: verdict === 'merged' ? mergedMessage(issue.reportCount) : acceptedMessage(issue),
+      message: verdict === 'merged' ? mergedMessageTr(issue.reportCount) : acceptedMessageTr(issue.category, issue.severity),
       pointsEarned: pointsFor(verdict),
     };
   });
@@ -147,7 +147,7 @@ function createIssue(reportId: string, photoUrl: string, location: GeoPoint, a: 
     severity: a.severity,
     reportCount: 1,
     ...computePriority({ severity: a.severity, reportCount: 1, category: a.category, createdAt: now }),
-    title: CATEGORY_LABELS[a.category],
+    title: CATEGORY_TR[a.category],
     description: a.description,
     coverPhotoUrl: photoUrl,
     reportIds: [reportId],
@@ -177,23 +177,3 @@ function mergeInto(prev: Issue, reportId: string, at: GeoPoint, a: Analysis, now
   };
 }
 
-function acceptedMessage(issue: Issue): string {
-  const what = CATEGORY_LABELS[issue.category].toLowerCase();
-  return issue.severity >= 4
-    ? `Thanks! We flagged this ${what} as urgent and sent it to the city.`
-    : `Thanks! Your report of a ${what} is now on the city's list.`;
-}
-
-function mergedMessage(reportCount: number): string {
-  const others = reportCount - 1;
-  return `Thanks! ${others} ${others === 1 ? 'neighbour' : 'neighbours'} reported this too. You raised its priority.`;
-}
-
-const REJECT_MESSAGES: Record<RejectReason, string> = {
-  not_infrastructure: "We couldn't see a street problem in this photo. Try again closer, in daylight.",
-  blurry: 'The photo is too blurry or dark to check. Hold still and try again in better light.',
-  unsafe_content: "This photo can't be shown on a public map. Please photograph only the street problem.",
-  not_a_real_photo: 'This looks like a screenshot or a picture of a screen. Please take a photo on the spot.',
-  low_confidence: "We couldn't tell what the problem is. Try a clearer photo, or add a short note.",
-};
-const rejectMessage = (r?: RejectReason) => REJECT_MESSAGES[r ?? 'not_infrastructure'];

@@ -184,7 +184,7 @@ check('analytics bad date → 400', (await json('/api/analytics?from=yesterday',
 const csv = await json('/api/export/issues.csv?status=open', 'GET', undefined, staffToken);
 const csvLines = String(csv.body).trim().split('\r\n');
 check('GET /api/export/issues.csv', csv.status === 200 && csv.headers.get('content-type')?.startsWith('text/csv') === true &&
-  csvLines[0]!.replace('﻿', '').startsWith('id,title,category,status') && csvLines.length >= 3, csvLines.slice(0, 2));
+  csvLines[0]!.replace('﻿', '').startsWith('sorun_no,baslik,kategori,kategori_kodu,durum') && csvLines.length >= 3, csvLines.slice(0, 2));
 
 // Logout revokes only that token.
 check('logout', (await json('/api/auth/logout', 'POST', undefined, citizenToken)).status === 200);

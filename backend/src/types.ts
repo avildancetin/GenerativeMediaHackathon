@@ -26,18 +26,6 @@ export const CATEGORY_WEIGHTS: Record<CategoryId, number> = {
   graffiti: 0.3,
 };
 
-export const CATEGORY_LABELS: Record<CategoryId, string> = {
-  pothole: 'Pothole',
-  sidewalk: 'Broken sidewalk',
-  drainage: 'Blocked drain',
-  streetlight: 'Broken streetlight',
-  road_sign: 'Damaged road sign',
-  fallen_tree: 'Fallen tree',
-  garbage: 'Illegal dumping',
-  graffiti: 'Graffiti',
-  other: 'Other problem',
-};
-
 export type Severity = 1 | 2 | 3 | 4 | 5;
 
 export const ISSUE_STATUSES = ['open', 'in_progress', 'resolved', 'dismissed'] as const;

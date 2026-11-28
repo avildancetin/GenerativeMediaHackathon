@@ -4,6 +4,7 @@ import { config } from '../config.ts';
 import { CATEGORY_IDS, type Analysis, type Severity } from '../types.ts';
 import { ANALYZE_SYSTEM_PROMPT, analyzeUserPrompt } from './prompts.ts';
 import { callVision, extractJson, TimeoutError } from './fal.ts';
+import { ANALYSIS_FAILED_DESCRIPTION, NOTE_TR } from '../tr.ts';
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
@@ -107,8 +108,8 @@ export async function analyzeWithFal(photoUrl: string, note?: string): Promise<S
         model,
         costUsd: cost,
         note: analysis.isValid
-          ? `${analysis.category}, severity ${analysis.severity}`
-          : `rejected: ${analysis.rejectReason}`,
+          ? NOTE_TR.analyzed(analysis.category, analysis.severity)
+          : NOTE_TR.rejected(analysis.rejectReason!),
       };
     } catch (err) {
       lastError = err instanceof TimeoutError ? `timeout: ${err.message}` : String((err as Error).message ?? err);
@@ -116,9 +117,9 @@ export async function analyzeWithFal(photoUrl: string, note?: string): Promise<S
     }
   }
   return {
-    value: lowConfidence('The photo could not be analysed.'),
+    value: lowConfidence(ANALYSIS_FAILED_DESCRIPTION),
     model: tried.join(' → '),
     costUsd: cost,
-    note: `failed: ${lastError}`,
+    note: NOTE_TR.analyzeFailed(lastError),
   };
 }

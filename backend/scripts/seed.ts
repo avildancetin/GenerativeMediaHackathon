@@ -4,13 +4,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { hashPassword } from '../src/auth.ts';
+import { CATEGORY_TR } from '../src/tr.ts';
 import { config } from '../src/config.ts';
 import { UPLOADS_DIR } from '../src/pipeline/mock.ts';
 import { computePriority, newId } from '../src/rules.ts';
 import { store, type StoredUser } from '../src/store.ts';
 import {
   CATEGORY_IDS,
-  CATEGORY_LABELS,
   type CategoryId,
   type Issue,
   type IssueStatus,
@@ -37,41 +37,41 @@ const COLOR: Record<CategoryId, string> = {
 
 const SAMPLES: Record<CategoryId, { d: string; r: string; sev: Severity }[]> = {
   pothole: [
-    { d: 'Large pothole in the right lane of a two-lane street.', r: 'Deep pothole in the right lane, wide enough to damage a tyre.', sev: 4 },
-    { d: 'Deep pothole filled with water at a pedestrian crossing.', r: 'Hidden by water, in a lane used by buses; risk to vehicles and pedestrians.', sev: 5 },
-    { d: 'Cluster of small potholes along the curb.', r: 'Shallow holes near the curb, uncomfortable for cyclists.', sev: 3 },
-    { d: 'Cracked asphalt with a sinking patch near a manhole.', r: 'Surface subsiding around the manhole; will worsen with traffic.', sev: 4 },
+    { d: 'İki şeritli caddenin sağ şeridinde büyük bir çukur.', r: 'Sağ şeritte, lastiğe zarar verecek genişlikte derin bir çukur.', sev: 4 },
+    { d: 'Yaya geçidinde içi su dolu derin bir çukur.', r: 'Su altında görünmüyor ve otobüs şeridinde; araçlar ve yayalar için risk.', sev: 5 },
+    { d: 'Kaldırım kenarı boyunca küçük çukurlar.', r: 'Kenarda sığ çukurlar; bisikletliler için rahatsız edici.', sev: 3 },
+    { d: 'Rögar kapağı çevresinde çatlamış ve çökmekte olan asfalt.', r: 'Rögar çevresinde zemin çöküyor; trafikle birlikte kötüleşecek.', sev: 4 },
   ],
   sidewalk: [
-    { d: 'Several paving slabs broken and lifted on the sidewalk.', r: 'Raised edges of about 5 cm, a clear trip hazard.', sev: 4 },
-    { d: 'Missing curb ramp at a crosswalk.', r: 'Wheelchair and stroller users cannot reach the crossing.', sev: 3 },
-    { d: 'Loose paving stones in front of a bus stop.', r: 'Stones move underfoot in a busy waiting area.', sev: 3 },
+    { d: 'Kaldırımda kırılmış ve yerinden kalkmış parke taşları.', r: 'Yaklaşık 5 cm yükselmiş kenarlar; açık bir takılma tehlikesi.', sev: 4 },
+    { d: 'Yaya geçidinde engelli rampası yok.', r: 'Tekerlekli sandalye ve bebek arabası kullananlar geçide ulaşamıyor.', sev: 3 },
+    { d: 'Otobüs durağının önünde gevşek parke taşları.', r: 'Kalabalık bekleme alanında taşlar ayak altında oynuyor.', sev: 3 },
   ],
   drainage: [
-    { d: 'Blocked storm drain with standing water across the lane.', r: 'Water covers half the lane and splashes pedestrians.', sev: 4 },
-    { d: 'Drain grate clogged with leaves and plastic.', r: 'Fully covered grate; will flood at the next rain.', sev: 3 },
+    { d: 'Şeridi kaplayan su birikintisiyle tıkalı yağmur suyu ızgarası.', r: 'Su şeridin yarısını kaplıyor ve yayalara sıçrıyor.', sev: 4 },
+    { d: 'Yaprak ve plastikle tıkanmış rögar ızgarası.', r: 'Izgara tamamen kapalı; ilk yağmurda su basacak.', sev: 3 },
   ],
   streetlight: [
-    { d: 'Streetlight off on a residential street.', r: 'Dark stretch of about 50 m along a footpath at night.', sev: 3 },
-    { d: 'Leaning lamp post with an open access panel.', r: 'Exposed wiring at hand height next to the sidewalk.', sev: 5 },
+    { d: 'Bir ara sokakta yanmayan sokak lambası.', r: 'Yaya yolunun yaklaşık 50 metresi gece karanlık kalıyor.', sev: 3 },
+    { d: 'Kapağı açık, eğilmiş aydınlatma direği.', r: 'Kaldırımın yanında el hizasında açıkta kablolar var.', sev: 5 },
   ],
   road_sign: [
-    { d: 'Stop sign bent and turned away from traffic.', r: 'Drivers approaching the junction cannot see the sign.', sev: 4 },
-    { d: 'Faded pedestrian crossing markings.', r: 'Zebra stripes barely visible, especially at night.', sev: 3 },
+    { d: 'Eğilmiş ve trafiğe sırtını dönmüş DUR levhası.', r: 'Kavşağa yaklaşan sürücüler levhayı göremiyor.', sev: 4 },
+    { d: 'Silinmiş yaya geçidi çizgileri.', r: 'Zebra çizgileri özellikle gece neredeyse görünmüyor.', sev: 3 },
   ],
   fallen_tree: [
-    { d: 'Large branch lying across the sidewalk.', r: 'Blocks the full width of the sidewalk, forcing people onto the road.', sev: 4 },
-    { d: 'Tree leaning over the road after the storm.', r: 'Trunk cracked at the base, leaning towards the lane.', sev: 5 },
+    { d: 'Kaldırımın üzerine düşmüş büyük bir ağaç dalı.', r: 'Kaldırımın tamamını kapatıyor, yayalar yola inmek zorunda kalıyor.', sev: 4 },
+    { d: 'Fırtınadan sonra yola doğru eğilmiş ağaç.', r: 'Gövde dibinden çatlamış ve şeride doğru eğilmiş.', sev: 5 },
   ],
   garbage: [
-    { d: 'Overflowing bins with bags piled on the pavement.', r: 'Waste spreading onto the sidewalk; hygiene problem.', sev: 2 },
-    { d: 'Dumped furniture and construction waste next to a park.', r: 'Bulky waste partly blocking a footpath.', sev: 3 },
+    { d: 'Taşan çöp konteynerleri ve kaldırıma yığılmış poşetler.', r: 'Atıklar kaldırıma yayılıyor; hijyen sorunu.', sev: 2 },
+    { d: 'Park yanına bırakılmış eşya ve inşaat atığı.', r: 'Büyük hacimli atık yaya yolunu kısmen kapatıyor.', sev: 3 },
   ],
   graffiti: [
-    { d: 'Graffiti sprayed on the wall of a public underpass.', r: 'Cosmetic damage, no safety impact.', sev: 1 },
-    { d: 'Tagged bus shelter panels.', r: 'Cosmetic; panels still intact.', sev: 2 },
+    { d: 'Alt geçit duvarına sprey boyayla yapılmış grafiti.', r: 'Kozmetik hasar, güvenliğe etkisi yok.', sev: 1 },
+    { d: 'Otobüs durağı panellerine yazılmış yazılar.', r: 'Kozmetik; paneller sağlam.', sev: 2 },
   ],
-  other: [{ d: 'Damaged bench with a broken backrest in a park.', r: 'Sharp broken edge on a public bench.', sev: 3 }],
+  other: [{ d: 'Parkta arkalığı kırık bir bank.', r: 'Kamuya açık bankta keskin kırık bir kenar var.', sev: 3 }],
 };
 
 const MIX: CategoryId[] = [
@@ -97,14 +97,14 @@ const ACCOUNTS: { id: string; email: string; displayName: string; role: StoredUs
 const REPORTERS = ACCOUNTS.filter((a) => a.role === 'citizen').map((a) => a.id);
 
 function svg(category: CategoryId, variant: number): string {
-  const label = CATEGORY_LABELS[category];
+  const label = CATEGORY_TR[category];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" viewBox="0 0 1024 768">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" stop-color="${COLOR[category]}"/><stop offset="1" stop-color="#1d232b"/></linearGradient></defs>
   <rect width="1024" height="768" fill="url(#g)"/>
   <text x="512" y="380" font-size="220" text-anchor="middle" dominant-baseline="middle">${EMOJI[category]}</text>
   <text x="512" y="600" font-family="system-ui, sans-serif" font-size="56" fill="#fff" text-anchor="middle">${label}</text>
-  <text x="512" y="670" font-family="system-ui, sans-serif" font-size="28" fill="#ffffffaa" text-anchor="middle">demo seed photo #${variant}</text>
+  <text x="512" y="670" font-family="system-ui, sans-serif" font-size="28" fill="#ffffffaa" text-anchor="middle">demo fotoğrafı #${variant}</text>
 </svg>`;
 }
 
@@ -168,7 +168,7 @@ async function main() {
       severity: sample.sev,
       reportCount,
       ...computePriority({ severity: sample.sev, reportCount, category, createdAt, until: resolvedAt }),
-      title: CATEGORY_LABELS[category],
+      title: CATEGORY_TR[category],
       description: sample.d,
       coverPhotoUrl,
       reportIds,
@@ -180,9 +180,9 @@ async function main() {
 
   // A few rejected reports so the dashboard's stats have all three verdicts.
   for (const [reason, description] of [
-    ['not_infrastructure', 'A selfie of a person in front of a café.'],
-    ['not_a_real_photo', 'A screenshot of a map app.'],
-    ['blurry', 'A dark, motion-blurred photo of a street.'],
+    ['not_infrastructure', 'Bir kafenin önünde çekilmiş bir özçekim.'],
+    ['not_a_real_photo', 'Bir harita uygulamasının ekran görüntüsü.'],
+    ['blurry', 'Bir sokağın karanlık ve hareketten bulanıklaşmış fotoğrafı.'],
   ] as const) {
     reports.push({
       id: newId('rep'),

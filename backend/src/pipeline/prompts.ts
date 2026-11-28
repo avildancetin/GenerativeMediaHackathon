@@ -47,8 +47,9 @@ Rules:
 - Judge only what is visible. Use the citizen note as context, but if it contradicts the photo, trust the photo.
 - categoryConfidence reflects how clearly the photo shows that category; use below 0.5 when unsure.
 - severityRationale: one sentence for municipal staff, citing visible evidence.
-- description: one objective line, max 20 words, in English, no speculation about cause.
-- The note may be in Turkish or English; always answer in English.`;
+- description: one objective line, max 20 words, no speculation about cause.
+- LANGUAGE: write description and severityRationale in natural, fluent Turkish (tr-TR), as a Turkish municipality would. Keep JSON keys and enum values (category, rejectReason) exactly in English as listed above.
+- The note may be in Turkish or English; always write the text fields in Turkish.`;
 
 export function analyzeUserPrompt(note: string | undefined): string {
   const clean = (note ?? '').replace(/\s+/g, ' ').replace(/"/g, "'").trim().slice(0, 500);
@@ -66,7 +67,7 @@ SAME means the same physical defect at the same spot: the same hole or crack sha
 DIFFERENT means another defect, even if it is the same type and nearby.
 
 Reply with ONE JSON object only, no markdown:
-{"match": <the image number of the matching existing issue, where the NEW photo is image 1> or null, "confidence": number 0..1, "reason": "<max 15 words>"}`;
+{"match": <the image number of the matching existing issue, where the NEW photo is image 1> or null, "confidence": number 0..1, "reason": "<max 15 words, in Turkish>"}`;
 }
 
 export function dedupeUserPrompt(candidateCount: number): string {

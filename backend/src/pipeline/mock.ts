@@ -10,9 +10,10 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../config.ts';
-import { CATEGORY_LABELS, type Analysis, type CategoryId, type RejectReason, type Severity } from '../types.ts';
+import { type Analysis, type CategoryId, type RejectReason, type Severity } from '../types.ts';
 import type { StageResult } from './analyze.ts';
 import type { Candidate, DedupeDecision } from './dedupe.ts';
+import { CATEGORY_TR, NOTE_TR } from '../tr.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const jitter = (base: number) => Math.round(base * (0.7 + Math.random() * 0.6));
@@ -39,30 +40,30 @@ const KEYWORDS: [RegExp, CategoryId][] = [
 ];
 
 const REJECTS: [RegExp, RejectReason, string][] = [
-  [/selfie/i, 'not_infrastructure', 'A selfie of a person, no street problem visible.'],
-  [/blurry|bulanık|bulanik/i, 'blurry', 'A blurred photo where no details can be made out.'],
-  [/screenshot|ekran görüntüsü/i, 'not_a_real_photo', 'A screenshot of a phone screen.'],
-  [/nsfw/i, 'unsafe_content', 'Content not suitable for a public map.'],
+  [/selfie/i, 'not_infrastructure', 'Bir kişinin özçekimi; görünür bir sokak sorunu yok.'],
+  [/blurry|bulanık|bulanik/i, 'blurry', 'Ayrıntıların seçilemediği bulanık bir fotoğraf.'],
+  [/screenshot|ekran görüntüsü/i, 'not_a_real_photo', 'Bir telefon ekranının ekran görüntüsü.'],
+  [/nsfw/i, 'unsafe_content', 'Herkese açık haritaya uygun olmayan içerik.'],
 ];
 
 const DESCRIPTIONS: Record<CategoryId, string> = {
-  pothole: 'Pothole in the asphalt of a city street lane.',
-  sidewalk: 'Broken and uneven paving slabs on the sidewalk.',
-  drainage: 'Blocked storm drain with standing water around it.',
-  streetlight: 'Streetlight that appears broken or switched off.',
-  road_sign: 'Damaged road sign, partly bent and hard to read.',
-  fallen_tree: 'Large fallen branch lying across the pavement.',
-  garbage: 'Pile of dumped household waste next to the bins.',
-  graffiti: 'Graffiti sprayed on a public wall.',
-  other: 'A public-space problem that needs inspection.',
+  pothole: 'Cadde şeridinde asfaltta açılmış çukur.',
+  sidewalk: 'Kaldırımda kırık ve yerinden oynamış parke taşları.',
+  drainage: 'Çevresinde su birikmiş tıkalı yağmur suyu ızgarası.',
+  streetlight: 'Arızalı ya da yanmayan sokak lambası.',
+  road_sign: 'Kısmen eğilmiş, okunması zor hasarlı trafik levhası.',
+  fallen_tree: 'Kaldırımın üzerine devrilmiş büyük ağaç dalı.',
+  garbage: 'Çöp konteynerlerinin yanına bırakılmış ev atığı yığını.',
+  graffiti: 'Kamuya ait bir duvara sprey boyayla yapılmış grafiti.',
+  other: 'İncelenmesi gereken bir kamusal alan sorunu.',
 };
 
 const RATIONALES: Record<Severity, string> = {
-  1: 'Cosmetic issue with no impact on safety.',
-  2: 'Minor issue, no risk to people or vehicles.',
-  3: 'Noticeable problem that affects comfort for passers-by.',
-  4: 'Could damage vehicles or trip pedestrians.',
-  5: 'Immediate danger to people or vehicles.',
+  1: 'Güvenliğe etkisi olmayan kozmetik bir sorun.',
+  2: 'Küçük bir sorun; insanlar ve araçlar için risk yok.',
+  3: 'Gelip geçenlerin konforunu etkileyen belirgin bir sorun.',
+  4: 'Araçlara zarar verebilir ya da yayaları düşürebilir.',
+  5: 'İnsanlar ve araçlar için acil tehlike.',
 };
 
 export async function analyzeMock(bytes: Uint8Array, note?: string): Promise<StageResult<Analysis>> {
@@ -73,10 +74,10 @@ export async function analyzeMock(bytes: Uint8Array, note?: string): Promise<Sta
 
   const reject = REJECTS.find(([re]) => re.test(text));
   if (reject || bytes.byteLength < 1024) {
-    const [, reason, description] = reject ?? [null, 'blurry' as const, 'The image is too small to analyse.'];
+    const [, reason, description] = reject ?? [null, 'blurry' as const, 'Görüntü analiz için çok küçük.'];
     return {
       ...base,
-      note: `rejected: ${reason}`,
+      note: NOTE_TR.rejected(reason),
       value: {
         isValid: false,
         rejectReason: reason,
@@ -104,20 +105,20 @@ export async function analyzeMock(bytes: Uint8Array, note?: string): Promise<Sta
     categoryConfidence: Math.round(confidence * 100) / 100,
     severity,
     severityRationale: RATIONALES[severity],
-    description: DESCRIPTIONS[category] ?? CATEGORY_LABELS[category],
+    description: DESCRIPTIONS[category] ?? CATEGORY_TR[category],
   };
-  return { ...base, value, note: unsure ? 'rejected: low_confidence' : `${category}, severity ${severity}` };
+  return { ...base, value, note: unsure ? NOTE_TR.rejected('low_confidence') : NOTE_TR.analyzed(category, severity) };
 }
 
 /** Mock dedupe: the nearest same-category open issue within the radius is "the same problem". */
 export async function dedupeMock(candidates: Candidate[]): Promise<StageResult<DedupeDecision>> {
-  if (candidates.length === 0) return { value: { match: null, candidates }, note: 'no issues nearby' };
+  if (candidates.length === 0) return { value: { match: null, candidates }, note: NOTE_TR.noneNearby };
   await sleep(jitter(config.pipeline.mockLatencyMs * 0.3));
   const match = candidates[0]!;
   return {
     value: { match, candidates },
     model: 'mock',
     costUsd: 0,
-    note: `matched ${match.issue.id} (${Math.round(match.distanceM)} m)`,
+    note: NOTE_TR.matched(match.issue.id, Math.round(match.distanceM), 1),
   };
 }

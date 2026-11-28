@@ -1,6 +1,7 @@
 // Municipality analytics: pure aggregation over the store, no extra storage.
 import { withFreshPriority } from './rules.ts';
 import { store } from './store.ts';
+import { CATEGORY_TR, SEVERITY_TR, STATUS_TR } from './tr.ts';
 import { CATEGORY_IDS, type Analytics, type CategoryId, type GeoPoint, type Issue, type RejectReason } from './types.ts';
 
 const DAY_MS = 86_400_000;
@@ -104,26 +105,30 @@ export function computeAnalytics(opts: { from?: Date; to?: Date; cellM?: number 
 
 // ---- CSV export
 
+// Turkish headers and labels for municipality staff; *_kodu columns keep the API ids for re-import.
 const COLUMNS: [string, (i: Issue) => string | number | undefined][] = [
-  ['id', (i) => i.id],
-  ['title', (i) => i.title],
-  ['category', (i) => i.category],
-  ['status', (i) => i.status],
-  ['severity', (i) => i.severity],
-  ['priority_score', (i) => i.priorityScore],
-  ['priority_severity', (i) => i.priorityBreakdown.severity],
-  ['priority_reports', (i) => i.priorityBreakdown.reports],
-  ['priority_category', (i) => i.priorityBreakdown.category],
-  ['priority_age', (i) => i.priorityBreakdown.age],
-  ['report_count', (i) => i.reportCount],
-  ['lat', (i) => i.location.lat],
-  ['lng', (i) => i.location.lng],
-  ['description', (i) => i.description],
-  ['created_at', (i) => i.createdAt],
-  ['updated_at', (i) => i.updatedAt],
-  ['resolved_at', (i) => i.resolvedAt],
-  ['cover_photo_url', (i) => i.coverPhotoUrl],
-  ['fix_preview_url', (i) => i.fixPreviewUrl],
+  ['sorun_no', (i) => i.id],
+  ['baslik', (i) => i.title],
+  ['kategori', (i) => CATEGORY_TR[i.category]],
+  ['kategori_kodu', (i) => i.category],
+  ['durum', (i) => STATUS_TR[i.status]],
+  ['durum_kodu', (i) => i.status],
+  ['siddet', (i) => i.severity],
+  ['siddet_aciklama', (i) => SEVERITY_TR[i.severity]],
+  ['oncelik_puani', (i) => i.priorityScore],
+  ['oncelik_siddet', (i) => i.priorityBreakdown.severity],
+  ['oncelik_bildirim', (i) => i.priorityBreakdown.reports],
+  ['oncelik_kategori', (i) => i.priorityBreakdown.category],
+  ['oncelik_bekleme', (i) => i.priorityBreakdown.age],
+  ['bildirim_sayisi', (i) => i.reportCount],
+  ['enlem', (i) => i.location.lat],
+  ['boylam', (i) => i.location.lng],
+  ['aciklama', (i) => i.description],
+  ['olusturulma', (i) => i.createdAt],
+  ['guncellenme', (i) => i.updatedAt],
+  ['cozulme', (i) => i.resolvedAt],
+  ['fotograf', (i) => i.coverPhotoUrl],
+  ['onarim_onizleme', (i) => i.fixPreviewUrl],
 ];
 
 function cell(v: string | number | undefined): string {

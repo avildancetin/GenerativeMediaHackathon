@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { ERR } from '../tr.ts';
 import type { AuthVars } from '../auth.ts';
 import { config } from '../config.ts';
 import { ACCEPTED_MIME, submitReport } from '../pipeline/index.ts';
@@ -6,7 +7,7 @@ import { store } from '../store.ts';
 
 export const reports = new Hono<AuthVars>();
 
-const tooLarge = () => `Photo too large (max ${config.maxUploadBytes / 1024 / 1024} MB). Resize on device.`;
+const tooLarge = () => ERR.photoTooLarge(config.maxUploadBytes / 1024 / 1024);
 
 reports.post('/', async (c) => {
   const len = Number(c.req.header('content-length') ?? 0);
@@ -16,19 +17,19 @@ reports.post('/', async (c) => {
   try {
     form = await c.req.formData();
   } catch {
-    return c.json({ error: 'Expected multipart/form-data with a "photo" file.' }, 400);
+    return c.json({ error: ERR.expectedMultipart }, 400);
   }
 
   const photo = form.get('photo');
   if (!(photo instanceof File) || photo.size === 0) {
-    return c.json({ error: 'Field "photo" (file) is required.' }, 400);
+    return c.json({ error: ERR.photoRequired }, 400);
   }
   if (photo.size > config.maxUploadBytes) return c.json({ error: tooLarge() }, 413);
 
   // Some clients (React Native) send an empty or generic type; treat those as JPEG.
   const mime = !photo.type || photo.type === 'application/octet-stream' ? 'image/jpeg' : photo.type.toLowerCase();
   if (!ACCEPTED_MIME.includes(mime)) {
-    return c.json({ error: `Unsupported photo type "${photo.type}". Use JPEG or PNG.` }, 415);
+    return c.json({ error: ERR.unsupportedType(photo.type) }, 415);
   }
 
   const lat = Number(form.get('lat'));
@@ -41,7 +42,7 @@ reports.post('/', async (c) => {
     Math.abs(lat) > 90 ||
     Math.abs(lng) > 180
   ) {
-    return c.json({ error: 'Fields "lat" and "lng" must be valid WGS84 numbers.' }, 400);
+    return c.json({ error: ERR.badLatLng }, 400);
   }
 
   // Logged in ⇒ the account id is the reporter (points follow the person across devices).
@@ -61,7 +62,7 @@ reports.post('/', async (c) => {
     return c.json(result);
   } catch (err) {
     console.error('[report] pipeline error', err);
-    return c.json({ error: 'Could not process the photo right now. Please try again.' }, 502);
+    return c.json({ error: ERR.pipelineFailed }, 502);
   }
 });
 
@@ -72,7 +73,7 @@ reports.post('/', async (c) => {
 reports.get('/', (c) => {
   const { reporterId, verdict, issueId } = c.req.query();
   if (verdict && !['accepted', 'merged', 'rejected'].includes(verdict)) {
-    return c.json({ error: 'verdict must be one of accepted, merged, rejected' }, 400);
+    return c.json({ error: ERR.badEnum('verdict', ['accepted', 'merged', 'rejected']) }, 400);
   }
   const limit = Math.max(1, Math.min(500, Number(c.req.query('limit')) || 50));
   const list = store
@@ -87,5 +88,5 @@ reports.get('/', (c) => {
 
 reports.get('/:id', (c) => {
   const report = store.getReport(c.req.param('id'));
-  return report ? c.json(report) : c.json({ error: 'Report not found' }, 404);
+  return report ? c.json(report) : c.json({ error: ERR.reportNotFound }, 404);
 });

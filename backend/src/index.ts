@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { ERR } from './tr.ts';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
@@ -45,16 +46,16 @@ const MIME: Record<string, string> = {
 app.get('/uploads/*', (c) => {
   const rel = decodeURIComponent(c.req.path.slice('/uploads/'.length));
   const file = path.resolve(UPLOADS_DIR, rel);
-  if (!file.startsWith(UPLOADS_DIR + path.sep) || !fs.existsSync(file)) return c.json({ error: 'Not found' }, 404);
+  if (!file.startsWith(UPLOADS_DIR + path.sep) || !fs.existsSync(file)) return c.json({ error: ERR.notFoundRoute(c.req.method, c.req.path) }, 404);
   c.header('Content-Type', MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream');
   c.header('Cache-Control', 'public, max-age=3600');
   return c.body(fs.readFileSync(file));
 });
 
-app.notFound((c) => c.json({ error: `No route for ${c.req.method} ${c.req.path}` }, 404));
+app.notFound((c) => c.json({ error: ERR.notFoundRoute(c.req.method, c.req.path) }, 404));
 app.onError((err, c) => {
   console.error('[server]', err);
-  return c.json({ error: 'Internal server error' }, 500);
+  return c.json({ error: ERR.internal }, 500);
 });
 
 export { app };

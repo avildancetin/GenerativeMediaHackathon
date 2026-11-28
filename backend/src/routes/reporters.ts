@@ -1,18 +1,12 @@
 import { Hono } from 'hono';
 import { POINTS, pointsFor } from '../rules.ts';
 import { store } from '../store.ts';
+import { BADGES_TR } from '../tr.ts';
 import type { Badge, ReporterProfile } from '../types.ts';
 
 export const reporters = new Hono();
 
-const BADGES = {
-  first: { id: 'first_report', label: 'First report', emoji: '📸', description: 'Sent your first report.' },
-  spotter: { id: 'spotter', label: 'Spotter', emoji: '🔍', description: '5 reports accepted.' },
-  guardian: { id: 'guardian', label: 'City guardian', emoji: '🛡️', description: '20 reports accepted.' },
-  confirmer: { id: 'confirmer', label: 'Confirmer', emoji: '🤝', description: 'Confirmed a problem a neighbour reported.' },
-  fixer: { id: 'fixer', label: 'Got it fixed', emoji: '🛠️', description: 'A problem you reported was resolved.' },
-  hazard: { id: 'hazard_hunter', label: 'Hazard hunter', emoji: '🚨', description: 'Reported a severity 5 hazard.' },
-} satisfies Record<string, Badge>;
+const BADGES = BADGES_TR;
 
 /** Derived on read from reports + issue status, so points can never drift out of sync. */
 export function reporterProfile(reporterId: string): ReporterProfile {

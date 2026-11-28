@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { ERR } from '../tr.ts';
 import { requireRole, type AuthVars } from '../auth.ts';
 import { publish } from '../events.ts';
 import { distanceM, withFreshPriority } from '../rules.ts';
@@ -19,13 +20,13 @@ issues.get('/', (c) => {
   const q = c.req.query();
   const statuses = parseList<IssueStatus>(q.status, ISSUE_STATUSES);
   const categories = parseList<CategoryId>(q.category, CATEGORY_IDS);
-  if (statuses === 'invalid') return c.json({ error: `status must be one of ${ISSUE_STATUSES.join(', ')}` }, 400);
-  if (categories === 'invalid') return c.json({ error: `category must be one of ${CATEGORY_IDS.join(', ')}` }, 400);
+  if (statuses === 'invalid') return c.json({ error: ERR.badEnum('status', ISSUE_STATUSES) }, 400);
+  if (categories === 'invalid') return c.json({ error: ERR.badEnum('category', CATEGORY_IDS) }, 400);
 
   let near: { lat: number; lng: number } | null = null;
   if (q.near) {
     const [lat, lng] = q.near.split(',').map(Number);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return c.json({ error: 'near must be "lat,lng"' }, 400);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return c.json({ error: ERR.badNear }, 400);
     near = { lat: lat!, lng: lng! };
   }
   const radius = Number(q.radius) > 0 ? Number(q.radius) : 1000;
@@ -46,18 +47,18 @@ issues.get('/', (c) => {
 
 issues.get('/:id', (c) => {
   const issue = store.getIssue(c.req.param('id'));
-  if (!issue) return c.json({ error: 'Issue not found' }, 404);
+  if (!issue) return c.json({ error: ERR.issueNotFound }, 404);
   const reports = [...store.reportsForIssue(issue.id)].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return c.json({ issue: withFreshPriority(issue), reports });
 });
 
 issues.patch('/:id', requireRole('staff', 'admin'), async (c) => {
   const issue = store.getIssue(c.req.param('id'));
-  if (!issue) return c.json({ error: 'Issue not found' }, 404);
+  if (!issue) return c.json({ error: ERR.issueNotFound }, 404);
   const body = (await c.req.json().catch(() => null)) as { status?: unknown } | null;
   const status = body?.status;
   if (typeof status !== 'string' || !(ISSUE_STATUSES as readonly string[]).includes(status)) {
-    return c.json({ error: `Body must be { "status": ${ISSUE_STATUSES.map((s) => `"${s}"`).join(' | ')} }` }, 400);
+    return c.json({ error: ERR.badStatusBody(ISSUE_STATUSES) }, 400);
   }
   const now = new Date().toISOString();
   const closed = status === 'resolved' || status === 'dismissed';

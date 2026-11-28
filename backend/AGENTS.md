@@ -34,6 +34,14 @@ Owner: **Person 1**. Read the root `AGENTS.md` first. Only edit files inside `ba
 | `npm run bench -- <folder> [m1,m2]` | compare vision models on our prompt + photos (needs `FAL_KEY`) |
 | `npm run typecheck` | `tsc --noEmit` |
 
+## Language
+
+Every human-readable string the API returns is **Turkish** (AI descriptions and rationales,
+issue titles, citizen messages, stage notes, badges, error messages, CSV headers). All of it lives
+in `src/tr.ts`; the analyze/dedupe prompts tell the model to write Turkish. Ids and enum values
+(`pothole`, `open`, `not_infrastructure`…) stay English because they are API keys. Code, comments
+and logs stay English (repo rule).
+
 ## Accounts and auth
 
 Email + password accounts with three roles: `citizen` (self sign-up in the app), `staff` and
@@ -83,6 +91,7 @@ backend/
     stats.ts          # Stats aggregation (REST + stats.updated events)
     auth.ts           # password hashing, sessions, attachUser / requireRole middleware
     analytics.ts      # staff analytics + CSV export
+    tr.ts             # ALL user-facing Turkish text (labels, messages, errors, badges)
     routes/           # reports, issues, stats, reporters, events (SSE), auth, admin, analytics
     pipeline/
       index.ts        # orchestrator, records per-stage ms + cost

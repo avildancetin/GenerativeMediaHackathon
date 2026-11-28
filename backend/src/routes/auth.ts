@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { ERR } from '../tr.ts';
 import { Hono } from 'hono';
 import {
   clearLoginFailures,
@@ -30,9 +31,9 @@ auth.post('/register', async (c) => {
   const email = normalizeEmail(str(body.email));
   const password = str(body.password);
   const displayName = str(body.displayName).trim().slice(0, 40) || email.split('@')[0]!;
-  if (!isValidEmail(email)) return c.json({ error: 'Enter a valid email address.' }, 400);
-  if (password.length < PASSWORD_MIN) return c.json({ error: `Password must be at least ${PASSWORD_MIN} characters.` }, 400);
-  if (store.getUserByEmail(email)) return c.json({ error: 'An account with this email already exists.' }, 409);
+  if (!isValidEmail(email)) return c.json({ error: ERR.invalidEmail }, 400);
+  if (password.length < PASSWORD_MIN) return c.json({ error: ERR.passwordTooShort(PASSWORD_MIN) }, 400);
+  if (store.getUserByEmail(email)) return c.json({ error: ERR.emailTaken }, 409);
 
   const user = {
     id: `usr_${randomBytes(5).toString('hex')}`,
@@ -53,13 +54,13 @@ auth.post('/login', async (c) => {
   const password = str(body.password);
   const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local';
   const key = `${email}|${ip}`;
-  if (loginBlocked(key)) return c.json({ error: 'Too many failed attempts. Try again in 15 minutes.' }, 429);
+  if (loginBlocked(key)) return c.json({ error: ERR.tooManyAttempts }, 429);
 
   const user = store.getUserByEmail(email);
   // Same message for unknown email and wrong password, so emails cannot be probed.
   if (!user || !(await verifyPassword(password, user.passwordHash))) {
     recordLoginFailure(key);
-    return c.json({ error: 'Wrong email or password.' }, 401);
+    return c.json({ error: ERR.wrongCredentials }, 401);
   }
   clearLoginFailures(key);
   return c.json(createSession(user));
@@ -81,15 +82,15 @@ auth.patch('/me', requireRole('citizen', 'staff', 'admin'), async (c) => {
   const user = { ...c.get('user')! };
   if (body.displayName !== undefined) {
     const name = str(body.displayName).trim().slice(0, 40);
-    if (!name) return c.json({ error: 'displayName cannot be empty.' }, 400);
+    if (!name) return c.json({ error: ERR.emptyDisplayName }, 400);
     user.displayName = name;
   }
   if (body.newPassword !== undefined) {
     if (!(await verifyPassword(str(body.currentPassword), user.passwordHash))) {
-      return c.json({ error: 'Current password is wrong.' }, 401);
+      return c.json({ error: ERR.wrongCurrentPassword }, 401);
     }
     if (str(body.newPassword).length < PASSWORD_MIN) {
-      return c.json({ error: `Password must be at least ${PASSWORD_MIN} characters.` }, 400);
+      return c.json({ error: ERR.passwordTooShort(PASSWORD_MIN) }, 400);
     }
     user.passwordHash = await hashPassword(str(body.newPassword));
     // Log out every other device; the caller gets a fresh token.

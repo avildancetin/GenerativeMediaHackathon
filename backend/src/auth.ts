@@ -2,6 +2,7 @@
 // to manage: tokens are random, only their SHA-256 hash is stored, so a leaked db.json cannot be
 // replayed as a session.
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { ERR } from './tr.ts';
 import { promisify } from 'node:util';
 import type { Context, MiddlewareHandler } from 'hono';
 import { config } from './config.ts';
@@ -84,8 +85,8 @@ export function requireRole(...roles: UserRole[]): MiddlewareHandler<AuthVars> {
     // Escape hatch for frontend work before login screens exist. Never enable in the demo.
     if (config.auth.disableStaffAuth && roles.includes('staff')) return next();
     const user = c.get('user');
-    if (!user) return c.json({ error: 'Log in first (Authorization: Bearer <token>).' }, 401);
-    if (!roles.includes(user.role)) return c.json({ error: `Requires role: ${roles.join(' or ')}.` }, 403);
+    if (!user) return c.json({ error: ERR.loginRequired }, 401);
+    if (!roles.includes(user.role)) return c.json({ error: ERR.roleRequired(roles) }, 403);
     await next();
   };
 }

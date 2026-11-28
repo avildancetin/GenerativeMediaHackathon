@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { ERR } from '../tr.ts';
 import { Hono } from 'hono';
 import { hashPassword, isValidEmail, normalizeEmail, PASSWORD_MIN, publicUser, requireRole, type AuthVars } from '../auth.ts';
 import { store } from '../store.ts';
@@ -27,10 +28,10 @@ admin.post('/users', async (c) => {
   const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const email = normalizeEmail(str(body.email));
   const role = body.role ?? 'staff';
-  if (!isValidEmail(email)) return c.json({ error: 'Enter a valid email address.' }, 400);
-  if (str(body.password).length < PASSWORD_MIN) return c.json({ error: `Password must be at least ${PASSWORD_MIN} characters.` }, 400);
-  if (!isRole(role)) return c.json({ error: `role must be one of ${USER_ROLES.join(', ')}` }, 400);
-  if (store.getUserByEmail(email)) return c.json({ error: 'An account with this email already exists.' }, 409);
+  if (!isValidEmail(email)) return c.json({ error: ERR.invalidEmail }, 400);
+  if (str(body.password).length < PASSWORD_MIN) return c.json({ error: ERR.passwordTooShort(PASSWORD_MIN) }, 400);
+  if (!isRole(role)) return c.json({ error: ERR.badEnum('role', USER_ROLES) }, 400);
+  if (store.getUserByEmail(email)) return c.json({ error: ERR.emailTaken }, 409);
   const user = {
     id: `usr_${randomBytes(5).toString('hex')}`,
     email,
@@ -46,13 +47,13 @@ admin.post('/users', async (c) => {
 /** PATCH /api/admin/users/:id { role?, displayName? } → { user }. A role change logs the user out. */
 admin.patch('/users/:id', async (c) => {
   const target = store.getUser(c.req.param('id'));
-  if (!target) return c.json({ error: 'User not found' }, 404);
+  if (!target) return c.json({ error: ERR.userNotFound }, 404);
   const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const next = { ...target };
   if (body.role !== undefined) {
-    if (!isRole(body.role)) return c.json({ error: `role must be one of ${USER_ROLES.join(', ')}` }, 400);
+    if (!isRole(body.role)) return c.json({ error: ERR.badEnum('role', USER_ROLES) }, 400);
     if (target.id === c.get('user')?.id && body.role !== 'admin') {
-      return c.json({ error: 'You cannot remove your own admin role.' }, 400);
+      return c.json({ error: ERR.cannotDemoteSelf }, 400);
     }
     next.role = body.role;
   }

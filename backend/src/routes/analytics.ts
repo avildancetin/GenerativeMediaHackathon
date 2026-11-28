@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { ERR } from '../tr.ts';
 import { computeAnalytics, issuesToCsv } from '../analytics.ts';
 import { requireRole, type AuthVars } from '../auth.ts';
 import { withFreshPriority } from '../rules.ts';
@@ -18,8 +19,8 @@ const parseDate = (s: string | undefined, endOfDay = false): Date | undefined | 
 analytics.get('/analytics', (c) => {
   const from = parseDate(c.req.query('from'));
   const to = parseDate(c.req.query('to'), true);
-  if (from === 'invalid' || to === 'invalid') return c.json({ error: 'from/to must be dates (YYYY-MM-DD or ISO).' }, 400);
-  if (from && to && from > to) return c.json({ error: 'from must be before to.' }, 400);
+  if (from === 'invalid' || to === 'invalid') return c.json({ error: ERR.badDates }, 400);
+  if (from && to && from > to) return c.json({ error: ERR.fromAfterTo }, 400);
   const cellM = Number(c.req.query('cellM')) || undefined;
   return c.json(computeAnalytics({ from, to, cellM }));
 });
@@ -28,8 +29,8 @@ analytics.get('/analytics', (c) => {
 analytics.get('/export/issues.csv', (c) => {
   const status = c.req.query('status')?.split(',').filter(Boolean);
   const category = c.req.query('category')?.split(',').filter(Boolean);
-  if (status?.some((s) => !(ISSUE_STATUSES as readonly string[]).includes(s))) return c.json({ error: 'invalid status' }, 400);
-  if (category?.some((s) => !(CATEGORY_IDS as readonly string[]).includes(s))) return c.json({ error: 'invalid category' }, 400);
+  if (status?.some((s) => !(ISSUE_STATUSES as readonly string[]).includes(s))) return c.json({ error: ERR.badEnum('status', ISSUE_STATUSES) }, 400);
+  if (category?.some((s) => !(CATEGORY_IDS as readonly string[]).includes(s))) return c.json({ error: ERR.badEnum('category', CATEGORY_IDS) }, 400);
   const issues = store
     .listIssues()
     .filter((i) => !status || status.includes(i.status))
@@ -38,6 +39,6 @@ analytics.get('/export/issues.csv', (c) => {
     .sort((a, b) => b.priorityScore - a.priorityScore);
   const date = new Date().toISOString().slice(0, 10);
   c.header('Content-Type', 'text/csv; charset=utf-8');
-  c.header('Content-Disposition', `attachment; filename="issues-${date}.csv"`);
+  c.header('Content-Disposition', `attachment; filename="sorunlar-${date}.csv"`);
   return c.body(issuesToCsv(issues));
 });
