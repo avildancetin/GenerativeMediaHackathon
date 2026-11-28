@@ -22,7 +22,7 @@ const FILL: Record<Variant, { bg: string; pressed: string; fg: string }> = {
 };
 
 /**
- * Pill button. `action` (cobalt) only for reporting/sending; `ink` for other primary actions;
+ * Pill button. `action` (emerald) only for reporting/sending; `ink` for other primary actions;
  * `quiet` for secondary ones.
  */
 export function PillButton({ label, variant = 'ink', icon, size = 'large', style, disabled, ...rest }: Props) {

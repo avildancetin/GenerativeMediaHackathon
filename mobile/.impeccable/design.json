@@ -6,7 +6,7 @@
     "colorMeta": {
       "action": {
         "role": "primary",
-        "displayName": "Signal Cobalt",
+        "displayName": "Signal Emerald",
         "canonical": "oklch(50.8% 0.244 267)",
         "tonalRamp": [
           "#020037",
@@ -21,7 +21,7 @@
       },
       "action-pressed": {
         "role": "primary",
-        "displayName": "Signal Cobalt Pressed",
+        "displayName": "Signal Emerald Pressed",
         "canonical": "oklch(44.2% 0.219 267)",
         "tonalRamp": [
           "#010132",
@@ -36,7 +36,7 @@
       },
       "on-action": {
         "role": "primary",
-        "displayName": "White on Cobalt",
+        "displayName": "White on Emerald",
         "canonical": "oklch(100.0% 0.000 90)",
         "tonalRamp": [
           "#0B0B0B",
@@ -336,7 +336,7 @@
       "refersTo": "button-action",
       "description": "The report / send action, and nothing else.",
       "html": "<button class=\"ds-pill ds-pill-action\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13.5\" r=\"3.5\"/></svg>Gönder</button>",
-      "css": ".ds-pill { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 24px; border: none; border-radius: 999px; font-size: 16px; line-height: 20px; font-weight: 600; cursor: pointer; transition: background-color 120ms ease-out; } .ds-pill:focus-visible { outline: 2px solid #141414; outline-offset: 3px; } .ds-pill-action { background: #2B4BEE; color: #FFFFFF; } .ds-pill-action:hover, .ds-pill-action:active { background: #1F3BC9; }"
+      "css": ".ds-pill { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 24px; border: none; border-radius: 999px; font-size: 16px; line-height: 20px; font-weight: 600; cursor: pointer; transition: background-color 120ms ease-out; } .ds-pill:focus-visible { outline: 2px solid #141414; outline-offset: 3px; } .ds-pill-action { background: #0F7B54; color: #FFFFFF; } .ds-pill-action:hover, .ds-pill-action:active { background: #0A6542; }"
     },
     {
       "name": "Ink Pill",
@@ -358,9 +358,9 @@
       "name": "Report Accessory",
       "kind": "custom",
       "refersTo": "report-accessory-lens",
-      "description": "The report entry in the tab bar bottom accessory: cobalt camera lens, title, hint, chevron.",
+      "description": "The report entry in the tab bar bottom accessory: emerald camera lens, title, hint, chevron.",
       "html": "<button class=\"ds-acc\"><span class=\"ds-acc-lens\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13.5\" r=\"3.5\"/></svg></span><span class=\"ds-acc-text\"><span class=\"t\">Sorun bildir</span><span class=\"h\">Fotoğrafını çek, gerisini biz hallederiz</span></span><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#6F6D67\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 5l7 7-7 7\"/></svg></button>",
-      "css": ".ds-acc { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: flex; align-items: center; gap: 12px; width: 350px; height: 56px; padding: 0 12px; border: none; border-radius: 999px; background: #FFFFFF; color: #141414; text-align: left; cursor: pointer; } .ds-acc:hover, .ds-acc:active { opacity: 0.6; } .ds-acc:focus-visible { outline: 2px solid #141414; outline-offset: 3px; } .ds-acc-lens { width: 36px; height: 36px; flex: none; border-radius: 18px; background: #2B4BEE; color: #FFFFFF; display: flex; align-items: center; justify-content: center; } .ds-acc-text { flex: 1; display: flex; flex-direction: column; min-width: 0; } .ds-acc-text .t { font-size: 16px; line-height: 20px; font-weight: 600; } .ds-acc-text .h { font-size: 13px; line-height: 17px; font-weight: 500; letter-spacing: 0.1px; color: #62605B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+      "css": ".ds-acc { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: flex; align-items: center; gap: 12px; width: 350px; height: 56px; padding: 0 12px; border: none; border-radius: 999px; background: #FFFFFF; color: #141414; text-align: left; cursor: pointer; } .ds-acc:hover, .ds-acc:active { opacity: 0.6; } .ds-acc:focus-visible { outline: 2px solid #141414; outline-offset: 3px; } .ds-acc-lens { width: 36px; height: 36px; flex: none; border-radius: 18px; background: #0F7B54; color: #FFFFFF; display: flex; align-items: center; justify-content: center; } .ds-acc-text { flex: 1; display: flex; flex-direction: column; min-width: 0; } .ds-acc-text .t { font-size: 16px; line-height: 20px; font-weight: 600; } .ds-acc-text .h { font-size: 13px; line-height: 17px; font-weight: 500; letter-spacing: 0.1px; color: #62605B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
     },
     {
       "name": "Issue Sheet",
@@ -421,10 +421,10 @@
   ],
   "narrative": {
     "northStar": "The Roadworks Sign on a Quiet Street",
-    "overview": "The app is a pale, calm street: an off-white ground, ink type, hairline rows and a lot of air. On that street stands exactly one bright thing, a cobalt sign that says \"report it\". It lives in the native tab bar's bottom accessory, so it is one tap away on every tab without occupying any page. Everything a citizen does other than reporting or sending is set in black pills and plain rows, so the cobalt never has to compete. The second idea comes from the road itself: lane markings. Severity is five painted dashes, progress and status are a centre line whose travelled stretch is solid paint and whose road ahead is still dashed.\n\nDensity is low and one-handed. Screens are a single column inside a 20px gutter, type is large (17px body, 28px display), every target is at least 44pt (48dp on Android), and lists are rows separated by hairlines, never a grid of cards. Depth is flat: surfaces sit on the ground by tone alone, and a shadow appears only on things that float over the map. The voice is a serious public service that is still pleasant to use: geometric type that never goes bold at large sizes, generous whitespace, no ornament, no game.\n\nThe user rejected a card grid of widgets (\"style only, not widget cards\"), points and badges, and a yellow report block on Home; the direction contract rejects the category default of a grey municipal form wizard with a blue header.",
+    "overview": "The app is a pale, calm street: an off-white ground, ink type, hairline rows and a lot of air. On that street stands exactly one bright thing, a emerald sign that says \"report it\". It lives in the native tab bar's bottom accessory, so it is one tap away on every tab without occupying any page. Everything a citizen does other than reporting or sending is set in black pills and plain rows, so the emerald never has to compete. The second idea comes from the road itself: lane markings. Severity is five painted dashes, progress and status are a centre line whose travelled stretch is solid paint and whose road ahead is still dashed.\n\nDensity is low and one-handed. Screens are a single column inside a 20px gutter, type is large (17px body, 28px display), every target is at least 44pt (48dp on Android), and lists are rows separated by hairlines, never a grid of cards. Depth is flat: surfaces sit on the ground by tone alone, and a shadow appears only on things that float over the map. The voice is a serious public service that is still pleasant to use: geometric type that never goes bold at large sizes, generous whitespace, no ornament, no game.\n\nThe user rejected a card grid of widgets (\"style only, not widget cards\"), points and badges, and a yellow report block on Home; the direction contract rejects the category default of a grey municipal form wizard with a blue header.",
     "keyCharacteristics": [
       "Warm off-white ground with white raised panels and a warm grey sunken tone; no borders on containers.",
-      "One action colour (cobalt with white text) for reporting and sending only; black pills for every other primary action.",
+      "One action colour (emerald with white text) for reporting and sending only; black pills for every other primary action.",
       "Report entry in the native tab bar bottom accessory, never as a block on a page.",
       "Urbanist throughout: regular display, light title, regular body, semibold labels.",
       "Road-marking signatures: five severity dashes and the dashed centre line.",
@@ -434,7 +434,7 @@
     "rules": [
       {
         "name": "The One Sign Rule",
-        "body": "Cobalt means \"report or send\" (and, as a small mark, the citizen's own place on the map) and nothing else. If a cobalt fill does not start or submit a report, it is wrong. Every other primary action is an ink pill; secondary actions are quiet pills.",
+        "body": "Emerald means \"report or send\" (and, as a small mark, the citizen's own place on the map) and nothing else. If a emerald fill does not start or submit a report, it is wrong. Every other primary action is an ink pill; secondary actions are quiet pills.",
         "section": "colors"
       },
       {
@@ -459,7 +459,7 @@
       }
     ],
     "dos": [
-      "**Do** reserve cobalt (#2B4BEE, always with white text) for starting or sending a report; use ink pills for every other primary action and quiet pills for secondary ones.",
+      "**Do** reserve emerald (#0F7B54, always with white text) for starting or sending a report; use ink pills for every other primary action and quiet pills for secondary ones.",
       "**Do** keep the report entry in the tab bar bottom accessory, reachable from every tab.",
       "**Do** separate list items with 0.5px hairlines starting after the thumbnail; drop the hairline on the last row.",
       "**Do** draw severity as five dashes and status as a dot plus a word, so neither relies on colour.",
@@ -472,7 +472,7 @@
     "donts": [
       "**Don't** build card grids or widget tiles; the content is rows on the ground (the user's reference: \"style only, not widget cards\").",
       "**Don't** put a report block, banner or second report button on a page; the accessory is the entry.",
-      "**Don't** use cobalt for decoration, highlights, links or non-reporting actions.",
+      "**Don't** use emerald for decoration, highlights, links or non-reporting actions.",
       "**Don't** show points, badges, scores or any other game layer.",
       "**Don't** put a shadow on anything that does not float over the map, and never on map markers.",
       "**Don't** put a small label or kicker above a heading.",

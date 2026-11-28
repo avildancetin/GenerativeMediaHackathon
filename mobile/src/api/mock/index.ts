@@ -276,4 +276,13 @@ export const mockApi: Api = {
   async getReporter(reporterId) {
     return profile(reporterId);
   },
+
+  async confirmIssue(issueId) {
+    await sleep(500);
+    const issue = issues.get(issueId);
+    if (!issue) throw new Error(`Issue ${issueId} not found`);
+    const updated = refreshPriority({ ...issue, reportCount: issue.reportCount + 1, updatedAt: new Date().toISOString() });
+    issues.set(issueId, updated);
+    return updated;
+  },
 };

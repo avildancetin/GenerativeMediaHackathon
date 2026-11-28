@@ -17,6 +17,6 @@ export interface IssueMapProps {
   onSelect(id: string): void;
   /** Tap on empty map (not on a pin). */
   onMapPress?(): void;
-  /** Bottom inset for the Apple / Google attribution, so it sits low and out of the way. */
+  /** Bottom inset for the Apple / Google attribution; 0 tucks it under the tab bar. */
   attributionBottom: number;
 }

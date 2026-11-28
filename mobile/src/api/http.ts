@@ -63,4 +63,12 @@ export const httpApi: Api = {
   getIssue: (id) => request(`/api/issues/${encodeURIComponent(id)}`),
 
   getReporter: (reporterId) => request(`/api/reporters/${encodeURIComponent(reporterId)}`),
+
+  // Proposed endpoint, see Api.confirmIssue.
+  confirmIssue: (issueId, reporterId) =>
+    request(`/api/issues/${encodeURIComponent(issueId)}/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reporterId }),
+    }),
 };

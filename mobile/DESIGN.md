@@ -11,8 +11,8 @@ colors:
   muted: "#62605B"
   faint: "#6F6D67"
   road: "#A9A69F"
-  action: "#2B4BEE"
-  action-pressed: "#1F3BC9"
+  action: "#0F7B54"
+  action-pressed: "#0A6542"
   on-action: "#FFFFFF"
   on-ink: "#FFFFFF"
   red: "#D23A2A"
@@ -181,7 +181,7 @@ components:
 
 **Creative North Star: "The Roadworks Sign on a Quiet Street"**
 
-The app is a pale, calm street: an off-white ground, ink type, hairline rows and a lot of air. On that street stands exactly one bright thing, a cobalt sign that says "report it". It lives in the native tab bar's bottom accessory, so it is one tap away on every tab without occupying any page. Everything a citizen does other than reporting or sending is set in black pills and plain rows, so the cobalt never has to compete. The second idea comes from the road itself: lane markings. Severity is five painted dashes, progress and status are a centre line whose travelled stretch is solid paint and whose road ahead is still dashed.
+The app is a pale, calm street: an off-white ground, ink type, hairline rows and a lot of air. On that street stands exactly one bright thing, a emerald sign that says "report it". It lives in the native tab bar's bottom accessory, so it is one tap away on every tab without occupying any page. Everything a citizen does other than reporting or sending is set in black pills and plain rows, so the emerald never has to compete. The second idea comes from the road itself: lane markings. Severity is five painted dashes, progress and status are a centre line whose travelled stretch is solid paint and whose road ahead is still dashed.
 
 Density is low and one-handed. Screens are a single column inside a 20px gutter, type is large (17px body, 28px display), every target is at least 44pt (48dp on Android), and lists are rows separated by hairlines, never a grid of cards. Depth is flat: surfaces sit on the ground by tone alone, and a shadow appears only on things that float over the map. The voice is a serious public service that is still pleasant to use: geometric type that never goes bold at large sizes, generous whitespace, no ornament, no game.
 
@@ -189,7 +189,7 @@ The user rejected a card grid of widgets ("style only, not widget cards"), point
 
 **Key Characteristics:**
 - Warm off-white ground with white raised panels and a warm grey sunken tone; no borders on containers.
-- One action colour (cobalt with white text) for reporting and sending only; black pills for every other primary action.
+- One action colour (emerald with white text) for reporting and sending only; black pills for every other primary action.
 - Report entry in the native tab bar bottom accessory, never as a block on a page.
 - Urbanist throughout: regular display, light title, regular body, semibold labels.
 - Road-marking signatures: five severity dashes and the dashed centre line.
@@ -198,10 +198,10 @@ The user rejected a card grid of widgets ("style only, not widget cards"), point
 
 ## Colors
 
-A near-neutral warm street palette with one saturated cobalt sign and three quiet status colours.
+A near-neutral warm street palette with one saturated emerald sign and three quiet status colours.
 
 ### Primary
-- **Signal Cobalt** (action): the report and send action, and nothing else: the tab bar accessory's camera lens, "Gönder", "Ben de gördüm", "Tekrar çek", "Tekrar dene" on a failed analysis, the empty-state report pill on Bildirimlerim. It also marks the citizen's own position: the report location pin and the map's locate icon. Always carries white text (on-action, 5.6:1). Pressed state deepens to action-pressed.
+- **Signal Emerald** (action): the report and send action, and nothing else: the tab bar accessory's camera lens, "Gönder", "Ben de gördüm", "Tekrar çek", "Tekrar dene" on a failed analysis, the empty-state report pill on Bildirimlerim. It also marks the citizen's own position: the report location pin and the map's locate icon. Always carries white text (on-action, 5.6:1). Pressed state deepens to action-pressed.
 - **Asphalt Ink** (ink): all text, the black pill for every non-reporting primary action ("Takip et", "Detayları gör"), the selected map marker, the verdict mark, travelled centre-line paint, and severity dashes 1 to 3. Pressed state lifts to ink-pressed.
 
 ### Neutral
@@ -219,7 +219,7 @@ A near-neutral warm street palette with one saturated cobalt sign and three quie
 - **Resolved Green** (green): resolved status and accepted verdicts.
 
 ### Named Rules
-**The One Sign Rule.** Cobalt means "report or send" (and, as a small mark, the citizen's own place on the map) and nothing else. If a cobalt fill does not start or submit a report, it is wrong. Every other primary action is an ink pill; secondary actions are quiet pills.
+**The One Sign Rule.** Emerald means "report or send" (and, as a small mark, the citizen's own place on the map) and nothing else. If a emerald fill does not start or submit a report, it is wrong. Every other primary action is an ink pill; secondary actions are quiet pills.
 
 **The Colour Is Never Alone Rule.** Status and severity always carry a non-colour reading: status is a dot plus its word, severity is the count of filled dashes (plus a word where there is room). Red appears only for severity 4 to 5 and rejection.
 
@@ -277,13 +277,13 @@ Soft, large, rounded. Four radii only: tile (14px) for thumbnails, the location 
 ### Buttons
 Big, round, confident; colour says what kind of action it is.
 - **Shape:** full pill, 56px tall large (24px side padding), 44px small (16px side padding, 15px label). Optional leading platform icon (18px / 15px) with 8px gap.
-- **Action:** cobalt with white label, only for reporting and sending.
+- **Action:** emerald with white label, only for reporting and sending.
 - **Ink:** black with white label, every other primary action ("Takip et", "Detayları gör").
 - **Quiet:** kerb grey with ink label, secondary actions ("Tamam", "Değiştir", "Yol tarifi").
 - **Pressed:** fill shifts one step (action-pressed, ink-pressed, hairline). **Disabled:** sunken fill, faint label.
 
 ### Report Accessory (signature)
-The roadworks sign, in the native tab bar's bottom accessory on every tab. Regular placement: a 36px cobalt "lens" disc with a white camera, the "Sorun bildir" label with a muted meta hint beneath, and a faint chevron; pressed drops to 60% opacity. Inline placement (folded into the tab bar while scrolling): a 24px lens and a short label, centred. Both open the report form straight into the camera.
+The roadworks sign, in the native tab bar's bottom accessory on every tab. Regular placement: a 36px emerald "lens" disc with a white camera, the "Sorun bildir" label with a muted meta hint beneath, and a faint chevron; pressed drops to 60% opacity. Inline placement (folded into the tab bar while scrolling): a 24px lens and a short label, centred. Both open the report form straight into the camera.
 
 ### Severity Dashes (signature)
 Five road-marking dashes. Small: 9×4px, 3px gaps, beside rows and in the issue sheet. Large: 22×6px, 5px gaps, on issue detail. Filled dashes are ink, or red at severity 4 to 5; empty dashes are sunken. Accessible label states the value.
@@ -305,7 +305,7 @@ A 212px paper-white panel with Float, inset by the gutter, rising 280ms ease-out
 
 ### Map Controls
 - **Count chip:** a 44px white pill with Float: an 8px dot and the open-issue count in label.
-- **Locate control:** a 48px white square (tile radius) with Float and a 20px cobalt locate icon; pressed fills sunken.
+- **Locate control:** a 48px white square (tile radius) with Float and a 20px emerald locate icon; pressed fills sunken.
 
 ### Segmented Control
 Sunken pill track with 4px inset, options 44pt (48dp on Android) tall, active option a white thumb with thumb lift; labels 15px semibold, ink active, muted inactive. Used on Bildirimlerim.
@@ -320,12 +320,12 @@ The note field is a paper-white box on the ground, tile radius, 16px padding, 96
 Native tabs (NativeTabs): ground background, inactive icons and labels faint in Urbanist Medium, selected ink in Urbanist SemiBold, Android indicator in sunken. SF Symbols on iOS, Material Symbols on Android, outline at rest and filled when selected. The report accessory sits above the tabs. Modal screens close with a 44px white round button.
 
 ### Map Markers
-A 26px white disc with a 1px soft ring and a 10px dot (red when severe, ink otherwise). The selected issue becomes a 32px ink pill with a ringed dot and the category name in meta. The citizen's chosen report location is a 28px cobalt disc with a 3px white ring and a white core.
+A 26px white disc with a 1px soft ring and a 10px dot (red when severe, ink otherwise). The selected issue becomes a 32px ink pill with a ringed dot and the category name in meta. The citizen's chosen report location is a 28px emerald disc with a 3px white ring and a white core.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** reserve cobalt (#2B4BEE, always with white text) for starting or sending a report; use ink pills for every other primary action and quiet pills for secondary ones.
+- **Do** reserve emerald (#0F7B54, always with white text) for starting or sending a report; use ink pills for every other primary action and quiet pills for secondary ones.
 - **Do** keep the report entry in the tab bar bottom accessory, reachable from every tab.
 - **Do** separate list items with 0.5px hairlines starting after the thumbnail; drop the hairline on the last row.
 - **Do** draw severity as five dashes and status as a dot plus a word, so neither relies on colour.
@@ -338,7 +338,7 @@ A 26px white disc with a 1px soft ring and a 10px dot (red when severe, ink othe
 ### Don't:
 - **Don't** build card grids or widget tiles; the content is rows on the ground (the user's reference: "style only, not widget cards").
 - **Don't** put a report block, banner or second report button on a page; the accessory is the entry.
-- **Don't** use cobalt for decoration, highlights, links or non-reporting actions.
+- **Don't** use emerald for decoration, highlights, links or non-reporting actions.
 - **Don't** show points, badges, scores or any other game layer.
 - **Don't** put a shadow on anything that does not float over the map, and never on map markers.
 - **Don't** put a small label or kicker above a heading.

@@ -23,7 +23,7 @@ The app should feel like a **trustworthy public service**, not a game.
 - Map: flat camera, pins only; a pin opens `components/map/issue-sheet.tsx` (swipe sideways / down).
 
 - Ground `#F3F2EF`, ink `#141414`, hairline-separated lists, no card grids, no nested boxes.
-- **Cobalt `#2B4BEE` is only for reporting / sending** (the tab bar accessory "Sorun bildir", "Gönder",
+- **Emerald `#0F7B54` is only for reporting / sending** (the tab bar accessory "Sorun bildir", "Gönder",
   "Ben de gördüm", "Tekrar çek"). Every other primary action is a **black pill**; secondary is `quiet`.
 - Severity = five road-marking dashes (`SeverityDashes`): ink, red at 4–5. Status = dot + word (`StatusLabel`).
 - Signature: the road centre line (`LaneSteps`) for analysis progress and issue status; travelled = solid paint.
@@ -42,7 +42,7 @@ The app should feel like a **trustworthy public service**, not a game.
 | `/report` | `src/app/report/index.tsx` | Report form (full-screen modal). `?camera=1` opens the camera immediately |
 | `/report/analyzing` | `src/app/report/analyzing.tsx` | Submits and shows the four pipeline stages on the centre line |
 | `/report/result` | `src/app/report/result.tsx` | Verdict + ticket (tracking number, severity) |
-| `/issue/[id]` | `src/app/issue/[id].tsx` | Issue detail: photo, severity, facts, status lane; "Ben de gördüm" hidden on the citizen's own issue |
+| `/issue/[id]` | `src/app/issue/[id].tsx` | Issue detail: photo, title, severity, process tracker, details; "Ben de gördüm" joins without a photo (hidden on own issue) |
 
 Report hand-off state: `src/lib/report-session.ts`. "My reports" ids are kept on device (`src/lib/my-reports.ts`)
 because the contract has no list endpoint.

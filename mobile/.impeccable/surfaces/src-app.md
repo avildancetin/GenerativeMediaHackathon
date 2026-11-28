@@ -14,15 +14,20 @@ Pinned look (user's reference, quoted: "soft off-white, thin geometric type, bla
 
 ## Revisions
 
-- Round 2 (user feedback): yellow replaced by cobalt; report entry moved from the Home block to the
+- Round 2 (user feedback): yellow replaced by emerald; report entry moved from the Home block to the
   tab bar bottom accessory; no points/badges; no AI preview or AI assessment for citizens; smaller
   titles; map rebuilt (flat camera, no filter, pin opens a swipeable bottom sheet, locate control).
+
+- Round 3 (user feedback): emerald #0F7B54 replaces cobalt; the report accessory is a solid emerald
+  capsule; map sheet rises above the accessory, attribution tucked under the tab bar; "Ben de gördüm"
+  joins without a photo (proposed confirm endpoint); issue detail order: title, severity, process
+  (full-width tracker), details; new reports empty state.
 
 ## Direction contract
 
 THESIS: Reporting a street problem should feel like putting up a roadworks sign: one bright, unmistakable action on a calm, quiet street. Refuses the category default of a grey municipal form wizard with a blue header and a card grid.
 
-OWN-WORLD: Off-white asphalt-pale ground (#F3F2EF), ink #141414, hairline rows. Cobalt #2B4BEE with white text is the only "do it" colour (report, send). Black pills for every other primary action. Severity drawn as road-marking dashes (5 short bars) in ink, red only at 4–5. Urbanist, light display and regular body.
+OWN-WORLD: Off-white asphalt-pale ground (#F3F2EF), ink #141414, hairline rows. Emerald #0F7B54 with white text is the only "do it" colour (report, send). Black pills for every other primary action. Severity drawn as road-marking dashes (5 short bars) in ink, red only at 4–5. Urbanist, light display and regular body.
 
 STORY: The citizen sees what is broken nearby, taps "Sorun bildir" in the tab bar accessory, photographs it, confirms where, sends, watches the analysis run along a dashed centre line, and gets a ticket-like verdict with a tracking number; later sees its status move.
 

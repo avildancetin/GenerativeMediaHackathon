@@ -1,39 +1,34 @@
 import { Image } from 'expo-image';
-import type { ReactNode } from 'react';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
-import type { IssueStatus } from '@/api/types';
 import { AppText } from '@/components/app-text';
-import { CategoryIcon } from '@/components/icon';
-import { LaneSteps, type StepState } from '@/components/lane-steps';
+import { CategoryIcon, Icon } from '@/components/icon';
 import { PillButton } from '@/components/pill-button';
+import { ProcessTracker } from '@/components/process-tracker';
 import { Section } from '@/components/section';
 import { SeverityDashes } from '@/components/severity-dashes';
-import { StatusLabel } from '@/components/status-label';
-import { Colors, Gutter, Radius, Space, StatusColors, severityTier } from '@/constants/theme';
+import { Colors, Gutter, Radius, Space, severityTier } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { categoryLabel, tr } from '@/i18n/tr';
 import { distanceMeters, formatAge, formatDistance, formatShortDate } from '@/lib/format';
-import { getMyReportIds } from '@/lib/my-reports';
+import { getConfirmedIssueIds, getMyReportIds, rememberConfirmation } from '@/lib/my-reports';
+import { getReporterId } from '@/lib/reporter-id';
 
-/** How far along the 4-step status lane an issue is. */
-function stepStates(status: IssueStatus): StepState[] {
-  const reached = { open: 1, in_progress: 2, resolved: 4, dismissed: 1 }[status];
-  return [0, 1, 2, 3].map((i) => (i < reached ? 'done' : i === reached ? 'current' : 'todo'));
-}
-
-/** Sorun detayı: one deduplicated issue and its status lane. */
+/** Sorun detayı: what it is, how serious, where it stands; the rest of the facts below. */
 export default function IssueScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { location } = useUserLocation();
   const { data, error } = useAsync(() => api.getIssue(id), [id]);
-  // The citizen's own issue gets no "I saw it too" (hidden until we know, to avoid a flash).
-  const myIds = useAsync(getMyReportIds);
+  // Has this device already reported or joined this issue? Unknown until loaded: no button flash.
+  const involvement = useAsync(async () => ({ reports: await getMyReportIds(), joined: await getConfirmedIssueIds() }));
+  const [joinState, setJoinState] = useState<'idle' | 'sending' | 'joined' | 'failed'>('idle');
+  const [extraCount, setExtraCount] = useState(0);
 
   if (!data) {
     return (
@@ -44,11 +39,25 @@ export default function IssueScreen() {
   }
 
   const { issue } = data;
-  const mine = myIds.data ? issue.reportIds.some((r) => myIds.data!.includes(r)) : true;
-  const states = stepStates(issue.status);
-  const facts: [string, string | ReactNode][] = [
-    [tr.issue.status, <StatusLabel key="s" status={issue.status} />],
-    [tr.issue.reports, tr.issue.reportsValue(issue.reportCount)],
+  const reportedByMe = involvement.data ? issue.reportIds.some((r) => involvement.data!.reports.includes(r)) : null;
+  const joined = joinState === 'joined' || !!involvement.data?.joined.includes(issue.id);
+  const actionable = issue.status === 'open' || issue.status === 'in_progress';
+  const showFooter = actionable && reportedByMe === false;
+
+  const join = async () => {
+    setJoinState('sending');
+    try {
+      await api.confirmIssue(issue.id, await getReporterId());
+      await rememberConfirmation(issue.id);
+      setExtraCount(1);
+      setJoinState('joined');
+    } catch {
+      setJoinState('failed');
+    }
+  };
+
+  const facts: [string, string][] = [
+    [tr.issue.reports, tr.issue.reportsValue(issue.reportCount + extraCount)],
     [tr.issue.firstSeen, `${formatShortDate(issue.createdAt)} · ${formatAge(issue.createdAt)}`],
     [tr.issue.priority, tr.issue.priorityValue(issue.priorityScore)],
     ...(location ? [[tr.issue.distance, formatDistance(distanceMeters(location, issue.location))] as [string, string]] : []),
@@ -56,7 +65,7 @@ export default function IssueScreen() {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 120 }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 56, paddingBottom: insets.bottom + (showFooter ? 160 : 48) }]}>
         {issue.coverPhotoUrl ? (
           <Image source={issue.coverPhotoUrl} style={styles.hero} contentFit="cover" transition={200} />
         ) : (
@@ -66,7 +75,7 @@ export default function IssueScreen() {
         )}
 
         <View style={styles.titleBlock}>
-          <AppText variant="title">{categoryLabel(issue.category)}</AppText>
+          <AppText variant="display">{categoryLabel(issue.category)}</AppText>
           <AppText variant="body" muted>
             {issue.description}
           </AppText>
@@ -81,37 +90,46 @@ export default function IssueScreen() {
           </View>
         </View>
 
-        <View>
-          {facts.map(([label, value], i) => (
-            <View key={label} style={[styles.fact, i < facts.length - 1 && styles.divider]}>
-              <AppText variant="sub" muted>
-                {label}
-              </AppText>
-              {typeof value === 'string' ? <AppText variant="bodyMedium">{value}</AppText> : value}
-            </View>
-          ))}
-        </View>
-
-        <Section title={tr.issue.timeline}>
-          {issue.status === 'dismissed' ? (
-            <AppText muted>{tr.issue.dismissed}</AppText>
-          ) : (
-            <LaneSteps
-              accent={StatusColors[issue.status] === Colors.ink ? Colors.ink : StatusColors[issue.status]}
-              steps={tr.issue.steps.map((label, i) => ({
-                label,
-                state: states[i],
-                detail: i === 0 ? formatShortDate(issue.createdAt) : i === 3 && issue.resolvedAt ? formatShortDate(issue.resolvedAt) : undefined,
-              }))}
-            />
-          )}
+        <Section title={tr.issue.process}>
+          <ProcessTracker issue={issue} />
         </Section>
 
+        <Section title={tr.issue.details}>
+          <View>
+            {facts.map(([label, value], i) => (
+              <View key={label} style={[styles.fact, i < facts.length - 1 && styles.divider]}>
+                <AppText variant="sub" muted>
+                  {label}
+                </AppText>
+                <AppText variant="bodyMedium">{value}</AppText>
+              </View>
+            ))}
+          </View>
+        </Section>
       </ScrollView>
 
-      {!mine && issue.status !== 'resolved' && issue.status !== 'dismissed' ? (
+      {showFooter ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + Space[2] }]}>
-          <PillButton label={tr.issue.seenToo} icon="camera" variant="action" onPress={() => router.push({ pathname: '/report', params: { camera: '1' } })} />
+          {joined ? (
+            <View style={styles.joined}>
+              <View style={styles.check}>
+                <Icon name="check" size={16} color={Colors.onAction} />
+              </View>
+              <View style={styles.joinedText}>
+                <AppText variant="label">{tr.issue.joined}</AppText>
+                <AppText variant="meta" muted>
+                  {tr.issue.joinedHint}
+                </AppText>
+              </View>
+            </View>
+          ) : (
+            <>
+              <PillButton label={tr.issue.seenToo} icon="people" variant="action" onPress={join} disabled={joinState === 'sending'} />
+              <AppText variant="meta" color={joinState === 'failed' ? Colors.red : Colors.muted} style={styles.hint}>
+                {joinState === 'failed' ? tr.issue.joinFailed : tr.issue.seenTooHint}
+              </AppText>
+            </>
+          )}
         </View>
       ) : null}
     </View>
@@ -123,25 +141,14 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: Gutter, gap: Space[4] },
   hero: { width: '100%', aspectRatio: 4 / 3, borderRadius: Radius.hero, backgroundColor: Colors.sunken },
-  heroTile: {
-    width: '100%',
-    aspectRatio: 16 / 9,
-    borderRadius: Radius.hero,
-    backgroundColor: Colors.sunken,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  heroTile: { width: '100%', aspectRatio: 16 / 9, borderRadius: Radius.hero, backgroundColor: Colors.sunken, alignItems: 'center', justifyContent: 'center' },
   titleBlock: { gap: Space[1] },
-  severity: { flexDirection: 'row', alignItems: 'center', gap: Space[1], marginTop: Space[1] },
+  severity: { flexDirection: 'row', alignItems: 'center', gap: Space[1], marginTop: Space[0.5] },
   fact: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 52 },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.hairline },
-  footer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: Gutter,
-    paddingTop: Space[1.5],
-    backgroundColor: Colors.ground,
-  },
+  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: Gutter, paddingTop: Space[1.5], gap: Space[1], backgroundColor: Colors.ground },
+  hint: { textAlign: 'center' },
+  joined: { flexDirection: 'row', alignItems: 'center', gap: Space[1.5], minHeight: 56, paddingHorizontal: Space[2], borderRadius: Radius.pill, backgroundColor: Colors.actionSoft },
+  check: { width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.action, alignItems: 'center', justifyContent: 'center' },
+  joinedText: { flex: 1 },
 });

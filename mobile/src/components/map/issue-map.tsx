@@ -42,7 +42,7 @@ export function IssueMap({ ref, issues, selectedId, onSelect, onMapPress, attrib
       mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
       customMapStyle={Platform.OS === 'android' ? ANDROID_LIGHT_STYLE : undefined}
       userInterfaceStyle="light"
-      legalLabelInsets={{ top: 0, left: 16, right: 0, bottom: attributionBottom }}
+      legalLabelInsets={{ top: 0, left: 0, right: 0, bottom: attributionBottom }}
       mapPadding={Platform.OS === 'android' ? { top: 0, left: 0, right: 0, bottom: attributionBottom } : undefined}
       onPress={(e) => {
         // A pin tap also reaches the map on some platforms; only clear on a real background tap.

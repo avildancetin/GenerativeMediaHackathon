@@ -8,6 +8,7 @@ import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
 import { IssueMap } from '@/components/map/issue-map';
 import { IssueSheet, SHEET_HEIGHT } from '@/components/map/issue-sheet';
+import { ACCESSORY_CLEARANCE } from '@/components/report-accessory';
 import type { IssueMapHandle } from '@/components/map/types';
 import { Colors, Float, Gutter, Radius, Space, TabBarOverlap } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
@@ -40,7 +41,8 @@ export default function MapScreen() {
   }, [data, location]);
 
   const selected = ordered.find((i) => i.id === selectedId) ?? null;
-  const bottom = insets.bottom + TabBarOverlap + Space[1.5];
+  // Above the tab bar and the report accessory.
+  const bottom = insets.bottom + TabBarOverlap + ACCESSORY_CLEARANCE + Space[1];
 
   useEffect(() => {
     if (selected) mapRef.current?.focus(selected.location, SHEET_HEIGHT + bottom);
@@ -70,7 +72,7 @@ export default function MapScreen() {
         selectedId={selectedId}
         onSelect={setSelectedId}
         onMapPress={() => setSelectedId(null)}
-        attributionBottom={insets.bottom + TabBarOverlap + Space[0.5]}
+        attributionBottom={0}
       />
 
       <View style={[styles.top, { top: insets.top + Space[1] }]} pointerEvents="box-none">

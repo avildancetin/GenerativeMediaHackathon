@@ -9,7 +9,7 @@ export const tr = {
 
   tabs: { home: 'Ana sayfa', map: 'Harita', reports: 'Bildirimlerim' },
 
-  accessory: { title: 'Sorun bildir', short: 'Bildir', hint: 'Fotoğrafını çek, konumu onayla' },
+  accessory: { title: 'Sorun bildir', short: 'Bildir' },
 
   home: {
     fallbackPlace: 'Mahallen',
@@ -81,25 +81,42 @@ export const tr = {
 
   issue: {
     title: 'Sorun',
-    status: 'Durum',
+    process: 'Süreç',
+    details: 'Ayrıntılar',
     reports: 'Bildiren',
     reportsValue: (n: number) => `${n} kişi`,
     firstSeen: 'İlk bildirim',
     priority: 'Öncelik',
     priorityValue: (n: number) => `${n} / 100`,
     distance: 'Uzaklık',
-    timeline: 'Durum',
-    steps: ['Bildirildi', 'İnceleniyor', 'Ekip yönlendirildi', 'Çözüldü'],
-    dismissed: 'Belediye bu bildirimi kapattı.',
     seenToo: 'Ben de gördüm',
+    seenTooHint: 'Fotoğraf gerekmez. Önceliği yükseltir, süreci sen de takip edersin.',
+    joined: 'Sen de bildirdin',
+    joinedHint: 'Durumunu bu sayfadan takip edebilirsin.',
+    joinFailed: 'Kaydedilemedi. Tekrar dene.',
+  },
+
+  process: {
+    stages: [
+      { short: 'Bildirildi', title: 'Bildirildi', body: 'Bildirim belediyeye ulaştı.' },
+      { short: 'İnceleniyor', title: 'İnceleniyor', body: 'Belediye bildirimi değerlendiriyor ve ekibe yönlendirecek.' },
+      { short: 'Ekip sahada', title: 'Ekip sahada', body: 'Onarım ekibi bu sorun üzerinde çalışıyor.' },
+      { short: 'Çözüldü', title: 'Çözüldü', body: 'Belediye sorunun giderildiğini bildirdi.' },
+    ],
+    dismissed: { title: 'Kapatıldı', body: 'Belediye bu bildirimi işlem yapmadan kapattı.' },
+    a11y: (n: number, total: number, title: string) => `Süreç: ${total} aşamadan ${n}. aşama, ${title}`,
   },
 
   reports: {
     title: 'Bildirimlerim',
     filters: { all: 'Tümü', open: 'Açık', resolved: 'Çözülen' },
     emptyTitle: 'Henüz bildirimin yok',
-    emptyBody: 'Sokakta bir sorun gördüğünde fotoğrafını çek. Belediyeye iletilir, sen de takip edersin.',
-    emptyAction: 'İlk bildirimini yap',
+    emptyBody: 'Sokakta bozuk bir şey gördüğünde buradan belediyeye iletebilirsin.',
+    emptySteps: [
+      { title: 'Fotoğrafını çek', body: 'Sorunu kadrajın ortasına al.' },
+      { title: 'Konumu onayla', body: 'Yeri otomatik bulunur.' },
+      { title: 'Durumunu takip et', body: 'Çözülene kadar burada görürsün.' },
+    ],
     emptyFilter: 'Bu filtrede bildirimin yok.',
     rejected: 'Kabul edilmedi',
   },

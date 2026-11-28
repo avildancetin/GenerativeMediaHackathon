@@ -1,8 +1,8 @@
 /**
  * Design tokens. Light theme only (app.json "userInterfaceStyle": "light").
  *
- * World: a calm, pale street. Off-white ground, ink text, hairline rows. Cobalt is reserved for the
- * one "report / send" action; black pills carry every other primary action. Severity is drawn as road-marking dashes (see SeverityDashes).
+ * World: a calm, pale street. Off-white ground, ink text, hairline rows. Emerald is reserved for the
+ * "report / send / join" actions; black pills carry every other primary action. Severity is drawn as road-marking dashes (see SeverityDashes).
  * Visual system notes for agents: .impeccable/surfaces/src-app.md
  */
 import { Platform } from 'react-native';
@@ -21,14 +21,15 @@ export const Colors = {
   faint: '#6F6D67', // meta and placeholders, 4.8:1 on ground
   road: '#A9A69F', // untravelled centre-line dashes and step marks, 3:1 on ground
 
-  action: '#2B4BEE', // cobalt: the report / send action, and nothing else (5.6:1 with white)
-  actionPressed: '#1F3BC9',
+  action: '#0F7B54', // emerald: the report / send / join action (5.3:1 with white)
+  actionPressed: '#0A6542',
+  actionSoft: '#E2EFE8', // tinted ground behind action marks (empty state)
   onAction: '#FFFFFF',
   onInk: '#FFFFFF',
 
   red: '#D23A2A', // severity 4–5, rejected
   amber: '#C97A00', // in progress
-  green: '#2F7D4E', // resolved, accepted
+  green: '#0F7B54', // resolved (same emerald: a fixed street is the good outcome)
 } as const;
 
 export type SeverityTier = 'high' | 'medium' | 'low';

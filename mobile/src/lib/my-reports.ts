@@ -23,3 +23,24 @@ export async function rememberReport(id: string): Promise<void> {
     /* not fatal: the report itself was sent */
   }
 }
+
+const CONFIRMED_KEY = 'civiclens.confirmedIssues';
+
+/** Issues this device joined with "Ben de gördüm" (no photo, so no report id to remember). */
+export async function getConfirmedIssueIds(): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(CONFIRMED_KEY);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function rememberConfirmation(issueId: string): Promise<void> {
+  try {
+    const ids = await getConfirmedIssueIds();
+    if (!ids.includes(issueId)) await AsyncStorage.setItem(CONFIRMED_KEY, JSON.stringify([issueId, ...ids].slice(0, 200)));
+  } catch {
+    /* not fatal */
+  }
+}

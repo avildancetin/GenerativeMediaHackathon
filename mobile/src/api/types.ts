@@ -164,4 +164,10 @@ export interface Api {
   getIssues(query?: IssueQuery): Promise<Issue[]>;
   getIssue(id: string): Promise<IssueDetailResponse>;
   getReporter(reporterId: string): Promise<ReporterProfile>;
+  /**
+   * "Ben de gördüm": join an existing issue without a photo; raises its report count.
+   * PROPOSED contract addition (POST /api/issues/:id/confirm, body { reporterId } -> Issue);
+   * not yet in docs/API_CONTRACT.md, needs a contract/* PR with Vildan.
+   */
+  confirmIssue(issueId: string, reporterId: string): Promise<Issue>;
 }

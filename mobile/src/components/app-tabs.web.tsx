@@ -49,6 +49,7 @@ const styles = StyleSheet.create({
     borderRadius: 26,
     backgroundColor: Colors.surface,
     boxShadow: '0 4px 16px rgba(20,20,20,0.08)',
+    flexDirection: 'row',
   },
   bar: {
     flexDirection: 'row',
