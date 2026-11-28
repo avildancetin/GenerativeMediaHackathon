@@ -133,7 +133,7 @@ export default function ReportFormScreen() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + Space[2] }]}>
-        <PillButton label={tr.report.send} variant="signal" disabled={!canSend} onPress={send} />
+        <PillButton label={tr.report.send} variant="action" disabled={!canSend} onPress={send} />
       </View>
     </KeyboardAvoidingView>
   );

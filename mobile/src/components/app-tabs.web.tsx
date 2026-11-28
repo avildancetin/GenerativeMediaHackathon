@@ -1,16 +1,20 @@
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from 'expo-router/ui';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Colors, Space } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
 
 import { AppText } from './app-text';
+import { ReportAccessory } from './report-accessory';
 
 /** Browser-preview stand-in for the native tab bar. Real targets: iOS and Android. */
 export default function AppTabs() {
   return (
     <Tabs>
       <TabSlot style={{ flex: 1 }} />
+      <View style={styles.accessory}>
+        <ReportAccessory placement="regular" />
+      </View>
       <TabList style={styles.bar}>
         <TabTrigger name="index" href="/" asChild>
           <TabButton>{tr.tabs.home}</TabButton>
@@ -38,6 +42,14 @@ function TabButton({ children, isFocused, ref: _ref, ...props }: TabTriggerSlotP
 }
 
 const styles = StyleSheet.create({
+  accessory: {
+    height: 52,
+    marginHorizontal: Space[2],
+    marginBottom: Space[1],
+    borderRadius: 26,
+    backgroundColor: Colors.surface,
+    boxShadow: '0 4px 16px rgba(20,20,20,0.08)',
+  },
   bar: {
     flexDirection: 'row',
     justifyContent: 'space-around',

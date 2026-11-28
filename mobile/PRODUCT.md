@@ -32,7 +32,7 @@ the issue's priority.
 
 Outdoors, often in sunlight, one-handed, short attention. Main flow: open app → photo → confirm
 location → optional note → send → result in ~2–4 s. Secondary: a public map of open issues nearby,
-issue detail with status, and the citizen's own reports with points and badges. No login; an
+issue detail with status, and the citizen's own reports with their status. No login; an
 anonymous device id. Data comes from `backend/` (API contract in `docs/API_CONTRACT.md`); an on-device
 mock is used until the backend is reachable.
 
@@ -43,8 +43,10 @@ mock is used until the backend is reachable.
   (react-native-maps: Apple Maps on iOS, Google Maps on Android), image resize, AsyncStorage.
 - Categories: pothole, sidewalk, drainage, streetlight, road_sign, fallen_tree, garbage, graffiti, other.
 - Issue statuses: open, in_progress, resolved, dismissed. Verdicts: accepted, merged, rejected.
-- Points: new issue +10, confirmed existing +5, resolved bonus +20.
-- Optional generated "after repair" preview image per issue (must be labelled as an AI preview).
+- No gamification: no points, badges, levels or leaderboards in the UI (user decision; the API's
+  `pointsEarned` / `ReporterProfile` fields are ignored).
+- No AI "after repair" preview, and the AI's assessment (rationale, confidence) is not shown to
+  citizens: it is for the municipality. Citizens see category, severity and status only.
 
 ## Brand Commitments
 
@@ -67,6 +69,6 @@ or user counts.
 1. Reporting is the hero: the camera is one tap away from everywhere.
 2. Every report gets an answer: show the verdict and what happens next, never a silent submit.
 3. Duplicates feel good: confirming a neighbour's report is a contribution, not a rejection.
-4. Trust through transparency: show the AI's category, severity and confidence plainly, and label
-   generated images.
+4. Plain outcomes: show category, severity and status plainly; the AI's reasoning stays with the
+   municipality.
 5. Respect the moment: outdoors, one hand, seconds. Big targets, short copy.

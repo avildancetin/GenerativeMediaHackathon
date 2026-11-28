@@ -27,7 +27,7 @@ export default function ResultScreen() {
     );
   }
 
-  const { verdict, report, issue, pointsEarned } = res;
+  const { verdict, report, issue } = res;
   const rejected = verdict === 'rejected';
   const a = report.analysis;
 
@@ -55,11 +55,6 @@ export default function ResultScreen() {
           <View style={[styles.mark, { backgroundColor: rejected ? Colors.red : Colors.ink }]}>
             <Icon name={rejected ? 'close' : 'check'} size={26} color={Colors.onInk} />
           </View>
-          {!rejected && pointsEarned > 0 ? (
-            <View style={styles.points}>
-              <AppText variant="label">{tr.result.points(pointsEarned)}</AppText>
-            </View>
-          ) : null}
         </View>
 
         <View style={styles.text}>
@@ -110,7 +105,7 @@ export default function ResultScreen() {
       <View style={[styles.footer, { paddingBottom: insets.bottom + Space[2] }]}>
         {rejected ? (
           <>
-            <PillButton label={tr.result.retake} icon="camera" variant="signal" onPress={retake} />
+            <PillButton label={tr.result.retake} icon="camera" variant="action" onPress={retake} />
             <PillButton label={tr.result.cancel} variant="quiet" onPress={close} />
           </>
         ) : (
@@ -140,7 +135,6 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: Gutter, paddingBottom: Space[4], gap: Space[3] },
   markRow: { flexDirection: 'row', alignItems: 'center', gap: Space[1.5] },
-  points: { minHeight: 40, paddingHorizontal: Space[2], borderRadius: Radius.pill, backgroundColor: Colors.surface, justifyContent: 'center' },
   trackingValue: { alignItems: 'flex-end', gap: 2 },
   tabular: { fontVariant: ['tabular-nums'] },
   mark: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },

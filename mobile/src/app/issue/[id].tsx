@@ -18,6 +18,7 @@ import { useAsync } from '@/hooks/use-async';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { categoryLabel, tr } from '@/i18n/tr';
 import { distanceMeters, formatAge, formatDistance, formatShortDate } from '@/lib/format';
+import { getMyReportIds } from '@/lib/my-reports';
 
 /** How far along the 4-step status lane an issue is. */
 function stepStates(status: IssueStatus): StepState[] {
@@ -31,6 +32,8 @@ export default function IssueScreen() {
   const insets = useSafeAreaInsets();
   const { location } = useUserLocation();
   const { data, error } = useAsync(() => api.getIssue(id), [id]);
+  // The citizen's own issue gets no "I saw it too" (hidden until we know, to avoid a flash).
+  const myIds = useAsync(getMyReportIds);
 
   if (!data) {
     return (
@@ -40,8 +43,8 @@ export default function IssueScreen() {
     );
   }
 
-  const { issue, reports } = data;
-  const firstAnalysis = reports.find((r) => r.analysis.isValid)?.analysis;
+  const { issue } = data;
+  const mine = myIds.data ? issue.reportIds.some((r) => myIds.data!.includes(r)) : true;
   const states = stepStates(issue.status);
   const facts: [string, string | ReactNode][] = [
     [tr.issue.status, <StatusLabel key="s" status={issue.status} />],
@@ -104,28 +107,13 @@ export default function IssueScreen() {
           )}
         </Section>
 
-        {firstAnalysis ? (
-          <Section title={tr.issue.aiNote}>
-            <AppText variant="body">{firstAnalysis.severityRationale}</AppText>
-            <AppText variant="meta" muted>
-              {tr.issue.confidence(firstAnalysis.categoryConfidence)}
-            </AppText>
-          </Section>
-        ) : null}
-
-        {issue.fixPreviewUrl ? (
-          <Section title={tr.issue.fixPreview}>
-            <Image source={issue.fixPreviewUrl} style={styles.preview} contentFit="cover" />
-            <AppText variant="meta" muted>
-              {tr.issue.fixPreviewNote}
-            </AppText>
-          </Section>
-        ) : null}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + Space[2] }]}>
-        <PillButton label={tr.issue.seenToo} icon="camera" variant="signal" onPress={() => router.push({ pathname: '/report', params: { camera: '1' } })} />
-      </View>
+      {!mine && issue.status !== 'resolved' && issue.status !== 'dismissed' ? (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + Space[2] }]}>
+          <PillButton label={tr.issue.seenToo} icon="camera" variant="action" onPress={() => router.push({ pathname: '/report', params: { camera: '1' } })} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -147,7 +135,6 @@ const styles = StyleSheet.create({
   severity: { flexDirection: 'row', alignItems: 'center', gap: Space[1], marginTop: Space[1] },
   fact: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 52 },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.hairline },
-  preview: { width: '100%', aspectRatio: 4 / 3, borderRadius: Radius.panel },
   footer: {
     position: 'absolute',
     left: 0,

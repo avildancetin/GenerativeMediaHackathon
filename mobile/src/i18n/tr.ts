@@ -9,25 +9,24 @@ export const tr = {
 
   tabs: { home: 'Ana sayfa', map: 'Harita', reports: 'Bildirimlerim' },
 
+  accessory: { title: 'Sorun bildir', short: 'Bildir', hint: 'Fotoğrafını çek, konumu onayla' },
+
   home: {
     fallbackPlace: 'Mahallen',
     openCount: (n: number) => `${n} açık sorun`,
-    points: (n: number) => `${n} puan`,
-    heroTitle: 'Bir sorun mu gördün?',
-    heroBody: 'Fotoğrafını çek, konumu onayla. Gerisini biz hallederiz.',
-    heroAction: 'Fotoğraf çek',
-    nearby: 'Yakınında',
+    seriousNearby: (n: number) => `${n} tanesi ciddi`,
     seeMap: 'Haritada gör',
+    nearby: 'Yakınında',
     mine: 'Son bildirimlerin',
     seeAll: 'Tümü',
   },
 
   map: {
-    filters: { all: 'Tümü', high: 'Ciddi', medium: 'Orta', low: 'Hafif' },
-    report: 'Sorun bildir',
-    locate: 'Konumuma git',
-    open: 'Detaylar',
-    empty: 'Bu filtrede açık sorun yok.',
+    openCount: (n: number) => `${n} açık sorun`,
+    locate: 'Konumumu göster',
+    open: 'Detayları gör',
+    directions: 'Yol tarifi',
+    empty: 'Yakında açık sorun yok.',
   },
 
   report: {
@@ -74,8 +73,6 @@ export const tr = {
     tracking: 'Takip no',
     analysis: 'Analiz',
     analysedIn: (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} sn'de incelendi`,
-    pointsLabel: 'Puan',
-    points: (n: number) => `+${n} puan`,
     follow: 'Takip et',
     done: 'Tamam',
     retake: 'Tekrar çek',
@@ -94,28 +91,17 @@ export const tr = {
     timeline: 'Durum',
     steps: ['Bildirildi', 'İnceleniyor', 'Ekip yönlendirildi', 'Çözüldü'],
     dismissed: 'Belediye bu bildirimi kapattı.',
-    aiNote: 'Yapay zekâ değerlendirmesi',
-    confidence: (n: number) => `%${Math.round(n * 100)} güven`,
-    fixPreview: 'Onarılmış hali',
-    fixPreviewNote: 'Yapay zekâ önizlemesi, gerçek fotoğraf değildir.',
     seenToo: 'Ben de gördüm',
   },
 
   reports: {
     title: 'Bildirimlerim',
-    summary: (points: number, badges: number) => `${points} puan · ${badges} rozet`,
     filters: { all: 'Tümü', open: 'Açık', resolved: 'Çözülen' },
     emptyTitle: 'Henüz bildirimin yok',
     emptyBody: 'Sokakta bir sorun gördüğünde fotoğrafını çek. Belediyeye iletilir, sen de takip edersin.',
     emptyAction: 'İlk bildirimini yap',
     emptyFilter: 'Bu filtrede bildirimin yok.',
     rejected: 'Kabul edilmedi',
-    badges: 'Rozetler',
-    badgeText: {
-      first_report: 'İlk bildirimini yaptın.',
-      watcher: '5 yeni sorun bildirdin.',
-      confirmer: '3 mevcut sorunu teyit ettin.',
-    } as Record<string, string>,
   },
 
   categories: {

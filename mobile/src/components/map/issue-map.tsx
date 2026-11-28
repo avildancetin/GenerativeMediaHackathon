@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Dimensions, Platform, StyleSheet } from 'react-native';
 import MapView, { Marker, type MapStyleElement } from 'react-native-maps';
 
 import type { Issue } from '@/api/types';
@@ -7,22 +7,25 @@ import type { Issue } from '@/api/types';
 import { IssueMarker } from './issue-marker';
 import type { IssueMapProps } from './types';
 
-/** Pitched camera for a light 3D read of the street, as in the reference design. */
-const CAMERA = { pitch: 35, heading: 0, zoom: 16, altitude: 1100 } as const;
+/** Straight down: flat, calm, every pin readable. */
+const CAMERA = { pitch: 0, heading: 0, zoom: 16, altitude: 1100 } as const;
+/** Latitude span of the screen at CAMERA zoom, used to lift a point above a bottom sheet. */
+const SCREEN_LAT_SPAN = 0.0062;
 
 /**
- * Native map. iOS: Apple Maps "muted standard" (desaturated) with 3D buildings.
+ * Native map. iOS: Apple Maps "muted standard" (desaturated), flat.
  * Android: Google Maps with a light grey style. Points of interest are hidden on both so the only
  * coloured things on the map are our issues.
  */
-export function IssueMap({ ref, issues, selectedId, onSelect, insets }: IssueMapProps) {
+export function IssueMap({ ref, issues, selectedId, onSelect, onMapPress, attributionBottom }: IssueMapProps) {
   const mapRef = useRef<MapView>(null);
   const first = issues.find((i) => i.id === selectedId) ?? issues[0];
 
   useImperativeHandle(ref, () => ({
-    focus(point) {
+    focus(point, liftFor = 0) {
+      const lift = (liftFor / 2 / Dimensions.get('window').height) * SCREEN_LAT_SPAN;
       mapRef.current?.animateCamera(
-        { ...CAMERA, center: { latitude: point.lat, longitude: point.lng } },
+        { ...CAMERA, center: { latitude: point.lat - lift, longitude: point.lng } },
         { duration: 450 },
       );
     },
@@ -39,13 +42,18 @@ export function IssueMap({ ref, issues, selectedId, onSelect, insets }: IssueMap
       mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
       customMapStyle={Platform.OS === 'android' ? ANDROID_LIGHT_STYLE : undefined}
       userInterfaceStyle="light"
-      mapPadding={{ top: insets.top, bottom: insets.bottom, left: 0, right: 0 }}
+      legalLabelInsets={{ top: 0, left: 16, right: 0, bottom: attributionBottom }}
+      mapPadding={Platform.OS === 'android' ? { top: 0, left: 0, right: 0, bottom: attributionBottom } : undefined}
+      onPress={(e) => {
+        // A pin tap also reaches the map on some platforms; only clear on a real background tap.
+        if (e.nativeEvent.action !== 'marker-press') onMapPress?.();
+      }}
       showsUserLocation
       showsMyLocationButton={false}
       showsCompass={false}
       showsPointsOfInterests={false}
       showsIndoors={false}
-      showsBuildings
+      showsBuildings={false}
       toolbarEnabled={false}
       rotateEnabled={false}
       moveOnMarkerPress={false}>

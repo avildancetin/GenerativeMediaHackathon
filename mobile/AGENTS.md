@@ -18,8 +18,12 @@ The app should feel like a **trustworthy public service**, not a game.
 
 ## Visual system (shipped)
 
+- **No gamification** (no points, badges) and **no AI assessment / AI preview** shown to citizens.
+- Report entry = `NativeTabs.BottomAccessory` (`components/report-accessory.tsx`), on every tab.
+- Map: flat camera, pins only; a pin opens `components/map/issue-sheet.tsx` (swipe sideways / down).
+
 - Ground `#F3F2EF`, ink `#141414`, hairline-separated lists, no card grids, no nested boxes.
-- **Signal yellow `#FFD21F` is only for reporting / sending** (Home block, "Sorun bildir", "Gönder",
+- **Cobalt `#2B4BEE` is only for reporting / sending** (the tab bar accessory "Sorun bildir", "Gönder",
   "Ben de gördüm", "Tekrar çek"). Every other primary action is a **black pill**; secondary is `quiet`.
 - Severity = five road-marking dashes (`SeverityDashes`): ink, red at 4–5. Status = dot + word (`StatusLabel`).
 - Signature: the road centre line (`LaneSteps`) for analysis progress and issue status; travelled = solid paint.
@@ -32,13 +36,13 @@ The app should feel like a **trustworthy public service**, not a game.
 
 | Route | File | Screen |
 | ----- | ---- | ------ |
-| `/` (tab) | `src/app/(tabs)/index.tsx` | Ana sayfa: place, points, yellow report block, nearby issues, my recent reports |
+| `/` (tab) | `src/app/(tabs)/index.tsx` | Ana sayfa: place, map card of open issues, nearby issues, my recent reports |
 | `/map` (tab) | `src/app/(tabs)/map.tsx` | Harita: public map, severity filter, selected-issue panel |
-| `/reports` (tab) | `src/app/(tabs)/reports.tsx` | Bildirimlerim: my reports with status, points, badges |
+| `/reports` (tab) | `src/app/(tabs)/reports.tsx` | Bildirimlerim: my reports with status |
 | `/report` | `src/app/report/index.tsx` | Report form (full-screen modal). `?camera=1` opens the camera immediately |
 | `/report/analyzing` | `src/app/report/analyzing.tsx` | Submits and shows the four pipeline stages on the centre line |
-| `/report/result` | `src/app/report/result.tsx` | Verdict + ticket (tracking number, severity, points) |
-| `/issue/[id]` | `src/app/issue/[id].tsx` | Issue detail: photo, severity, facts, status lane, AI note |
+| `/report/result` | `src/app/report/result.tsx` | Verdict + ticket (tracking number, severity) |
+| `/issue/[id]` | `src/app/issue/[id].tsx` | Issue detail: photo, severity, facts, status lane; "Ben de gördüm" hidden on the citizen's own issue |
 
 Report hand-off state: `src/lib/report-session.ts`. "My reports" ids are kept on device (`src/lib/my-reports.ts`)
 because the contract has no list endpoint.
@@ -109,6 +113,6 @@ markdown) or the index at `https://docs.expo.dev/llms.txt`.
 
 - [ ] Runs in Expo Go on both the iPhone and the Android phone.
 - [ ] Photo → result screen in a few seconds against the real backend.
-- [ ] Map shows open issues; profile shows points after a report.
+- [ ] Map shows open issues; a pin opens the issue sheet; my report shows up under Bildirimlerim.
 - [ ] Rejected photo shows a friendly Turkish reason.
 - [ ] No placeholders, no dev buttons, no API keys anywhere in this folder.

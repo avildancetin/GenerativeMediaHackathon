@@ -12,15 +12,21 @@ Audience/task: a resident on the street reports a problem in ~30 s one-handed, t
 Constraints: Turkish UI, light only, Expo (iOS + Android, native tabs, platform icons).
 Pinned look (user's reference, quoted: "soft off-white, thin geometric type, black pill buttons, hairline lists; style only, not widget cards"; later: "farklı renkte butonlar da kullanabilirsin").
 
+## Revisions
+
+- Round 2 (user feedback): yellow replaced by cobalt; report entry moved from the Home block to the
+  tab bar bottom accessory; no points/badges; no AI preview or AI assessment for citizens; smaller
+  titles; map rebuilt (flat camera, no filter, pin opens a swipeable bottom sheet, locate control).
+
 ## Direction contract
 
 THESIS: Reporting a street problem should feel like putting up a roadworks sign: one bright, unmistakable action on a calm, quiet street. Refuses the category default of a grey municipal form wizard with a blue header and a card grid.
 
-OWN-WORLD: Off-white asphalt-pale ground (#F3F2EF), ink #141414, hairline rows. Signal yellow #FFD21F with black text is the only "do it" colour (report, send). Black pills for every other primary action. Severity drawn as road-marking dashes (5 short bars) in ink, red only at 4–5. Urbanist, light display and regular body.
+OWN-WORLD: Off-white asphalt-pale ground (#F3F2EF), ink #141414, hairline rows. Cobalt #2B4BEE with white text is the only "do it" colour (report, send). Black pills for every other primary action. Severity drawn as road-marking dashes (5 short bars) in ink, red only at 4–5. Urbanist, light display and regular body.
 
-STORY: The citizen sees what is broken nearby, taps the yellow action, photographs it, confirms where, sends, watches the analysis run along a dashed centre line, and gets a ticket-like verdict with a tracking number and points; later sees its status move.
+STORY: The citizen sees what is broken nearby, taps "Sorun bildir" in the tab bar accessory, photographs it, confirms where, sends, watches the analysis run along a dashed centre line, and gets a ticket-like verdict with a tracking number and points; later sees its status move.
 
-FIRST VIEWPORT: Home: large light title with neighbourhood name, points pill top right; a full-width yellow report block (headline + black "Fotoğraf çek" pill) in the upper half; below, hairline list "Yakınında" with severity dashes on the right. Primary action: the yellow block.
+FIRST VIEWPORT: Home: neighbourhood name (28 pt), a map card of open issues around the citizen with a count; the report action lives in the native tab bar accessory, not on the page (headline + black "Fotoğraf çek" pill) in the upper half; below, hairline list "Yakınında" with severity dashes on the right. Primary action: the yellow block.
 
 FORM: pinned look + road-marking signature (grounded list position 3: roadworks signage and lane markings). seed:e7e17967eac588eb. Signature move: the dashed centre line, which fills segment by segment during analysis and draws issue status timelines.
 Raises: from the boarding-pass challenger, every report carries a segmented receipt with a tracking number set in fixed-width figures; from the Crouwel challenger, one 4 pt spacing grid visibly held across every screen.

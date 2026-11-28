@@ -89,7 +89,7 @@ export default function AnalyzingScreen() {
 
       {failed ? (
         <View style={styles.actions}>
-          <PillButton label={tr.analyzing.retry} icon="retry" variant="signal" onPress={() => setAttempt((a) => a + 1)} />
+          <PillButton label={tr.analyzing.retry} icon="retry" variant="action" onPress={() => setAttempt((a) => a + 1)} />
           <PillButton label={tr.analyzing.back} variant="quiet" onPress={() => router.back()} />
         </View>
       ) : null}

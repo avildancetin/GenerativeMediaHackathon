@@ -11,7 +11,8 @@ import type { IssueMapProps } from './types';
  * Only for checking layout in a browser: pins are placed on a plain surface by a simple
  * projection. Real map rendering happens on iOS/Android.
  */
-export function IssueMap({ ref, issues, selectedId, onSelect, insets }: IssueMapProps) {
+export function IssueMap({ ref, issues, selectedId, onSelect, onMapPress }: IssueMapProps) {
+  const insets = { top: 120, bottom: 120 };
   const [size, setSize] = useState({ width: 0, height: 0 });
   useImperativeHandle(ref, () => ({ focus() {} }));
 
@@ -32,6 +33,7 @@ export function IssueMap({ ref, issues, selectedId, onSelect, insets }: IssueMap
 
   return (
     <View style={styles.surface} onLayout={(e) => setSize(e.nativeEvent.layout)}>
+      <Pressable style={styles.surface} onPress={onMapPress} accessible={false} />
       {size.width > 0 &&
         issues.map((issue) => {
           const selected = issue.id === selectedId;

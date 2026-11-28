@@ -12,6 +12,6 @@ export function Pin() {
 }
 
 const styles = StyleSheet.create({
-  pin: { width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.signal, borderWidth: 3, borderColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
-  core: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.ink },
+  pin: { width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.action, borderWidth: 3, borderColor: Colors.surface, boxShadow: '0 1px 4px rgba(20,20,20,0.25)', alignItems: 'center', justifyContent: 'center' },
+  core: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.surface },
 });

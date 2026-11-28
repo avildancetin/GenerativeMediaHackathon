@@ -1,9 +1,8 @@
 /**
  * Design tokens. Light theme only (app.json "userInterfaceStyle": "light").
  *
- * World: a calm, pale street with one roadworks sign on it. Off-white ground, ink text, hairline
- * rows. Signal yellow with black text is reserved for the one "report / send" action; black pills
- * carry every other primary action. Severity is drawn as road-marking dashes (see SeverityDashes).
+ * World: a calm, pale street. Off-white ground, ink text, hairline rows. Cobalt is reserved for the
+ * one "report / send" action; black pills carry every other primary action. Severity is drawn as road-marking dashes (see SeverityDashes).
  * Visual system notes for agents: .impeccable/surfaces/src-app.md
  */
 import { Platform } from 'react-native';
@@ -22,9 +21,10 @@ export const Colors = {
   faint: '#6F6D67', // meta and placeholders, 4.8:1 on ground
   road: '#A9A69F', // untravelled centre-line dashes and step marks, 3:1 on ground
 
-  signal: '#FFD21F', // the report action, and nothing else
-  signalPressed: '#F2C200',
-  onSignal: '#141414',
+  action: '#2B4BEE', // cobalt: the report / send action, and nothing else (5.6:1 with white)
+  actionPressed: '#1F3BC9',
+  actionSoft: '#E4E8FD',
+  onAction: '#FFFFFF',
   onInk: '#FFFFFF',
 
   red: '#D23A2A', // severity 4–5, rejected
@@ -83,8 +83,8 @@ export const Fonts = {
 } as const;
 
 export const Type = {
-  display: { fontFamily: Fonts.light, fontSize: 40, lineHeight: 44, letterSpacing: -1 },
-  title: { fontFamily: Fonts.light, fontSize: 30, lineHeight: 36, letterSpacing: -0.6 },
+  display: { fontFamily: Fonts.regular, fontSize: 28, lineHeight: 34, letterSpacing: -0.5 },
+  title: { fontFamily: Fonts.light, fontSize: 26, lineHeight: 32, letterSpacing: -0.4 },
   headline: { fontFamily: Fonts.regular, fontSize: 21, lineHeight: 26, letterSpacing: -0.3 },
   body: { fontFamily: Fonts.regular, fontSize: 17, lineHeight: 23 },
   bodyMedium: { fontFamily: Fonts.medium, fontSize: 17, lineHeight: 23 },
@@ -96,5 +96,9 @@ export const Type = {
 
 export type TypeVariant = keyof typeof Type;
 
-/** Height the native tab bar covers on full-bleed screens (map). Tune on device. */
-export const TabBarOverlap = Platform.select({ ios: 56, android: 80, default: 64 });
+/**
+ * Extra space to keep clear of the tab bar on full-bleed screens, on top of the safe-area bottom inset.
+ * Native tabs already add the tab bar (and the report accessory) to the safe-area inset, so this is 0
+ * on device; the web preview's tab bar is an ordinary view and also needs none.
+ */
+export const TabBarOverlap = Platform.select({ default: 0 });

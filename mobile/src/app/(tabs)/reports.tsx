@@ -6,7 +6,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/app-text';
 import { IssueRow } from '@/components/issue-row';
 import { PillButton } from '@/components/pill-button';
-import { Section } from '@/components/section';
 import { Segmented } from '@/components/segmented';
 import { StatusLabel } from '@/components/status-label';
 import { Colors, Gutter, Space } from '@/constants/theme';
@@ -28,7 +27,6 @@ export default function ReportsScreen() {
     return all;
   }, [data, filter]);
 
-  const profile = data?.profile;
   const none = data && data.items.length === 0;
 
   return (
@@ -36,11 +34,6 @@ export default function ReportsScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <AppText variant="display">{tr.reports.title}</AppText>
-          {profile ? (
-            <AppText variant="sub" muted>
-              {tr.reports.summary(profile.points, profile.badges.length)}
-            </AppText>
-          ) : null}
         </View>
 
         {none ? (
@@ -49,7 +42,7 @@ export default function ReportsScreen() {
             <AppText variant="body" muted>
               {tr.reports.emptyBody}
             </AppText>
-            <PillButton label={tr.reports.emptyAction} icon="camera" variant="signal" onPress={() => router.push('/report')} style={styles.emptyAction} />
+            <PillButton label={tr.reports.emptyAction} icon="camera" variant="action" onPress={() => router.push('/report')} style={styles.emptyAction} />
           </View>
         ) : (
           <>
@@ -78,20 +71,6 @@ export default function ReportsScreen() {
           </>
         )}
 
-        {profile && profile.badges.length > 0 ? (
-          <Section title={tr.reports.badges}>
-            <View>
-              {profile.badges.map((b, i) => (
-                <View key={b.id} style={[styles.badge, i < profile.badges.length - 1 && styles.badgeDivider]}>
-                  <AppText variant="bodyMedium">{b.label}</AppText>
-                  <AppText variant="sub" muted>
-                    {tr.reports.badgeText[b.id] ?? b.description}
-                  </AppText>
-                </View>
-              ))}
-            </View>
-          </Section>
-        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -103,6 +82,4 @@ const styles = StyleSheet.create({
   header: { gap: Space[0.5], marginBottom: Space[1] },
   empty: { gap: Space[1.5], paddingTop: Space[4] },
   emptyAction: { alignSelf: 'flex-start', marginTop: Space[1.5] },
-  badge: { paddingVertical: Space[1.5], gap: 2 },
-  badgeDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.hairline },
 });

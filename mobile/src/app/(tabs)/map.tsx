@@ -1,31 +1,30 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
 import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
-import { IssueThumb } from '@/components/issue-thumb';
 import { IssueMap } from '@/components/map/issue-map';
+import { IssueSheet, SHEET_HEIGHT } from '@/components/map/issue-sheet';
 import type { IssueMapHandle } from '@/components/map/types';
-import { PillButton } from '@/components/pill-button';
-import { Segmented } from '@/components/segmented';
-import { SeverityDashes } from '@/components/severity-dashes';
-import { Colors, Float, Gutter, Radius, Space, TabBarOverlap, severityTier, type SeverityTier } from '@/constants/theme';
+import { Colors, Float, Gutter, Radius, Space, TabBarOverlap } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useUserLocation } from '@/hooks/use-user-location';
-import { categoryLabel, tr } from '@/i18n/tr';
-import { distanceMeters, formatAge, formatDistance } from '@/lib/format';
+import { tr } from '@/i18n/tr';
+import { distanceMeters } from '@/lib/format';
 
-type Filter = 'all' | SeverityTier;
-
-/** Harita: the public map of open issues. One selected issue at a time, shown in the bottom panel. */
+/**
+ * Harita: the whole screen is the map. Tap a pin and the issue rises from the bottom; swipe through
+ * nearby issues, or swipe down / tap the map to put it away. Reporting is in the tab bar accessory.
+ */
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const mapRef = useRef<IssueMapHandle>(null);
   const { location, refresh } = useUserLocation();
   const { data, reload } = useAsync(() => api.getIssues({ status: 'open' }));
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -34,107 +33,88 @@ export default function MapScreen() {
     }, []),
   );
 
-  const [filter, setFilter] = useState<Filter>('all');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const visible = useMemo(
-    () => (data ?? []).filter((i) => filter === 'all' || severityTier(i.severity) === filter),
-    [data, filter],
-  );
-  const selected = visible.find((i) => i.id === selectedId) ?? visible[0] ?? null;
+  // Sheet order: nearest first, so swiping walks outward from where the citizen stands.
+  const ordered = useMemo(() => {
+    const list = data ?? [];
+    return location ? [...list].sort((a, b) => distanceMeters(location, a.location) - distanceMeters(location, b.location)) : list;
+  }, [data, location]);
+
+  const selected = ordered.find((i) => i.id === selectedId) ?? null;
+  const bottom = insets.bottom + TabBarOverlap + Space[1.5];
 
   useEffect(() => {
-    if (selected) mapRef.current?.focus(selected.location);
+    if (selected) mapRef.current?.focus(selected.location, SHEET_HEIGHT + bottom);
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const top = insets.top + Space[1];
-  const bottom = Platform.select({ ios: insets.bottom + TabBarOverlap, android: TabBarOverlap, default: 0 }) + Space[1.5];
+  // First arrival: start on the citizen (or the nearest issue when location is unavailable).
+  const centred = useRef(false);
+  useEffect(() => {
+    if (centred.current) return;
+    const p = location ?? ordered[0]?.location;
+    if (p) {
+      centred.current = true;
+      mapRef.current?.focus(p);
+    }
+  }, [location, ordered]);
 
   const onLocate = async () => {
     const p = location ?? (await refresh());
-    if (p) mapRef.current?.focus(p);
+    if (p) mapRef.current?.focus(p, selected ? SHEET_HEIGHT + bottom : 0);
   };
 
   return (
     <View style={styles.root}>
-      <IssueMap ref={mapRef} issues={visible} selectedId={selected?.id ?? null} onSelect={setSelectedId} insets={{ top: top + 56, bottom: bottom + 200 }} />
+      <IssueMap
+        ref={mapRef}
+        issues={ordered}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        onMapPress={() => setSelectedId(null)}
+        attributionBottom={insets.bottom + TabBarOverlap + Space[0.5]}
+      />
 
-      <View style={[styles.top, { top }]} pointerEvents="box-none">
-        <Segmented
-            tone="floating"
-            style={Float}
-            value={filter}
-            onChange={(f) => {
-              setFilter(f);
-              setSelectedId(null);
-            }}
-            options={(['all', 'high', 'medium', 'low'] as const).map((v) => ({ value: v, label: tr.map.filters[v] }))}
-          />
+      <View style={[styles.top, { top: insets.top + Space[1] }]} pointerEvents="box-none">
+        <View style={[styles.chip, Float]}>
+          <View style={styles.chipDot} />
+          <AppText variant="label">{data ? tr.map.openCount(data.length) : tr.common.loading}</AppText>
+        </View>
+        <Pressable
+          onPress={onLocate}
+          accessibilityRole="button"
+          accessibilityLabel={tr.map.locate}
+          style={({ pressed }) => [styles.control, Float, pressed && styles.pressed]}>
+          <Icon name="locate" size={20} color={Colors.action} />
+        </Pressable>
       </View>
 
-      <View style={[styles.bottom, { bottom }]} pointerEvents="box-none">
-        <View style={styles.floatRow} pointerEvents="box-none">
-          <Pressable onPress={onLocate} accessibilityRole="button" accessibilityLabel={tr.map.locate} style={[styles.round, Float]}>
-            <Icon name="locate" size={20} />
-          </Pressable>
-          <PillButton label={tr.map.report} icon="camera" variant="signal" onPress={() => router.push({ pathname: '/report', params: { camera: '1' } })} style={Float} />
-        </View>
-
-        <View style={[styles.panel, Float]}>
-          {selected ? (
-            <Pressable
-              onPress={() => router.push({ pathname: '/issue/[id]', params: { id: selected.id } })}
-              accessibilityRole="button"
-              accessibilityHint={tr.map.open}
-              style={styles.panelRow}>
-              <IssueThumb category={selected.category} photoUrl={selected.coverPhotoUrl || undefined} size={64} />
-              <View style={styles.panelText}>
-                <AppText variant="headline" numberOfLines={1}>
-                  {categoryLabel(selected.category)}
-                </AppText>
-                <AppText variant="sub" muted numberOfLines={2}>
-                  {selected.description}
-                </AppText>
-                <View style={styles.panelMeta}>
-                  <SeverityDashes severity={selected.severity} />
-                  <AppText variant="meta" muted numberOfLines={1}>
-                    {[
-                      location ? formatDistance(distanceMeters(location, selected.location)) : null,
-                      tr.common.reports(selected.reportCount),
-                      formatAge(selected.createdAt),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </AppText>
-                </View>
-              </View>
-              <Icon name="chevron" size={16} color={Colors.faint} />
-            </Pressable>
-          ) : (
-            <AppText variant="sub" muted>
-              {data ? tr.map.empty : tr.common.loading}
-            </AppText>
-          )}
-        </View>
-      </View>
+      {selected ? (
+        <IssueSheet
+          issues={ordered}
+          selectedId={selected.id}
+          userLocation={location}
+          bottom={bottom}
+          onChange={setSelectedId}
+          onOpen={(id) => router.push({ pathname: '/issue/[id]', params: { id } })}
+          onClose={() => setSelectedId(null)}
+        />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.sunken },
-  top: { position: 'absolute', left: Gutter, right: Gutter },
-  bottom: { position: 'absolute', left: Gutter, right: Gutter, gap: Space[1.5] },
-  floatRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  round: {
-    width: 56,
-    height: 56,
+  top: { position: 'absolute', left: Gutter, right: Gutter, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space[1],
+    height: 44,
+    paddingHorizontal: Space[2],
     borderRadius: Radius.pill,
     backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  panel: { backgroundColor: Colors.surface, borderRadius: Radius.panel, padding: Space[2] },
-  panelRow: { flexDirection: 'row', alignItems: 'center', gap: Space[2] },
-  panelText: { flex: 1, gap: Space[0.5] },
-  panelMeta: { flexDirection: 'row', alignItems: 'center', gap: Space[1], marginTop: 2 },
+  chipDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.red },
+  control: { width: 48, height: 48, borderRadius: Radius.tile, backgroundColor: Colors.surface, alignItems: 'center', justifyContent: 'center' },
+  pressed: { backgroundColor: Colors.sunken },
 });

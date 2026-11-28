@@ -5,7 +5,7 @@ import { Colors, Radius, Space } from '@/constants/theme';
 import { AppText } from './app-text';
 import { Icon, type IconName } from './icon';
 
-type Variant = 'signal' | 'ink' | 'quiet';
+type Variant = 'action' | 'ink' | 'quiet';
 
 type Props = Omit<PressableProps, 'children' | 'style'> & {
   label: string;
@@ -16,13 +16,13 @@ type Props = Omit<PressableProps, 'children' | 'style'> & {
 };
 
 const FILL: Record<Variant, { bg: string; pressed: string; fg: string }> = {
-  signal: { bg: Colors.signal, pressed: Colors.signalPressed, fg: Colors.onSignal },
+  action: { bg: Colors.action, pressed: Colors.actionPressed, fg: Colors.onAction },
   ink: { bg: Colors.ink, pressed: Colors.inkPressed, fg: Colors.onInk },
   quiet: { bg: Colors.sunken, pressed: Colors.hairline, fg: Colors.ink },
 };
 
 /**
- * Pill button. `signal` (yellow) only for reporting/sending; `ink` for other primary actions;
+ * Pill button. `action` (cobalt) only for reporting/sending; `ink` for other primary actions;
  * `quiet` for secondary ones.
  */
 export function PillButton({ label, variant = 'ink', icon, size = 'large', style, disabled, ...rest }: Props) {
