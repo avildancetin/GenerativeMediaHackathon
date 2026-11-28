@@ -75,7 +75,14 @@ export const httpApi: Api = {
     form.append('lng', String(input.location.lng));
     form.append('reporterId', input.reporterId);
     if (input.note) form.append('note', input.note);
-    return request('/api/reports', { method: 'POST', body: form });
+    // The pipeline is synchronous (the backend may wait up to ~45 s for the model): allow 90 s.
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 90_000);
+    try {
+      return await request('/api/reports', { method: 'POST', body: form, signal: abort.signal });
+    } finally {
+      clearTimeout(timer);
+    }
   },
 
   getReport: (id) => request(`/api/reports/${encodeURIComponent(id)}`),

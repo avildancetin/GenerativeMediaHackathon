@@ -116,6 +116,7 @@ export const tr = {
     failedTitle: 'Gönderilemedi',
     failedShort: 'Bağlantı hatası',
     sessionExpired: 'Oturumun geçersiz ya da süresi dolmuş. Tekrar giriş yapıp gönder.',
+    unreachable: 'Sunucuya ulaşılamadı. Telefon ve bilgisayar aynı ağda mı, backend açık mı?',
     signIn: 'Giriş yap',
     nameMissing: 'Bildirim gönderebilmen için adını eklemen gerekiyor.',
     addName: 'Adını ekle',

@@ -13,6 +13,7 @@ import { tr } from '@/i18n/tr';
 import { rememberReport } from '@/lib/my-reports';
 import { reportSession } from '@/lib/report-session';
 import { authStore, getActiveReporterId } from '@/lib/auth';
+import { config } from '@/lib/config';
 
 const STEP_MS = 650;
 
@@ -30,10 +31,14 @@ async function describeFailure(e: unknown): Promise<Failure> {
       return { kind: 'auth', message: tr.analyzing.sessionExpired };
     }
     if (e.status === 403 && !authStore.get()?.user.displayName.trim()) return { kind: 'name', message: tr.analyzing.nameMissing };
-    if (e.status >= 400 && e.status < 500 && e.message) return { kind: 'other', message: e.message };
+    // The backend answers in Turkish (e.g. 502 "the analysis could not run"): show its words.
+    const own = e.message && !e.message.startsWith('HTTP') ? e.message : tr.analyzing.failed;
+    console.warn(`[report] submit failed: HTTP ${e.status} ${e.message}`);
+    return { kind: 'other', message: __DEV__ ? `${own} (HTTP ${e.status})` : own };
   }
-  console.warn('[report] submit failed:', e instanceof Error ? e.message : e);
-  return { kind: 'other', message: tr.analyzing.failed };
+  // No answer at all: wrong address, laptop and phone on different networks, or a timeout.
+  console.warn('[report] submit failed:', e instanceof Error ? e.message : e, '→', config.apiUrl);
+  return { kind: 'other', message: __DEV__ ? `${tr.analyzing.unreachable} (${config.apiUrl})` : tr.analyzing.failed };
 }
 
 /**

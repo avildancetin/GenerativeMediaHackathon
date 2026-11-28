@@ -179,12 +179,14 @@ markdown) or the index at `https://docs.expo.dev/llms.txt`.
   stable `initialCamera` (state) and stable handlers (`useCallback`, latest state via a ref). A parent
   update per region change (count chip, pin lift) used to reach the native map mid-gesture.
 - Do one-time map work in `onMapReady` behind a ref. The report pin step has no swipe-back gesture
-  (iOS 26 content swipe competes with horizontal drags on the map). `PinMap` is built like `IssueMap`
-  (which pans fine): stable initial camera, `onRegionChangeComplete` only; the pin lift comes from
-  `onTouchStart` on a wrapper View, which observes touches without claiming them.
+  (iOS 26 content swipe competes with horizontal drags on the map). In the report flow the native
+  map never received pan or pinch on iOS (the Harita tab's did), so `PinMap` takes no gestures itself:
+  a PanResponder layer reads one-finger drags and two-finger pinches and moves the camera with
+  `setCamera` (Web Mercator: 360 / (256 · 2^zoom) degrees per point).
 - The stored session is checked at launch (`verifySession()`, GET /api/auth/me): a token the backend
   does not know (e.g. made in mock mode) is dropped. A failed submit says why (401 → sign in,
-  403 without a name → name step, other 4xx → the backend's message).
+  403 without a name → name step, any other HTTP error → the backend's own message, no answer →
+  "Sunucuya ulaşılamadı" with the address in dev builds). Submit times out after 90 s.
 - `lib/push.ts` loads expo-notifications lazily (never at module load): the root layout imports it,
   and a native module failing there leaves Expo Router with no initial state at launch.
 
