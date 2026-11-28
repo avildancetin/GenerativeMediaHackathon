@@ -44,7 +44,7 @@ export default function NameScreen() {
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.hero}>
-        <AuthHero width={width} image="crews" />
+        <AuthHero width={width} image="park" />
       </View>
 
       <ScrollView

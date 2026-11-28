@@ -245,7 +245,7 @@ export const tr = {
     resend: 'Kodu tekrar gönder',
     changeNumber: 'Numarayı değiştir',
     nameTitle: 'Adın ne?',
-    nameBody: 'Bildirimlerin bu adla belediyeye ulaşır. Bunu yalnızca bir kez soruyoruz.',
+    nameBody: 'Bildirimlerin bu adla belediyeye ulaşır.',
     name: 'Ad soyad',
     namePlaceholder: 'Adın ve soyadın',
     nameDone: 'Devam et',

@@ -49,7 +49,7 @@ The app should feel like a **trustworthy public service**, not a game.
 - **Sign-in** (`app/auth/`): number → SMS code → name (first time only, `PATCH /api/auth/me`, no swipe
   back). Offered once on first launch ("Şimdi değil"), later from Profil / Bildirimlerim or any gated
   action. Heroes in `components/auth-hero.tsx` (the user's illustrations, cropped to their drawn top,
-  fading into the page): `problems` on the number step, `crews` on the code and name steps.
+  fading into the page): `problems` on the number step, `crews` on the code step, `park` on the name step.
   Session in SecureStore (`lib/auth.ts`); everything is credited to `user.id`.
 - **Live**: one SSE connection (`lib/live.ts`, react-native-sse) to `/api/events`; screens call
   `useLiveRefresh(reload)`. Mock mode emits the same events locally.

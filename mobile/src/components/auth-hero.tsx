@@ -7,11 +7,13 @@ import { Colors } from '@/constants/theme';
 /**
  * Illustrations for the sign-in screens, each cropped to its drawn top (1024 × 640):
  * `problems`: a neighbourhood with reported problems pinned on it (phone number step);
- * `crews`: municipal crews leaving the town hall to fix them (code and name steps).
+ * `crews`: municipal crews leaving the town hall to fix them (code step);
+ * `park`: the neighbourhood square with its people (name step).
  */
 const IMAGES = {
   problems: require('../../assets/images/auth-hero.webp'),
   crews: require('../../assets/images/auth-hero-crews.webp'),
+  park: require('../../assets/images/auth-hero-park.webp'),
 } as const;
 
 const ASPECT = 640 / 1024;
