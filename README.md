@@ -1,4 +1,4 @@
-# CivicLens (working name)
+# Mahal
 
 **Crowdsourced infrastructure reports, cleaned up by a fal vision pipeline.**
 
@@ -6,7 +6,7 @@ Cities pay for sensor-equipped vehicle fleets to map potholes and broken sidewal
 see every one of these problems, and a phone photo costs almost nothing. The hard part is quality:
 wrong categories, blurry photos, ten duplicates of one pothole, no sense of severity.
 
-CivicLens runs every photo through a vision pipeline on [fal](https://fal.ai) that:
+Mahal runs every photo through a vision pipeline on [fal](https://fal.ai) that:
 
 1. **verifies** the image (real outdoor infrastructure photo, sharp enough, safe),
 2. **classifies** the issue (pothole, sidewalk, drainage, streetlight, sign, …),

@@ -110,7 +110,7 @@ export function LoginScreen({ onSignedIn, notice }: { onSignedIn: (s: Session) =
               <MapPinned size={19} />
             </span>
             <span className="leading-tight">
-              <span className="block text-[15px] font-semibold tracking-tight">CivicLens</span>
+              <span className="block text-[15px] font-semibold tracking-tight">Mahal</span>
               <span className="block text-[12px] text-ink-3">Belediye konsolu</span>
             </span>
           </div>
@@ -238,7 +238,7 @@ export function LoginScreen({ onSignedIn, notice }: { onSignedIn: (s: Session) =
             </form>
           </div>
 
-          <p className="m-0 text-[11.5px] text-ink-3">CivicLens · Belediye personeli içindir</p>
+          <p className="m-0 text-[11.5px] text-ink-3">Mahal · Belediye personeli içindir</p>
         </div>
       </div>
     </div>

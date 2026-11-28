@@ -1,4 +1,4 @@
-# CivicLens dashboard
+# Mahal dashboard
 
 Desktop web panel for municipality staff: a ranked worklist of infrastructure issues, a map, issue
 detail with the AI analysis and pipeline cost/latency, and status actions.
