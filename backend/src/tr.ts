@@ -11,7 +11,6 @@ export const CATEGORY_TR: Record<CategoryId, string> = {
   road_sign: 'Hasarlı trafik levhası',
   fallen_tree: 'Devrilmiş ağaç',
   garbage: 'Çöp ve kaçak döküm',
-  graffiti: 'Grafiti',
   other: 'Diğer sorun',
   public_property: 'Hasarlı kent mobilyası',
 };

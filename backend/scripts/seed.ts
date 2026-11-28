@@ -28,11 +28,11 @@ const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
 
 const EMOJI: Record<CategoryId, string> = {
   pothole: '🕳️', sidewalk: '🧱', drainage: '💧', streetlight: '💡', road_sign: '🪧',
-  fallen_tree: '🌳', garbage: '🗑️', graffiti: '🎨', other: '❓', public_property: '🪑',
+  fallen_tree: '🌳', garbage: '🗑️', other: '❓', public_property: '🪑',
 };
 const COLOR: Record<CategoryId, string> = {
   pothole: '#5b5b5b', sidewalk: '#8a6d4b', drainage: '#2f6f9f', streetlight: '#c9a227', road_sign: '#b4442f',
-  fallen_tree: '#3d7a3a', garbage: '#6b5a7a', graffiti: '#b0477e', other: '#55606e', public_property: '#4f7a8a',
+  fallen_tree: '#3d7a3a', garbage: '#6b5a7a', other: '#55606e', public_property: '#4f7a8a',
 };
 
 const SAMPLES: Record<CategoryId, { d: string; r: string; sev: Severity }[]> = {
@@ -67,23 +67,20 @@ const SAMPLES: Record<CategoryId, { d: string; r: string; sev: Severity }[]> = {
     { d: 'Taşan çöp konteynerleri ve kaldırıma yığılmış poşetler.', r: 'Atıklar kaldırıma yayılıyor; hijyen sorunu.', sev: 2 },
     { d: 'Park yanına bırakılmış eşya ve inşaat atığı.', r: 'Büyük hacimli atık yaya yolunu kısmen kapatıyor.', sev: 3 },
   ],
-  graffiti: [
-    { d: 'Alt geçit duvarına sprey boyayla yapılmış grafiti.', r: 'Kozmetik hasar, güvenliğe etkisi yok.', sev: 1 },
-    { d: 'Otobüs durağı panellerine yazılmış yazılar.', r: 'Kozmetik; paneller sağlam.', sev: 2 },
-  ],
   other: [{ d: 'Kaldırımın ortasına bırakılmış sahipsiz inşaat bariyeri.', r: 'Yaya yolunu kısmen daraltıyor ama geçiş mümkün.', sev: 2 }],
   public_property: [
     { d: 'Parkta arkalığı kırık, kıymık ve çivileri açıkta bir bank.', r: 'Açıktaki çiviler ve kıymıklı tahta oturanları yaralayabilir.', sev: 4 },
     { d: 'Çocuk parkında zinciri kopmuş bir salıncak.', r: 'Kopuk zincir ve oturak çocukların kullanımına açık; düşme riski var.', sev: 4 },
     { d: 'Otobüs durağının kırılmış cam paneli.', r: 'Kırık cam parçaları bekleme alanına dağılmış.', sev: 4 },
     { d: 'Bir çöp kutusunun kapağı kırılmış ve gövdesi ezilmiş.', r: 'Kullanılabilir durumda, güvenlik riski yok.', sev: 3 },
+    { d: 'Alt geçit duvarına sprey boyayla yapılmış grafiti.', r: 'Görsel hasar, güvenliğe etkisi yok.', sev: 2 },
   ],
 };
 
 const MIX: CategoryId[] = [
   ...Array(8).fill('pothole'), ...Array(5).fill('sidewalk'), ...Array(3).fill('drainage'),
   ...Array(3).fill('streetlight'), ...Array(3).fill('road_sign'), ...Array(2).fill('fallen_tree'),
-  ...Array(3).fill('garbage'), ...Array(2).fill('graffiti'), ...Array(3).fill('public_property'), 'other',
+  ...Array(3).fill('garbage'), ...Array(5).fill('public_property'), 'other',
 ];
 const STATUS_MIX: IssueStatus[] = [
   ...Array(18).fill('open'), ...Array(6).fill('in_progress'), ...Array(5).fill('resolved'), 'dismissed',

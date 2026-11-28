@@ -74,8 +74,23 @@ export interface Store {
   replaceAll(next: { reports: Report[]; issues: Issue[]; users?: StoredUser[] }): Promise<void>;
 }
 
-/** Issues saved before statusHistory existed get a best-effort history, so the type always holds. */
-export function upgradeIssue(i: Issue): Issue {
+/** Category ids that were removed, and what old data is read as now. */
+const RENAMED_CATEGORIES: Record<string, Issue['category']> = { graffiti: 'public_property' };
+const upgradeCategory = (c: string) => (RENAMED_CATEGORIES[c] ?? c) as Issue['category'];
+
+/** Reports saved under a removed category id are read with the current one. */
+export function upgradeReport(r: Report): Report {
+  const category = upgradeCategory(r.analysis.category);
+  return category === r.analysis.category ? r : { ...r, analysis: { ...r.analysis, category } };
+}
+
+/**
+ * Old issues: removed category ids are mapped to the current one, and issues saved before
+ * statusHistory existed get a best-effort history, so the type always holds.
+ */
+export function upgradeIssue(issue: Issue): Issue {
+  const category = upgradeCategory(issue.category);
+  const i = category === issue.category ? issue : { ...issue, category, title: issue.title === 'Grafiti' ? 'Hasarlı kent mobilyası' : issue.title };
   if (Array.isArray(i.statusHistory)) return i;
   const history: Issue['statusHistory'] = [{ from: null, to: 'open', at: i.createdAt, by: null }];
   if (i.status !== 'open') history.push({ from: 'open', to: i.status, at: i.resolvedAt ?? i.updatedAt, by: null });

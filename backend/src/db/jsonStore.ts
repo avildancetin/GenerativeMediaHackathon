@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Issue, PushRegistration, Report } from '../types.ts';
-import { createLock, upgradeIssue, type IssueFilter, type ReportFilter, type Session, type Store, type StoredUser } from './types.ts';
+import { createLock, upgradeIssue, upgradeReport, type IssueFilter, type ReportFilter, type Session, type Store, type StoredUser } from './types.ts';
 
 interface Db {
   version: 1;
@@ -43,6 +43,7 @@ export function createJsonStore(dataDir: string): Store {
         const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<Db>;
         db = { ...empty(), ...parsed } as Db;
         db.issues = db.issues.map(upgradeIssue);
+        db.reports = db.reports.map(upgradeReport);
       } catch {
         db = empty();
       }

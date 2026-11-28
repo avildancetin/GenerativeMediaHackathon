@@ -64,3 +64,16 @@ alter table reports     enable row level security;
 alter table users       enable row level security;
 alter table sessions    enable row level security;
 alter table push_tokens enable row level security;
+
+-- Data migration: the `graffiti` category was removed; graffiti now counts as damaged municipal
+-- property. Idempotent (matches nothing once done).
+update issues
+   set category = 'public_property',
+       title = case when title = 'Grafiti' then 'Hasarlı kent mobilyası' else title end,
+       data = jsonb_set(jsonb_set(data, '{category}', '"public_property"'), '{title}',
+                        to_jsonb(case when title = 'Grafiti' then 'Hasarlı kent mobilyası' else title end))
+ where category = 'graffiti';
+update reports
+   set category = 'public_property',
+       data = jsonb_set(data, '{analysis,category}', '"public_property"')
+ where category = 'graffiti';

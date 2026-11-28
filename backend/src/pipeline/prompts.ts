@@ -10,7 +10,7 @@ JSON shape (all keys required):
   "isValid": boolean,
   "rejectReason": "not_infrastructure" | "blurry" | "unsafe_content" | "not_a_real_photo" | null,
   "imageQuality": number 0..1,
-  "category": "pothole" | "sidewalk" | "drainage" | "streetlight" | "road_sign" | "fallen_tree" | "garbage" | "graffiti" | "public_property" | "other",
+  "category": "pothole" | "sidewalk" | "drainage" | "streetlight" | "road_sign" | "fallen_tree" | "garbage" | "public_property" | "other",
   "categoryConfidence": number 0..1,
   "severity": 1 | 2 | 3 | 4 | 5,
   "severityRationale": string,
@@ -33,8 +33,7 @@ Categories:
 - road_sign: damaged, missing, faded or obscured signs, markings or traffic lights
 - fallen_tree: fallen or dangerously leaning trees or large branches
 - garbage: overflowing bins, illegal dumping, heavy litter
-- graffiti: graffiti, tags or paint on public property (paint only; physical damage is public_property)
-- public_property: damaged or broken municipal street and park furniture: benches, playground equipment, bus shelters, public bins, park fences and railings, fountains, public toilets, bollards, bike racks, outdoor fitness equipment
+- public_property: damaged, broken or vandalised municipal property: benches, playground equipment, bus shelters, public bins, park fences and railings, fountains, public toilets, bollards, bike racks, outdoor fitness equipment, and graffiti or spray paint on municipal walls, shelters, benches or underpasses
 - other: a real public-space problem that fits none of the above
 Boundaries: a broken streetlight is streetlight, an overflowing bin is garbage, a damaged traffic sign is road_sign; a bin, bench or shelter that is itself broken is public_property.
 
@@ -53,8 +52,7 @@ Severity anchors per category. Pick the level whose condition is CLEARLY visible
 - road_sign: 2 dirty or slightly faded. 3 faded markings or a bent but readable sign. 4 a stop, yield or crossing sign missing, turned away or unreadable at a junction; zebra crossing barely visible. 5 traffic light out or knocked down at a junction, or a sign lying in the roadway.
 - fallen_tree: 3 fallen tree or branches on grass or a verge, not blocking any path. 4 blocking a sidewalk, bike path or part of a lane, or a tree that is being cleared but still in the way. 5 blocking a traffic lane, lying on vehicles, buildings or power lines, or a cracked tree about to fall onto a road.
 - garbage: 2 litter or an overflowing bin. 3 a dumped pile next to bins or on a verge. 4 dumped waste blocking a sidewalk or path, or hazardous waste (chemicals, needles, asbestos, dead animals).
-- graffiti: 1 small tag. 2 large graffiti on a wall or shelter. 3 offensive content, or graffiti covering a road sign or safety information.
-- public_property: 2 worn, faded or peeling paint, still fully usable. 3 broken or missing part but no injury risk (a missing bench slat, a dented bin, a cracked but intact shelter panel). 4 can injure someone: sharp or splintered edges, protruding nails or bolts, broken glass, a wobbly or unstable bench, playground equipment damaged but still accessible to children. 5 collapsing or falling structure, a broken playground item children are using, or shattered glass over a walking area.
+- public_property: 1 a small graffiti tag. 2 worn, faded or peeling paint, or large graffiti, still fully usable. 3 offensive graffiti, graffiti covering safety information, or a broken or missing part with no injury risk (a missing bench slat, a dented bin, a cracked but intact shelter panel). 4 can injure someone: sharp or splintered edges, protruding nails or bolts, broken glass, a wobbly or unstable bench, playground equipment damaged but still accessible to children. 5 collapsing or falling structure, a broken playground item children are using, or shattered glass over a walking area.
 - other: use the general rubric.
 
 Rules:
@@ -98,9 +96,8 @@ const REPAIR_WORDING: Record<CategoryId, string> = {
   road_sign: 'the road sign or marking is replaced and clearly readable',
   fallen_tree: 'the fallen tree or branches are cleared away and the path is open',
   garbage: 'the garbage is removed and the area is clean',
-  graffiti: 'the graffiti is cleaned off and the surface is freshly painted',
   other: 'the problem is professionally repaired',
-  public_property: 'the damaged bench, playground equipment or street furniture is repaired or replaced and looks new',
+  public_property: 'the damaged bench, playground equipment or street furniture is repaired or replaced and any graffiti is cleaned off, so it looks new',
 };
 
 export function fixPreviewPrompt(category: CategoryId): string {

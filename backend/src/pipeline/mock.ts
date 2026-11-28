@@ -2,7 +2,7 @@
 //
 // Steering the mock from the app (put a keyword in the `note` field):
 //   category: "pothole"/"çukur", "sidewalk"/"kaldırım", "drain"/"flood"/"rögar", "light"/"lamba",
-//             "sign"/"tabela", "tree"/"ağaç", "garbage"/"çöp", "graffiti", "bench"/"bank"/"park"
+//             "sign"/"tabela", "tree"/"ağaç", "garbage"/"çöp", "bench"/"bank"/"park"/"grafiti"
 //   reject:   "selfie" → not_infrastructure, "blurry" → blurry, "screenshot" → not_a_real_photo,
 //             "nsfw" → unsafe_content, "unsure" → low_confidence
 // Without a keyword the category and severity are derived from a hash of the photo bytes.
@@ -36,8 +36,7 @@ const KEYWORDS: [RegExp, CategoryId][] = [
   [/sign|tabela|levha|işaret/i, 'road_sign'],
   [/tree|branch|ağaç|agac|dal\b/i, 'fallen_tree'],
   [/garbage|trash|rubbish|dump|çöp|cop\b/i, 'garbage'],
-  [/graffiti|grafiti/i, 'graffiti'],
-  [/bench|\bbank\b|playground|\bpark(ta|ı|ın|taki)?\b|oyun park|salıncak|kaydırak|durağ|durak\b|shelter|çeşme|kent mobilya/i, 'public_property'],
+  [/bench|\bbank\b|playground|\bpark(ta|ı|ın|taki)?\b|oyun park|salıncak|kaydırak|durağ|durak\b|shelter|çeşme|kent mobilya|graffiti|grafiti|vandal/i, 'public_property'],
 ];
 
 const REJECTS: [RegExp, RejectReason, string][] = [
@@ -55,7 +54,6 @@ const DESCRIPTIONS: Record<CategoryId, string> = {
   road_sign: 'Kısmen eğilmiş, okunması zor hasarlı trafik levhası.',
   fallen_tree: 'Kaldırımın üzerine devrilmiş büyük ağaç dalı.',
   garbage: 'Çöp konteynerlerinin yanına bırakılmış ev atığı yığını.',
-  graffiti: 'Kamuya ait bir duvara sprey boyayla yapılmış grafiti.',
   other: 'İncelenmesi gereken bir kamusal alan sorunu.',
   public_property: 'Parkta oturma tahtaları kırılmış bir bank.',
 };
