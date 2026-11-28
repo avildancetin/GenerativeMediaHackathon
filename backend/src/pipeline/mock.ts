@@ -2,7 +2,7 @@
 //
 // Steering the mock from the app (put a keyword in the `note` field):
 //   category: "pothole"/"çukur", "sidewalk"/"kaldırım", "drain"/"flood"/"rögar", "light"/"lamba",
-//             "sign"/"tabela", "tree"/"ağaç", "garbage"/"çöp", "bench"/"bank"/"park"/"grafiti"
+//             "sign"/"tabela", "tree"/"ağaç", "garbage"/"çöp", "bench"/"bank"/"park"
 //   reject:   "selfie" → not_infrastructure, "blurry" → blurry, "screenshot" → not_a_real_photo,
 //             "nsfw" → unsafe_content, "unsure" → low_confidence
 // Without a keyword the category and severity are derived from a hash of the photo bytes.
@@ -36,7 +36,7 @@ const KEYWORDS: [RegExp, CategoryId][] = [
   [/sign|tabela|levha|işaret/i, 'road_sign'],
   [/tree|branch|ağaç|agac|dal\b/i, 'fallen_tree'],
   [/garbage|trash|rubbish|dump|çöp|cop\b/i, 'garbage'],
-  [/bench|\bbank\b|playground|\bpark(ta|ı|ın|taki)?\b|oyun park|salıncak|kaydırak|durağ|durak\b|shelter|çeşme|kent mobilya|graffiti|grafiti|vandal/i, 'public_property'],
+  [/bench|\bbank\b|playground|\bpark(ta|ı|ın|taki)?\b|oyun park|salıncak|kaydırak|durağ|durak\b|shelter|çeşme|kent mobilya|vandal/i, 'public_property'],
 ];
 
 const REJECTS: [RegExp, RejectReason, string][] = [

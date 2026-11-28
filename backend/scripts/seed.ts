@@ -85,7 +85,7 @@ const SAMPLES: Record<CategoryId, { d: string; r: string; sev: Severity }[]> = {
     { d: 'Çocuk parkında zinciri kopmuş bir salıncak.', r: 'Kopuk zincir ve oturak çocukların kullanımına açık; düşme riski var.', sev: 4 },
     { d: 'Otobüs durağının kırılmış cam paneli.', r: 'Kırık cam parçaları bekleme alanına dağılmış.', sev: 4 },
     { d: 'Bir çöp kutusunun kapağı kırılmış ve gövdesi ezilmiş.', r: 'Kullanılabilir durumda, güvenlik riski yok.', sev: 3 },
-    { d: 'Alt geçit duvarına sprey boyayla yapılmış grafiti.', r: 'Görsel hasar, güvenliğe etkisi yok.', sev: 2 },
+    { d: 'Parktaki bir bankın boyası dökülmüş ve solmuş.', r: 'Görsel yıpranma; bank kullanılabilir durumda.', sev: 2 },
   ],
 };
 

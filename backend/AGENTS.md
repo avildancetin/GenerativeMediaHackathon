@@ -125,7 +125,7 @@ Anything that changes data must `publish()` from `src/events.ts`: today that is 
 No key ⇒ zero cost, same JSON shapes, ~0.6 s simulated latency. Steer it with the `note` field:
 `selfie` → rejected `not_infrastructure`, `blurry`, `screenshot` → `not_a_real_photo`, `nsfw`,
 `unsure` → `low_confidence`. Category keywords (EN/TR): `pothole`/`çukur`, `sidewalk`/`kaldırım`,
-`drain`/`rögar`, `light`/`lamba`, `sign`/`tabela`, `tree`/`ağaç`, `garbage`/`çöp`, `graffiti`.
+`drain`/`rögar`, `light`/`lamba`, `sign`/`tabela`, `tree`/`ağaç`, `garbage`/`çöp`, `bench`/`bank` (kent mobilyası).
 Otherwise the category comes from a hash of the photo. A second report of the same category within
 40 m merges into the existing issue.
 

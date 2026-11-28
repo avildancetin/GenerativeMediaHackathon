@@ -83,18 +83,14 @@ alter table sessions    enable row level security;
 alter table push_tokens enable row level security;
 alter table confirmations enable row level security;
 
--- Data migration: the `graffiti` category was removed; graffiti now counts as damaged municipal
--- property. Idempotent (matches nothing once done).
+-- Data migration: a category id that no longer exists is stored as "other". Idempotent.
 update issues
-   set category = 'public_property',
-       title = case when title = 'Grafiti' then 'Hasarlı kent mobilyası' else title end,
-       data = jsonb_set(jsonb_set(data, '{category}', '"public_property"'), '{title}',
-                        to_jsonb(case when title = 'Grafiti' then 'Hasarlı kent mobilyası' else title end))
- where category = 'graffiti';
+   set category = 'other', title = 'Diğer sorun',
+       data = jsonb_set(jsonb_set(data, '{category}', '"other"'), '{title}', '"Diğer sorun"')
+ where category not in ('pothole', 'sidewalk', 'drainage', 'streetlight', 'road_sign', 'fallen_tree', 'garbage', 'other', 'public_property');
 update reports
-   set category = 'public_property',
-       data = jsonb_set(data, '{analysis,category}', '"public_property"')
- where category = 'graffiti';
+   set category = 'other', data = jsonb_set(data, '{analysis,category}', '"other"')
+ where category not in ('pothole', 'sidewalk', 'drainage', 'streetlight', 'road_sign', 'fallen_tree', 'garbage', 'other', 'public_property');
 
 -- Data migration: drainage label renamed (issue titles are the category label). Idempotent.
 update issues
