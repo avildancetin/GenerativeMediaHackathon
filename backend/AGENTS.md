@@ -34,6 +34,24 @@ Owner: **Person 1**. Read the root `AGENTS.md` first. Only edit files inside `ba
 | `npm run bench -- <folder> [m1,m2]` | compare vision models on our prompt + photos (needs `FAL_KEY`) |
 | `npm run typecheck` | `tsc --noEmit` |
 
+## Accounts and auth
+
+Email + password accounts with three roles: `citizen` (self sign-up in the app), `staff` and
+`admin` (created by an admin, never by sign-up). Passwords are hashed with scrypt; login returns an
+opaque bearer token (30 days) that is stored only as a SHA-256 hash. Send `Authorization: Bearer
+<token>`. `src/auth.ts` has `attachUser` (runs on every `/api/*` request) and `requireRole(...)`.
+
+| Who | Can |
+| --- | --- |
+| anyone | read issues/stats/events, submit reports anonymously (device `reporterId`) |
+| citizen | the above; reports are credited to the account (`reporterId` = user id) |
+| staff | `PATCH /api/issues/:id`, `/api/analytics`, `/api/export/issues.csv` |
+| admin | staff rights + `/api/admin/users` (create staff, change roles) |
+
+First admin: `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`. Demo accounts from `npm run seed`:
+`admin@demo.city`, `staff@demo.city`, `ayse@demo.city` … all with password `demo12345`.
+`DISABLE_STAFF_AUTH=true` lets the dashboard change statuses before its login screen exists.
+
 ## Realtime
 
 `GET /api/events` is a Server-Sent Events stream (see "Realtime events" in `docs/API_CONTRACT.md`).
@@ -63,7 +81,9 @@ backend/
     store.ts          # JSON-file persistence + lock for dedupe/commit
     events.ts         # in-process event bus + replay buffer behind GET /api/events
     stats.ts          # Stats aggregation (REST + stats.updated events)
-    routes/           # reports, issues, stats, reporters, events (SSE)
+    auth.ts           # password hashing, sessions, attachUser / requireRole middleware
+    analytics.ts      # staff analytics + CSV export
+    routes/           # reports, issues, stats, reporters, events (SSE), auth, admin, analytics
     pipeline/
       index.ts        # orchestrator, records per-stage ms + cost
       fal.ts          # the only file importing @fal-ai/client (timeouts, cost extraction)

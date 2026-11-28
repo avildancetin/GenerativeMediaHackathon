@@ -68,6 +68,14 @@ export const config = {
     mockLatencyMs: num('MOCK_LATENCY_MS', 600),
   },
 
+  auth: {
+    /** First admin, created at startup if missing. Admins then create staff via /api/admin/users. */
+    adminEmail: env('ADMIN_EMAIL', ''),
+    adminPassword: env('ADMIN_PASSWORD', ''),
+    /** Lets the dashboard change statuses without logging in. Development only. */
+    disableStaffAuth: bool('DISABLE_STAFF_AUTH', false),
+  },
+
   maxUploadBytes: num('MAX_UPLOAD_MB', 12) * 1024 * 1024,
   dataDir: path.resolve(backendRoot, env('DATA_DIR', 'data')),
   backendRoot,

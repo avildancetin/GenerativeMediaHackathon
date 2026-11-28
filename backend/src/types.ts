@@ -143,6 +143,8 @@ export interface Badge {
 
 export interface ReporterProfile {
   reporterId: string;
+  /** Set when the reporter is a registered user. */
+  displayName?: string;
   points: number;
   reportsSubmitted: number;
   reportsAccepted: number;
@@ -155,6 +157,55 @@ export interface Health {
   ok: true;
   pipelineMode: PipelineMode;
   models: Record<string, string>;
+}
+
+// ---- Accounts (/api/auth/*, /api/admin/users). Additive, see contract "Accounts".
+
+export const USER_ROLES = ['citizen', 'staff', 'admin'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+export interface User {
+  id: string; // "usr_…"; a citizen's reports use this as reporterId
+  email: string;
+  displayName: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+export interface AuthResponse {
+  token: string; // send as `Authorization: Bearer <token>`
+  expiresAt: string;
+  user: User;
+}
+
+// ---- Analytics (GET /api/analytics, staff only)
+
+export interface Analytics {
+  range: { from: string; to: string };
+  timeline: {
+    date: string; // YYYY-MM-DD (UTC)
+    reports: number;
+    accepted: number;
+    merged: number;
+    rejected: number;
+    issuesOpened: number;
+    issuesResolved: number;
+  }[];
+  categories: {
+    category: CategoryId;
+    issues: number;
+    open: number;
+    inProgress: number;
+    resolved: number;
+    dismissed: number;
+    avgSeverity: number;
+    avgResolveHours: number | null;
+  }[];
+  resolution: { resolvedCount: number; avgHours: number | null; medianHours: number | null; p90Hours: number | null };
+  rejectReasons: Partial<Record<RejectReason, number>>;
+  /** Open + in-progress issues bucketed on a ~cellM grid, for a heatmap. */
+  hotspots: { center: GeoPoint; openIssues: number; avgPriority: number; topCategory: CategoryId }[];
+  cellM: number;
 }
 
 // ---- Realtime (GET /api/events, Server-Sent Events). Additive, see contract "Realtime events".

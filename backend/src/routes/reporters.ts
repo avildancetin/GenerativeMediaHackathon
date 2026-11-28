@@ -31,8 +31,10 @@ export function reporterProfile(reporterId: string): ReporterProfile {
   if (issuesResolved > 0) badges.push(BADGES.fixer);
   if (mine.some((r) => r.issueId && r.analysis.severity === 5)) badges.push(BADGES.hazard);
 
+  const displayName = store.getUser(reporterId)?.displayName;
   return {
     reporterId,
+    ...(displayName ? { displayName } : {}),
     points,
     reportsSubmitted: mine.length,
     reportsAccepted: accepted,

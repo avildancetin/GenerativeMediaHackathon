@@ -1,0 +1,127 @@
+// Accounts: email + password, opaque bearer tokens. No third-party auth service, no JWT secret
+// to manage: tokens are random, only their SHA-256 hash is stored, so a leaked db.json cannot be
+// replayed as a session.
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+import type { Context, MiddlewareHandler } from 'hono';
+import { config } from './config.ts';
+import { store, type StoredUser } from './store.ts';
+import type { AuthResponse, User, UserRole } from './types.ts';
+
+const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
+const SESSION_DAYS = 30;
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16);
+  const hash = await scryptAsync(password, salt, 64);
+  return `scrypt$${salt.toString('base64')}$${hash.toString('base64')}`;
+}
+
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const [algo, saltB64, hashB64] = stored.split('$');
+  if (algo !== 'scrypt' || !saltB64 || !hashB64) return false;
+  const expected = Buffer.from(hashB64, 'base64');
+  const actual = await scryptAsync(password, Buffer.from(saltB64, 'base64'), expected.length);
+  return timingSafeEqual(actual, expected);
+}
+
+const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+
+export const normalizeEmail = (email: string) => email.trim().toLowerCase();
+export const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
+export const PASSWORD_MIN = 8;
+
+export const publicUser = (u: StoredUser): User => ({
+  id: u.id,
+  email: u.email,
+  displayName: u.displayName,
+  role: u.role,
+  createdAt: u.createdAt,
+});
+
+export function createSession(user: StoredUser): AuthResponse {
+  const token = randomBytes(32).toString('base64url');
+  const now = Date.now();
+  const expiresAt = new Date(now + SESSION_DAYS * 86_400_000).toISOString();
+  store.addSession({ tokenHash: sha256(token), userId: user.id, createdAt: new Date(now).toISOString(), expiresAt });
+  return { token, expiresAt, user: publicUser(user) };
+}
+
+export function revokeToken(token: string) {
+  store.deleteSession(sha256(token));
+}
+
+function bearer(c: Context): string | null {
+  const h = c.req.header('authorization') ?? '';
+  const m = /^Bearer\s+(.+)$/i.exec(h.trim());
+  return m ? m[1]!.trim() : null;
+}
+
+export function userFromToken(token: string | null): StoredUser | null {
+  if (!token) return null;
+  const session = store.getSession(sha256(token));
+  if (!session) return null;
+  if (new Date(session.expiresAt).getTime() < Date.now()) {
+    store.deleteSession(session.tokenHash);
+    return null;
+  }
+  return store.getUser(session.userId) ?? null;
+}
+
+export type AuthVars = { Variables: { user: StoredUser | null; token: string | null } };
+
+/** Attaches c.var.user (or null) on every request; never rejects by itself. */
+export const attachUser: MiddlewareHandler<AuthVars> = async (c, next) => {
+  const token = bearer(c);
+  c.set('token', token);
+  c.set('user', userFromToken(token));
+  await next();
+};
+
+/** Rejects with 401 (no / bad token) or 403 (wrong role). */
+export function requireRole(...roles: UserRole[]): MiddlewareHandler<AuthVars> {
+  return async (c, next) => {
+    // Escape hatch for frontend work before login screens exist. Never enable in the demo.
+    if (config.auth.disableStaffAuth && roles.includes('staff')) return next();
+    const user = c.get('user');
+    if (!user) return c.json({ error: 'Log in first (Authorization: Bearer <token>).' }, 401);
+    if (!roles.includes(user.role)) return c.json({ error: `Requires role: ${roles.join(' or ')}.` }, 403);
+    await next();
+  };
+}
+
+// Simple in-memory brute-force brake: 10 failed logins per email+IP per 15 minutes.
+const failures = new Map<string, { count: number; until: number }>();
+const WINDOW_MS = 15 * 60_000;
+export function loginBlocked(key: string): boolean {
+  const f = failures.get(key);
+  if (!f) return false;
+  if (f.until < Date.now()) {
+    failures.delete(key);
+    return false;
+  }
+  return f.count >= 10;
+}
+export function recordLoginFailure(key: string) {
+  const f = failures.get(key);
+  if (!f || f.until < Date.now()) failures.set(key, { count: 1, until: Date.now() + WINDOW_MS });
+  else f.count++;
+}
+export const clearLoginFailures = (key: string) => failures.delete(key);
+
+/** Creates the first admin from ADMIN_EMAIL / ADMIN_PASSWORD if no user with that email exists. */
+export async function ensureBootstrapAdmin() {
+  const { adminEmail, adminPassword } = config.auth;
+  if (!adminEmail || !adminPassword) return;
+  const email = normalizeEmail(adminEmail);
+  if (store.getUserByEmail(email)) return;
+  store.addUser({
+    id: `usr_${randomBytes(5).toString('hex')}`,
+    email,
+    displayName: 'Admin',
+    role: 'admin',
+    passwordHash: await hashPassword(adminPassword),
+    createdAt: new Date().toISOString(),
+  });
+  console.log(`[auth] created admin account ${email}`);
+}

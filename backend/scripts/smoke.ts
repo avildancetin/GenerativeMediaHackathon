@@ -7,6 +7,9 @@ import path from 'node:path';
 process.env.NODE_ENV = 'test';
 process.env.DATA_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), 'civic-smoke-'));
 process.env.MOCK_LATENCY_MS ??= '50';
+process.env.ADMIN_EMAIL = 'admin@smoke.test';
+process.env.ADMIN_PASSWORD = 'admin-pass-1';
+process.env.DISABLE_STAFF_AUTH = 'false';
 
 const { app } = await import('../src/index.ts');
 const { config } = await import('../src/config.ts');
@@ -112,19 +115,81 @@ check('GET /api/issues/:id with reports', detail.status === 200 && detail.body.r
 check('GET /api/reports/:id', (await get(`/api/reports/${first.body.report.id}`)).status === 200);
 check('GET /api/issues/unknown → 404', (await get('/api/issues/iss_nope')).status === 404);
 
-const patch = await app.request(`/api/issues/${first.body.issue.id}`, {
-  method: 'PATCH',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ status: 'resolved' }),
-});
-const patched = (await patch.json()) as any;
-check('PATCH status resolved', patch.status === 200 && patched.status === 'resolved' && !!patched.resolvedAt, patched);
-const badPatch = await app.request(`/api/issues/${first.body.issue.id}`, {
-  method: 'PATCH',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ status: 'done' }),
-});
-check('PATCH invalid status → 400', badPatch.status === 400);
+// ---- accounts
+const json = async (path: string, method: string, body?: unknown, token?: string) => {
+  const res = await app.request(path, {
+    method,
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  const text = await res.text();
+  let parsed: any = text;
+  try { parsed = JSON.parse(text); } catch { /* csv */ }
+  return { status: res.status, body: parsed, headers: res.headers };
+};
+
+const reg = await json('/api/auth/register', 'POST', { email: 'Ayse@Example.com', password: 'secret123', displayName: 'Ayşe' });
+check('register citizen → 201 + token', reg.status === 201 && !!reg.body.token && reg.body.user.role === 'citizen' && reg.body.user.email === 'ayse@example.com', reg.body);
+check('  no password hash leaked', !JSON.stringify(reg.body).includes('scrypt'));
+check('register duplicate email → 409', (await json('/api/auth/register', 'POST', { email: 'ayse@example.com', password: 'secret123' })).status === 409);
+check('register short password → 400', (await json('/api/auth/register', 'POST', { email: 'x@example.com', password: 'short' })).status === 400);
+check('register cannot pick role', (await json('/api/auth/register', 'POST', { email: 'sneaky@example.com', password: 'secret123', role: 'admin' })).body.user?.role === 'citizen');
+check('login wrong password → 401', (await json('/api/auth/login', 'POST', { email: 'ayse@example.com', password: 'nope-nope' })).status === 401);
+const login = await json('/api/auth/login', 'POST', { email: 'ayse@example.com', password: 'secret123' });
+check('login → token', login.status === 200 && !!login.body.token, login.body);
+const citizenToken: string = login.body.token;
+const me = await json('/api/auth/me', 'GET', undefined, citizenToken);
+check('GET /api/auth/me', me.status === 200 && me.body.user.displayName === 'Ayşe', me.body);
+check('GET /api/auth/me without token → 401', (await json('/api/auth/me', 'GET')).status === 401);
+
+// A logged-in citizen's report is credited to their account, not the device id in the form.
+const loggedReport = await (async () => {
+  const form = new FormData();
+  form.set('photo', new File([photoBytes], 'p.jpg', { type: 'image/jpeg' }));
+  for (const [k, v] of Object.entries({ lat: '41.08', lng: '29.03', reporterId: 'device_xyz', note: 'garbage' })) form.set(k, v);
+  const res = await app.request('/api/reports', { method: 'POST', body: form, headers: { authorization: `Bearer ${citizenToken}` } });
+  return (await res.json()) as any;
+})();
+check('report while logged in → reporterId = user id', loggedReport.report?.reporterId === login.body.user.id, loggedReport.report?.reporterId);
+const ayse = await get(`/api/reporters/${login.body.user.id}`);
+check('reporter profile has displayName', ayse.body.displayName === 'Ayşe' && ayse.body.points === 10, ayse.body);
+
+// Staff: citizens and anonymous callers cannot change status.
+const unauthPatch = await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'resolved' });
+check('PATCH without login → 401', unauthPatch.status === 401);
+check('PATCH as citizen → 403', (await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'resolved' }, citizenToken)).status === 403);
+check('admin endpoints as citizen → 403', (await json('/api/admin/users', 'GET', undefined, citizenToken)).status === 403);
+
+const adminLogin = await json('/api/auth/login', 'POST', { email: 'admin@smoke.test', password: 'admin-pass-1' });
+check('bootstrap admin from ADMIN_EMAIL can log in', adminLogin.status === 200 && adminLogin.body.user.role === 'admin', adminLogin.body);
+const adminToken: string = adminLogin.body.token;
+const newStaff = await json('/api/admin/users', 'POST', { email: 'staff@smoke.test', password: 'staff-pass-1', displayName: 'Roads', role: 'staff' }, adminToken);
+check('admin creates staff account', newStaff.status === 201 && newStaff.body.user.role === 'staff', newStaff.body);
+const staffList = await json('/api/admin/users?role=staff', 'GET', undefined, adminToken);
+check('admin lists staff', staffList.body.users?.length === 1);
+const staffToken: string = (await json('/api/auth/login', 'POST', { email: 'staff@smoke.test', password: 'staff-pass-1' })).body.token;
+
+const patch = await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'resolved' }, staffToken);
+check('PATCH as staff → resolved', patch.status === 200 && patch.body.status === 'resolved' && !!patch.body.resolvedAt, patch.body);
+check('PATCH invalid status → 400', (await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'done' }, staffToken)).status === 400);
+
+// ---- analytics + export (staff only)
+check('analytics without login → 401', (await json('/api/analytics', 'GET')).status === 401);
+const an = await json('/api/analytics', 'GET', undefined, staffToken);
+check('GET /api/analytics', an.status === 200 && an.body.timeline.length === 30 && an.body.categories.length > 0 && an.body.resolution.resolvedCount === 1, an.body);
+check('  today counted in timeline', an.body.timeline.at(-1).reports >= 5, an.body.timeline.at(-1));
+check('  reject reasons counted', an.body.rejectReasons?.not_infrastructure === 1, an.body.rejectReasons);
+check('  hotspots for open issues', an.body.hotspots.length >= 1 && an.body.hotspots.every((h: any) => h.openIssues > 0), an.body.hotspots);
+check('analytics bad date → 400', (await json('/api/analytics?from=yesterday', 'GET', undefined, staffToken)).status === 400);
+const csv = await json('/api/export/issues.csv?status=open', 'GET', undefined, staffToken);
+const csvLines = String(csv.body).trim().split('\r\n');
+check('GET /api/export/issues.csv', csv.status === 200 && csv.headers.get('content-type')?.startsWith('text/csv') === true &&
+  csvLines[0]!.replace('﻿', '').startsWith('id,title,category,status') && csvLines.length >= 3, csvLines.slice(0, 2));
+
+// Logout revokes only that token.
+check('logout', (await json('/api/auth/logout', 'POST', undefined, citizenToken)).status === 200);
+check('  revoked token → 401', (await json('/api/auth/me', 'GET', undefined, citizenToken)).status === 401);
+check('  other session still valid', (await json('/api/auth/me', 'GET', undefined, reg.body.token)).status === 200);
 
 const profile = await get('/api/reporters/dev_a');
 // dev_a: accepted (10) + accepted far (10) + rejected (0) + resolved bonus (20) = 40
@@ -145,12 +210,12 @@ await new Promise((r) => setTimeout(r, 100));
 const d = dashboardFeed.got;
 const kinds = (g: Got[], e: string) => g.filter((x) => x.event === e);
 check('SSE dashboard: hello first', d[0]?.event === 'hello' && d[0]?.data.pipelineMode === config.mode, d[0]);
-check('SSE dashboard: report.created for every report (incl. rejected)', kinds(d, 'report.created').length === 4, kinds(d, 'report.created').length);
+check('SSE dashboard: report.created for every report (incl. rejected)', kinds(d, 'report.created').length === 5, kinds(d, 'report.created').length);
 const fullAnalysis = kinds(d, 'report.created')[0]?.data.report;
 check('SSE carries full fal analysis + stages', !!fullAnalysis?.analysis?.severityRationale && fullAnalysis?.pipeline?.stages?.length >= 3);
 const changes = kinds(d, 'issue.updated').map((x) => x.data.change);
-check('SSE dashboard: issue.updated created/merged/created/status', JSON.stringify(changes) === JSON.stringify(['created', 'merged', 'created', 'status']), changes);
-check('SSE dashboard: stats.updated after each change', kinds(d, 'stats.updated').length === 5, kinds(d, 'stats.updated').length);
+check('SSE dashboard: issue.updated created/merged/created/status', JSON.stringify(changes) === JSON.stringify(['created', 'merged', 'created', 'created', 'status']), changes);
+check('SSE dashboard: stats.updated after each change', kinds(d, 'stats.updated').length === 6, kinds(d, 'stats.updated').length);
 check('SSE event ids increase', d.filter((x) => x.id).every((x, i, a) => i === 0 || Number(x.id) > Number(a[i - 1]!.id)));
 const p = phoneFeed.got;
 check('SSE phone: only own report.created', kinds(p, 'report.created').length === 3 &&
@@ -161,7 +226,7 @@ check('SSE phone: sees status change of its issue', kinds(p, 'issue.updated').so
 const lastSeen = Number(d.find((x) => x.event === 'report.created')!.id);
 const replay = listen(`/api/events?lastEventId=${lastSeen}&types=report.created`);
 await new Promise((r) => setTimeout(r, 100));
-check('SSE Last-Event-ID replays missed events', kinds(replay.got, 'report.created').length === 3, replay.got.length);
+check('SSE Last-Event-ID replays missed events', kinds(replay.got, 'report.created').length === 4, replay.got.length);
 dashboardFeed.close();
 phoneFeed.close();
 replay.close();

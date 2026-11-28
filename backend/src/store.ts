@@ -3,16 +3,30 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.ts';
-import type { Issue, PipelineStage, Report } from './types.ts';
+import type { Issue, PipelineStage, Report, User } from './types.ts';
+
+/** Never leaves the backend: routes return publicUser() instead. */
+export interface StoredUser extends User {
+  passwordHash: string;
+}
+
+export interface Session {
+  tokenHash: string; // sha256 of the bearer token; the token itself is never stored
+  userId: string;
+  createdAt: string;
+  expiresAt: string;
+}
 
 interface Db {
   version: 1;
   reports: Report[];
   issues: Issue[];
+  users: StoredUser[];
+  sessions: Session[];
 }
 
 const DB_FILE = path.join(config.dataDir, 'db.json');
-const empty = (): Db => ({ version: 1, reports: [], issues: [] });
+const empty = (): Db => ({ version: 1, reports: [], issues: [], users: [], sessions: [] });
 
 function load(): Db {
   try {
@@ -83,8 +97,47 @@ export const store = {
     persist();
   },
 
-  replaceAll(next: { reports: Report[]; issues: Issue[] }) {
-    db = { version: 1, ...next };
+  // ---- accounts
+  listUsers: (): readonly StoredUser[] => db.users,
+  getUser: (id: string) => db.users.find((u) => u.id === id),
+  getUserByEmail: (email: string) => db.users.find((u) => u.email === email),
+  addUser(user: StoredUser) {
+    db.users.push(user);
+    persist();
+  },
+  updateUser(user: StoredUser) {
+    const i = db.users.findIndex((u) => u.id === user.id);
+    if (i !== -1) db.users[i] = user;
+    persist();
+  },
+
+  getSession: (tokenHash: string) => db.sessions.find((s) => s.tokenHash === tokenHash),
+  addSession(session: Session) {
+    // Drop expired sessions while we are writing anyway.
+    const now = Date.now();
+    db.sessions = db.sessions.filter((s) => new Date(s.expiresAt).getTime() > now);
+    db.sessions.push(session);
+    persist();
+  },
+  deleteSession(tokenHash: string) {
+    const before = db.sessions.length;
+    db.sessions = db.sessions.filter((s) => s.tokenHash !== tokenHash);
+    if (db.sessions.length !== before) persist();
+  },
+  deleteSessionsForUser(userId: string) {
+    db.sessions = db.sessions.filter((s) => s.userId !== userId);
+    persist();
+  },
+
+  /** Seed: replaces reports and issues; keeps accounts unless given. */
+  replaceAll(next: { reports: Report[]; issues: Issue[]; users?: StoredUser[] }) {
+    db = {
+      version: 1,
+      reports: next.reports,
+      issues: next.issues,
+      users: next.users ?? db.users,
+      sessions: next.users ? [] : db.sessions,
+    };
     persist();
   },
 };

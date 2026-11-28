@@ -3,10 +3,11 @@
 // Seed reports carry no pipeline stages, so /api/stats latency & cost reflect only real reports.
 import fs from 'node:fs';
 import path from 'node:path';
+import { hashPassword } from '../src/auth.ts';
 import { config } from '../src/config.ts';
 import { UPLOADS_DIR } from '../src/pipeline/mock.ts';
 import { computePriority, newId } from '../src/rules.ts';
-import { store } from '../src/store.ts';
+import { store, type StoredUser } from '../src/store.ts';
 import {
   CATEGORY_IDS,
   CATEGORY_LABELS,
@@ -81,7 +82,19 @@ const MIX: CategoryId[] = [
 const STATUS_MIX: IssueStatus[] = [
   ...Array(18).fill('open'), ...Array(6).fill('in_progress'), ...Array(5).fill('resolved'), 'dismissed',
 ];
-const REPORTERS = ['dev_seed_ayse', 'dev_seed_mehmet', 'dev_seed_zeynep', 'dev_seed_can', 'dev_seed_elif', 'dev_seed_emre'];
+// Demo accounts. Local demo only: these passwords are printed below and must never be used in a real deployment.
+const DEMO_PASSWORD = process.env.SEED_PASSWORD ?? 'demo12345';
+const ACCOUNTS: { id: string; email: string; displayName: string; role: StoredUser['role'] }[] = [
+  { id: 'usr_demo_admin', email: 'admin@demo.city', displayName: 'Demo Admin', role: 'admin' },
+  { id: 'usr_demo_staff', email: 'staff@demo.city', displayName: 'Road Maintenance (demo)', role: 'staff' },
+  ...['Ayşe', 'Mehmet', 'Zeynep', 'Can', 'Elif', 'Emre'].map((name) => ({
+    id: `usr_demo_${name.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}`,
+    email: `${name.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}@demo.city`,
+    displayName: name,
+    role: 'citizen' as const,
+  })),
+];
+const REPORTERS = ACCOUNTS.filter((a) => a.role === 'citizen').map((a) => a.id);
 
 function svg(category: CategoryId, variant: number): string {
   const label = CATEGORY_LABELS[category];
@@ -95,7 +108,7 @@ function svg(category: CategoryId, variant: number): string {
 </svg>`;
 }
 
-function main() {
+async function main() {
   const seedDir = path.join(UPLOADS_DIR, 'seed');
   fs.mkdirSync(seedDir, { recursive: true });
   for (const c of CATEGORY_IDS) for (let v = 1; v <= 3; v++) fs.writeFileSync(path.join(seedDir, `${c}-${v}.svg`), svg(c, v));
@@ -193,10 +206,17 @@ function main() {
     });
   }
 
-  store.replaceAll({ reports, issues });
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
+  const createdAt = new Date(now - 10 * 86_400_000).toISOString();
+  // Keep accounts that are not demo accounts (e.g. the ADMIN_EMAIL admin, real sign-ups).
+  const others = store.listUsers().filter((u) => !ACCOUNTS.some((a) => a.id === u.id || a.email === u.email));
+  const users: StoredUser[] = [...others, ...ACCOUNTS.map((a) => ({ ...a, passwordHash, createdAt }))];
+
+  store.replaceAll({ reports, issues, users });
   console.log(`seeded ${issues.length} issues and ${reports.length} reports around ${cLat},${cLng}`);
   console.log(`db: ${store.file}`);
+  console.log(`demo accounts (password "${DEMO_PASSWORD}"): ${ACCOUNTS.map((a) => `${a.email} [${a.role}]`).join(', ')}`);
   console.log(`photos: ${config.publicUrl}/uploads/seed/  (set PUBLIC_URL before seeding if phones need a LAN IP)`);
 }
 
-main();
+await main();

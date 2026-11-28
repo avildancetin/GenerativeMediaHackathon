@@ -1,9 +1,10 @@
 import { Hono } from 'hono';
+import type { AuthVars } from '../auth.ts';
 import { config } from '../config.ts';
 import { ACCEPTED_MIME, submitReport } from '../pipeline/index.ts';
 import { store } from '../store.ts';
 
-export const reports = new Hono();
+export const reports = new Hono<AuthVars>();
 
 const tooLarge = () => `Photo too large (max ${config.maxUploadBytes / 1024 / 1024} MB). Resize on device.`;
 
@@ -43,7 +44,10 @@ reports.post('/', async (c) => {
     return c.json({ error: 'Fields "lat" and "lng" must be valid WGS84 numbers.' }, 400);
   }
 
-  const reporterId = String(form.get('reporterId') ?? '').trim().slice(0, 100) || 'anonymous';
+  // Logged in ⇒ the account id is the reporter (points follow the person across devices).
+  // Anonymous reports still work with a device id, so the app is usable before login exists.
+  const user = c.get('user');
+  const reporterId = user?.id ?? (String(form.get('reporterId') ?? '').trim().slice(0, 100) || 'anonymous');
   const noteRaw = form.get('note');
   const note = typeof noteRaw === 'string' && noteRaw.trim() ? noteRaw.trim().slice(0, 1000) : undefined;
 

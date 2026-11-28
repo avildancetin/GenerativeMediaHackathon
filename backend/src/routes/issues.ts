@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
+import { requireRole, type AuthVars } from '../auth.ts';
 import { publish } from '../events.ts';
 import { distanceM, withFreshPriority } from '../rules.ts';
 import { computeStats } from '../stats.ts';
 import { store } from '../store.ts';
 import { CATEGORY_IDS, ISSUE_STATUSES, type CategoryId, type Issue, type IssueStatus } from '../types.ts';
 
-export const issues = new Hono();
+export const issues = new Hono<AuthVars>();
 
 /** Accepts a single value or a comma list, e.g. status=open,in_progress. */
 function parseList<T extends string>(raw: string | undefined, allowed: readonly T[]): T[] | null | 'invalid' {
@@ -50,7 +51,7 @@ issues.get('/:id', (c) => {
   return c.json({ issue: withFreshPriority(issue), reports });
 });
 
-issues.patch('/:id', async (c) => {
+issues.patch('/:id', requireRole('staff', 'admin'), async (c) => {
   const issue = store.getIssue(c.req.param('id'));
   if (!issue) return c.json({ error: 'Issue not found' }, 404);
   const body = (await c.req.json().catch(() => null)) as { status?: unknown } | null;
