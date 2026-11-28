@@ -11,13 +11,13 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | Method | Path                         | Used by          | Request                          | Response               |
 | ------ | ---------------------------- | ---------------- | -------------------------------- | ---------------------- |
 | GET    | `/api/health`                | all              | –                                | `Health`               |
-| POST   | `/api/reports`               | mobile           | multipart, see below             | `SubmitReportResponse` |
+| POST   | `/api/reports`               | mobile (**citizen login**) | multipart, see below    | `SubmitReportResponse`; 401 not logged in, 403 staff account or name not set yet |
 | GET    | `/api/reports`               | mobile, dashboard| query: `reporterId`, `verdict`, `issueId`, `limit` (default 50) | `{ reports: Report[] }` newest first |
 | GET    | `/api/reports/:id`           | mobile           | –                                | `Report`               |
 | GET    | `/api/events`                | dashboard, mobile| query: `types`, `reporterId`; header `Last-Event-ID` | `text/event-stream` of `ServerEvent`, see **Realtime events** |
 | GET    | `/api/issues`                | dashboard, mobile| query: `status`, `category`, `limit`, `near=lat,lng`, `radius` (m) | `{ issues: Issue[] }` sorted by `priorityScore` desc |
 | GET    | `/api/issues/:id`            | dashboard, mobile| –                                | `{ issue: Issue, reports: Report[] }` |
-| POST   | `/api/issues/:id/confirm`    | mobile           | `{ reporterId }` (no login needed; logged in ⇒ the account id is used) | `Issue` (current). See **"Ben de gördüm"** |
+| POST   | `/api/issues/:id/confirm`    | mobile (**citizen login**) | – (empty body)          | `Issue` (current); 401 not logged in. See **"Ben de gördüm"** |
 | PATCH  | `/api/issues/:id`            | dashboard (**staff**) | `{ "status": IssueStatus }`      | `Issue`; 401 without login, 403 for citizens |
 | GET    | `/api/stats`                 | dashboard        | –                                | `Stats`                |
 | GET    | `/api/reporters/:reporterId` | mobile           | –                                | `ReporterProfile`      |
@@ -27,7 +27,7 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | POST   | `/api/auth/logout`           | mobile, dashboard| – (bearer token)                 | `{ ok: true }`, revokes that token only |
 | GET    | `/api/auth/me`               | mobile, dashboard| – (bearer token)                 | `{ user: User }`       |
 | PATCH  | `/api/auth/me`               | mobile, dashboard| `{ displayName? }` or `{ currentPassword, newPassword }` | `{ user }`; a password change returns a new `AuthResponse` and logs out other devices |
-| POST   | `/api/push/register`         | mobile           | `{ expoPushToken, reporterId? }` | `{ ok: true, reporterId }`; logged in ⇒ tied to the account |
+| POST   | `/api/push/register`         | mobile (**citizen login**) | `{ expoPushToken }`     | `{ ok: true, reporterId }` (= the account id); 401 not logged in |
 | POST   | `/api/push/unregister`       | mobile           | `{ expoPushToken }`              | `{ ok: true }`         |
 | GET    | `/api/admin/users`           | dashboard (**admin**) | query: `role`               | `{ users: User[] }`    |
 | POST   | `/api/admin/users`           | dashboard (**admin**) | `{ email, password, displayName, role }` (role `staff` or `admin`) | `{ user }` (201) |
@@ -41,7 +41,7 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | ------------ | ------ | -------- | ------------------------------------------ |
 | `photo`      | file   | yes      | JPEG/PNG, resized on device to ~1024 px    |
 | `lat`, `lng` | number | yes      | device GPS                                 |
-| `reporterId` | string | no       | anonymous device id; `"anonymous"` if absent |
+| `reporterId` | string | no       | **ignored**: the report always belongs to the logged-in citizen (`user.id`) |
 | `note`       | string | no       | free text from the citizen                 |
 
 The call is **synchronous**: it returns after the pipeline finishes (target < 4 s), so the app can show
@@ -224,7 +224,11 @@ One account system, three roles, **two ways to log in**:
   `POST /api/reports` and `POST /api/issues/:id/confirm` with that token answer `403`. Returning
   citizens already have a name (`needsName` absent): number → code → in. Codes are valid 5 minutes,
   allow 5 wrong tries, and a new one can be requested after `resendInSec` (30 s). Citizens have no
-  password and no email. Signing in is optional: anonymous device reports keep working.
+  password and no email.
+- **Viewing is public, acting needs a citizen login.** Anyone can read issues, the map, stats and
+  live events. Creating a report, "Ben de gördüm" and push registration need a logged-in citizen
+  whose name is set; there are no anonymous reports (team decision). Staff and admin accounts
+  cannot report through the API: they use the dashboard.
 - **Staff and admins (dashboard): email + password** via `POST /api/auth/login`. They never sign
   up: an admin creates them (`/api/admin/users`, role `staff` or `admin`); the first admin comes from
   the backend's `.env`. A citizen cannot use email login.
@@ -240,8 +244,8 @@ send `Authorization: Bearer <token>` on every request. Store it in `SecureStore`
 
 | Who | Can |
 | --- | --- |
-| anyone | read issues, stats, events; submit reports anonymously with a device `reporterId` |
-| citizen | the above; reports are credited to the account (`reporterId` = `user.id`, the form field is ignored) |
+| anyone (no login) | read issues, issue details, the map, stats, live events, reporter profiles |
+| citizen (name set) | the above + report, "Ben de gördüm", push notifications; everything is credited to `user.id` |
 | staff | change issue status, analytics, CSV export |
 | admin | staff rights + manage users |
 
@@ -255,16 +259,16 @@ cannot send the header).
 
 ## "Ben de gördüm" (confirm without a photo)
 
-`POST /api/issues/:id/confirm` with `{ "reporterId": "dev_4b1e" }` lets a citizen confirm an issue
-they also saw, without taking a photo. No login is needed; when the request carries a bearer token,
-the account id is used instead of the body's `reporterId`.
+`POST /api/issues/:id/confirm` (empty body, citizen login required) lets a citizen confirm an issue
+they also saw, without taking a photo. The confirmation belongs to the logged-in account; without a
+login the answer is `401` (the app disables the button for logged-out users).
 
-- The first confirmation from a `reporterId` adds 1 to `reportCount` and `confirmCount`, recomputes
+- The first confirmation from an account adds 1 to `reportCount` and `confirmCount`, recomputes
   `priorityScore`, and sends `issue.updated` with `change: "confirmed"`.
 - Confirming again, or confirming an issue you already reported with a photo, changes nothing and
   still returns 200 with the current issue (safe to retry).
 - Only `open` and `in_progress` issues can be confirmed: `409` for `resolved` / `dismissed`,
-  `404` for an unknown id, `400` without a usable `reporterId`.
+  `404` for an unknown id, `401` without login, `403` for a staff account or a citizen without a name.
 - Confirmers are treated like reporters for push: they get the status notifications.
 - Confirmations earn no points (points stay tied to photo reports).
 
@@ -282,8 +286,8 @@ Teşekkürler, +20 puan kazandınız!"*. The notification's `data` is
 
 **Mobile setup:** `npx expo install expo-notifications expo-device`, ask for permission, get the token
 with `Notifications.getExpoPushTokenAsync({ projectId })` and send it to `POST /api/push/register`
-(with `reporterId` = device id when not logged in). Register again after login (moves the token to
-the account) and call `POST /api/push/unregister` on logout. Push only works on a real device.
+after login (only logged-in citizens report, so only they get notifications), and call
+`POST /api/push/unregister` on logout. Push only works on a real device.
 
 ## Realtime events
 

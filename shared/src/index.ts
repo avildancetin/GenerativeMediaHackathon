@@ -249,13 +249,9 @@ export interface PushRegistration {
   expoPushToken: string; // "ExponentPushToken[…]"
   reporterId: string; // user id when logged in, otherwise the device reporterId
 }
-export interface ConfirmIssueRequest {
-  reporterId: string; // ignored when logged in (the account id is used)
-}
-
+/** POST /api/push/register (citizen login required; the token is tied to the account). */
 export interface PushRegisterRequest {
   expoPushToken: string;
-  reporterId?: string; // required when not logged in
 }
 /** `data` payload of every status notification. */
 export interface IssueStatusPushData {
