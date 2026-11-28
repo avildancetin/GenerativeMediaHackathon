@@ -13,9 +13,10 @@ export function stageOf(issue: Issue): number {
 }
 
 /**
- * Süreç: where the issue stands, across the full width, flush with the page (no card). The current stage is written out with what it
- * means, and the four stages run as one road line underneath: travelled segments in ink, the current
- * one in emerald, the road ahead pale.
+ * Süreç: where the issue stands, across the full width, flush with the page (no card). The four
+ * stages run as one road line (travelled segments in ink, the current one in emerald, the road ahead
+ * pale) with the current stage's name in bold under it, so no separate stage title is needed. The full
+ * version adds one line saying what the current stage means.
  */
 export function ProcessTracker({ issue, compact = false }: { issue: Issue; compact?: boolean }) {
   const stage = stageOf(issue);
@@ -25,19 +26,12 @@ export function ProcessTracker({ issue, compact = false }: { issue: Issue; compa
 
   return (
     <View style={compact ? styles.flatCompact : styles.flat}>
-      {compact ? (
-        // In the map sheet the track itself says the stage; a plain heading is enough.
-        <AppText variant="label">{dismissed ? now.title : tr.process.heading}</AppText>
-      ) : (
-        <View style={styles.now}>
-          <AppText variant="title" color={resolved ? Colors.action : Colors.ink}>
-            {now.title}
-          </AppText>
-          <AppText variant="sub" muted>
-            {now.body}
-          </AppText>
-        </View>
-      )}
+      {compact ? <AppText variant="label">{dismissed ? now.title : tr.process.heading}</AppText> : null}
+      {!compact && dismissed ? (
+        <AppText variant="headline" color={Colors.red}>
+          {now.title}
+        </AppText>
+      ) : null}
 
       {dismissed ? null : (
         <View style={styles.track} accessible accessibilityLabel={tr.process.a11y(stage + 1, 4, now.title)}>
@@ -66,6 +60,12 @@ export function ProcessTracker({ issue, compact = false }: { issue: Issue; compa
           })}
         </View>
       )}
+
+      {compact ? null : (
+        <AppText variant="sub" muted>
+          {now.body}
+        </AppText>
+      )}
     </View>
   );
 }
@@ -74,7 +74,6 @@ const styles = StyleSheet.create({
   // No box: the tracker sits on the page's left edge like every other block.
   flat: { gap: Space[2] },
   flatCompact: { gap: Space[1.5] },
-  now: { gap: Space[0.5] },
   track: { flexDirection: 'row', gap: Space[0.5] },
   step: { flex: 1, gap: 6 },
   currentLabel: { fontSize: 13, lineHeight: 17 },

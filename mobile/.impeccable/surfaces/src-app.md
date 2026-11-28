@@ -48,6 +48,9 @@ Pinned look (user's reference, quoted: "soft off-white, thin geometric type, bla
 - Round 9: custom tab bar (four tabs + emerald camera button set into the bar, per the user's
   reference) replaces the per-screen "Bildir" capsules; Profil tab; the map sheet pages only through
   the issues on screen and panning no longer resets zoom; "Haritada gör" opens the chosen neighbourhood.
+- Round 10: report progress = thin line across the top + plain "Adım n / 3" text; solid (non-adaptive)
+  controls over the camera; map sheet wraps and hugs the tab bar; issue detail rebuilt as hero + page
+  sliding over it with a three-number row; Süreç shows only the track and one meaning line; tab dot removed.
 
 ## Direction contract
 

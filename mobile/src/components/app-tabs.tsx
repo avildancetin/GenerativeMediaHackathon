@@ -23,6 +23,15 @@ export function useTabBarSpace() {
   return barBottom(insets.bottom) + BAR_HEIGHT + Space[2];
 }
 
+/** Space a bottom panel leaves so its controls clear the bar and the camera button rising out of it. */
+export function useTabBarClearance() {
+  const insets = useSafeAreaInsets();
+  return barBottom(insets.bottom) + BAR_HEIGHT + RISE + CRADLE_EXTRA + Space[1.5];
+}
+
+/** The cradle behind the camera button reaches this much higher than the button itself. */
+const CRADLE_EXTRA = 8;
+
 /**
  * Four sections and, in the middle, the report action: an emerald camera button set into the bar,
  * one size up from the tabs so it is never mistaken for one. The bar floats over the content.
@@ -70,7 +79,6 @@ function TabButton({ icon, iconOn, label, isFocused, ref: _ref, ...props }: TabB
       <AppText variant="meta" color={isFocused ? Colors.ink : Colors.faint} numberOfLines={1} style={styles.tabLabel}>
         {label}
       </AppText>
-      <View style={[styles.dot, isFocused && styles.dotOn]} />
     </Pressable>
   );
 }
@@ -89,14 +97,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space[0.5],
     ...Float,
   },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, height: BAR_HEIGHT, paddingTop: 4 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, height: BAR_HEIGHT },
   tabLabel: { fontSize: 11, lineHeight: 14 },
-  dot: { width: 4, height: 4, borderRadius: 2, marginTop: 1 },
-  dotOn: { backgroundColor: Colors.action },
 
   centreSlot: { width: 76, height: BAR_HEIGHT, alignItems: 'center' },
   // A white disc behind the button joins it to the bar, like a button set into the rail.
-  cradle: { position: 'absolute', top: -RISE - 8, width: 76, height: 76, borderRadius: 38, backgroundColor: Colors.surface },
+  cradle: { position: 'absolute', top: -RISE - CRADLE_EXTRA, width: 76, height: 76, borderRadius: 38, backgroundColor: Colors.surface },
   camera: {
     position: 'absolute',
     top: -RISE,

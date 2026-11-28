@@ -10,6 +10,9 @@ type Props = {
   /** Tinted glass (e.g. the report action); untinted reads as a clear lens over the map. */
   tint?: string;
   interactive?: boolean;
+  /** Always the opaque-ish surface, never liquid glass: for controls whose colour must not shift
+   * with what is behind them (liquid glass flips light/dark over a moving camera image). */
+  solid?: boolean;
 };
 
 /**
@@ -17,8 +20,8 @@ type Props = {
  * Elsewhere: a solid-ish translucent surface with the same shape, so layout never changes.
  * Only for things that float over content; flat page UI stays opaque.
  */
-export function Glass({ children, style, tint, interactive = false }: Props) {
-  if (LIQUID) {
+export function Glass({ children, style, tint, interactive = false, solid = false }: Props) {
+  if (LIQUID && !solid) {
     return (
       <GlassView glassEffectStyle="regular" tintColor={tint} isInteractive={interactive} colorScheme="light" style={style}>
         {children}

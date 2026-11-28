@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -23,17 +23,19 @@ import { useJoinIssue } from '@/hooks/use-join-issue';
 import { categoryLabel, tr } from '@/i18n/tr';
 import { distanceMeters, formatAge, formatDistance } from '@/lib/format';
 
-/** Share of the screen the sheet covers when open. */
-export const SHEET_SHARE = 0.5;
-/** Content never gets shorter than this, on small phones the sheet grows past half instead. */
-const MIN_CONTENT = 360;
+/** Content height until the first page has measured itself. */
+const CONTENT_GUESS = 330;
+/** Grabber zone above the pages. */
+const GRABBER = 22;
 
 type Props = {
   issues: Issue[];
   selectedId: string;
   userLocation: GeoPoint | null;
-  /** Height of the floating tab bar area the sheet's content must stay above. */
+  /** Space at the bottom the content must stay clear of (tab bar and its camera button). */
   bottomSpace: number;
+  /** Reports the sheet's height, so the map can keep the selected issue above it. */
+  onHeight?(height: number): void;
   onChange(id: string): void;
   onDetails(id: string): void;
   onClose(): void;
@@ -43,9 +45,21 @@ type Props = {
  * Bottom sheet for the issue a pin points at: rises from the bottom edge to the middle of the screen.
  * Swipe sideways for the next issue (the map follows), drag down to close.
  */
-export function IssueSheet({ issues, selectedId, userLocation, bottomSpace, onChange, onDetails, onClose }: Props) {
-  const { width, height: screenH } = useWindowDimensions();
-  const height = Math.max(Math.round(screenH * SHEET_SHARE), MIN_CONTENT + bottomSpace);
+export function IssueSheet({ issues, selectedId, userLocation, bottomSpace, onHeight, onChange, onDetails, onClose }: Props) {
+  const { width } = useWindowDimensions();
+  // Fit the content: the actions sit just above the tab bar instead of floating mid-air.
+  // One height for every page (the tallest measured), so paging never makes the sheet jump.
+  const measured = useRef(new Map<string, number>());
+  const [contentH, setContentH] = useState(CONTENT_GUESS);
+  const onMeasure = (key: string, h: number) => {
+    measured.current.set(key, h);
+    const tallest = Math.max(...measured.current.values());
+    setContentH((c) => (Math.abs(c - tallest) > 1 ? tallest : c));
+  };
+  const height = GRABBER + contentH + bottomSpace;
+  useEffect(() => onHeight?.(height), [height, onHeight]);
+  // Swiping past the last card wraps to the first: the list carries a copy of the first card at its end.
+  const pages = issues.length > 1 ? [...issues, issues[0]] : issues;
   const listRef = useRef<FlatList<Issue>>(null);
   const y = useRef(new Animated.Value(height)).current;
   const index = Math.max(0, issues.findIndex((i) => i.id === selectedId));
@@ -82,7 +96,12 @@ export function IssueSheet({ issues, selectedId, userLocation, bottomSpace, onCh
   const onSettled = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!dragging.current) return;
     dragging.current = false;
-    const i = Math.round(e.nativeEvent.contentOffset.x / width);
+    let i = Math.round(e.nativeEvent.contentOffset.x / width);
+    if (i >= issues.length) {
+      // Landed on the copy of the first card: jump to the real one without animation.
+      i = 0;
+      listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    }
     shownIndex.current = i;
     const issue = issues[Math.min(Math.max(i, 0), issues.length - 1)];
     if (issue && issue.id !== selectedId) onChange(issue.id);
@@ -95,8 +114,8 @@ export function IssueSheet({ issues, selectedId, userLocation, bottomSpace, onCh
       </View>
       <FlatList
         ref={listRef}
-        data={issues}
-        keyExtractor={(i) => i.id}
+        data={pages}
+        keyExtractor={(i, n) => (n === issues.length ? `${i.id}:wrap` : i.id)}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
@@ -118,7 +137,7 @@ export function IssueSheet({ issues, selectedId, userLocation, bottomSpace, onCh
           <View style={{ width }}>
             <SheetPage
               issue={item}
-              position={tr.sheet.position(i + 1, issues.length)}
+              position={tr.sheet.position((i % issues.length) + 1, issues.length)}
               meta={[
                 userLocation ? formatDistance(distanceMeters(userLocation, item.location)) : null,
                 tr.common.reports(item.reportCount),
@@ -128,6 +147,7 @@ export function IssueSheet({ issues, selectedId, userLocation, bottomSpace, onCh
                 .join(' · ')}
               active={item.id === selectedId}
               onDetails={() => onDetails(item.id)}
+              onMeasure={(h) => onMeasure(item.id, h)}
             />
           </View>
         )}
@@ -136,13 +156,27 @@ export function IssueSheet({ issues, selectedId, userLocation, bottomSpace, onCh
   );
 }
 
-function SheetPage({ issue, position, meta, active, onDetails }: { issue: Issue; position: string; meta: string; active: boolean; onDetails(): void }) {
+function SheetPage({
+  issue,
+  position,
+  meta,
+  active,
+  onDetails,
+  onMeasure,
+}: {
+  issue: Issue;
+  position: string;
+  meta: string;
+  active: boolean;
+  onDetails(): void;
+  onMeasure(height: number): void;
+}) {
   // Join state is only resolved for the page on screen.
   const { state, join } = useJoinIssue(active ? issue : null);
   const actionable = issue.status === 'open' || issue.status === 'in_progress';
 
   return (
-    <View style={styles.page}>
+    <View style={styles.page} onLayout={(e) => onMeasure(Math.ceil(e.nativeEvent.layout.height))}>
       <View style={styles.head}>
         <IssueThumb category={issue.category} photoUrl={issue.coverPhotoUrl || undefined} size={64} />
         <View style={styles.headText}>
@@ -195,9 +229,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: Radius.hero,
     boxShadow: '0 -8px 32px rgba(20, 20, 20, 0.12)',
   },
-  grabberZone: { alignItems: 'center', paddingTop: Space[1], paddingBottom: Space[0.5] },
+  grabberZone: { height: GRABBER, alignItems: 'center', justifyContent: 'center' },
   grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: Colors.hairline },
-  page: { paddingHorizontal: Gutter, paddingTop: Space[1.5], gap: Space[2] },
+  page: { paddingHorizontal: Gutter, paddingTop: Space[1], gap: Space[2] },
   head: { flexDirection: 'row', gap: Space[1.5] },
   headText: { flex: 1, gap: 4 },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: Space[1] },

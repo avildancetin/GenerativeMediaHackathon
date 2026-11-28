@@ -8,9 +8,9 @@ import { AppText } from '@/components/app-text';
 import { Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
 import { IssueMap } from '@/components/map/issue-map';
-import { IssueSheet, SHEET_SHARE } from '@/components/map/issue-sheet';
+import { IssueSheet } from '@/components/map/issue-sheet';
 import { inBounds, type IssueMapHandle, type MapBounds } from '@/components/map/types';
-import { useTabBarSpace } from '@/components/app-tabs';
+import { useTabBarClearance, useTabBarSpace } from '@/components/app-tabs';
 import { Colors, Gutter, Radius, Space } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useUserLocation } from '@/hooks/use-user-location';
@@ -33,6 +33,8 @@ export default function MapScreen() {
   // the map following the sheet does not change the list under the citizen's thumb).
   const [sheetIds, setSheetIds] = useState<string[]>([]);
   const barSpace = useTabBarSpace();
+  const sheetClearance = useTabBarClearance();
+  const [sheetHeight, setSheetHeight] = useState(0);
   const [bounds, setBounds] = useState<MapBounds | null>(null);
   const chosen = useChosenPlace();
 
@@ -52,7 +54,7 @@ export default function MapScreen() {
   // Follow the sheet: keep the selected issue in the visible top half of the map.
   useEffect(() => {
     const issue = sheetIssues.find((i) => i.id === selectedId);
-    if (issue) mapRef.current?.focus(issue.location, height * SHEET_SHARE);
+    if (issue) mapRef.current?.focus(issue.location, sheetHeight || height / 2);
   }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Start where Home is looking: the neighbourhood chosen there, else the citizen, else the nearest
@@ -125,7 +127,8 @@ export default function MapScreen() {
         <IssueSheet
           issues={sheetIssues}
           selectedId={selectedId}
-          bottomSpace={barSpace}
+          bottomSpace={sheetClearance}
+          onHeight={setSheetHeight}
           userLocation={location}
           onChange={setSelectedId}
           onDetails={(id) => router.push({ pathname: '/issue/[id]', params: { id } })}

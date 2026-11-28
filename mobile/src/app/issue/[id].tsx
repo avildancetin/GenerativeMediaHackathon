@@ -1,34 +1,63 @@
 import { Image } from 'expo-image';
-import { useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
 import { AppText } from '@/components/app-text';
-import { CategoryIcon } from '@/components/icon';
+import { Glass } from '@/components/glass';
+import { Icon } from '@/components/icon';
 import { JoinAction } from '@/components/join-action';
+import { LocationPreview } from '@/components/map/location-preview';
 import { ProcessTracker } from '@/components/process-tracker';
 import { Section } from '@/components/section';
 import { SeverityDashes } from '@/components/severity-dashes';
-import { Colors, Gutter, Radius, Space, severityTier } from '@/constants/theme';
+import { StatusLabel } from '@/components/status-label';
+import { Colors, Fonts, Gutter, Radius, Space, severityTier } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useJoinIssue } from '@/hooks/use-join-issue';
+import { usePlaceName } from '@/hooks/use-place-name';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { categoryLabel, tr } from '@/i18n/tr';
-import { distanceMeters, formatAge, formatDistance, formatShortDate } from '@/lib/format';
+import { distanceMeters, formatAge, formatDistance } from '@/lib/format';
 
-/** Sorun detayı: what it is, how serious, where it stands; the rest of the facts below. */
+/** How far the page reaches up over the hero. */
+const OVERLAP = 28;
+
+/**
+ * Sorun detayı: the photo (or, without one, the map of the spot) fills the top; the page slides up
+ * over it with what it is, how serious, three plain numbers, where it stands and where it is. The
+ * "Ben de gördüm" action stays at the bottom.
+ */
 export default function IssueScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { location } = useUserLocation();
   const { data, error } = useAsync(() => api.getIssue(id), [id]);
   const { state: joinState, join, added } = useJoinIssue(data?.issue ?? null);
+  const place = usePlaceName(data?.issue.location ?? null);
+
+  const back = (
+    <Pressable
+      onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+      accessibilityRole="button"
+      hitSlop={6}
+      style={[styles.back, { top: insets.top + Space[1] }]}>
+      <Glass solid style={styles.capsule}>
+        <View style={styles.flip}>
+          <Icon name="chevron" size={14} />
+        </View>
+        <AppText variant="label">{tr.common.back}</AppText>
+      </Glass>
+    </Pressable>
+  );
 
   if (!data) {
     return (
       <View style={[styles.root, styles.center]}>
         <AppText muted>{error ? tr.common.errorGeneric : tr.common.loading}</AppText>
+        {back}
       </View>
     );
   }
@@ -36,58 +65,94 @@ export default function IssueScreen() {
   const { issue } = data;
   const actionable = issue.status === 'open' || issue.status === 'in_progress';
   const showFooter = actionable && joinState !== 'unknown';
+  const hasPhoto = !!issue.coverPhotoUrl;
+  const heroH = Math.round(width * (hasPhoto ? 0.92 : 0.72)) + insets.top;
+  const high = severityTier(issue.severity) === 'high';
+  const where = [place?.primary, place?.secondary].filter(Boolean).join(', ');
 
-  const facts: [string, string][] = [
-    [tr.issue.reports, tr.issue.reportsValue(issue.reportCount + added)],
-    [tr.issue.firstSeen, `${formatShortDate(issue.createdAt)} · ${formatAge(issue.createdAt)}`],
-    [tr.issue.priority, tr.issue.priorityValue(issue.priorityScore)],
-    ...(location ? [[tr.issue.distance, formatDistance(distanceMeters(location, issue.location))] as [string, string]] : []),
+  const numbers = [
+    { label: tr.issue.reports, value: String(issue.reportCount + added) },
+    { label: tr.issue.priority, value: String(issue.priorityScore) },
+    location
+      ? { label: tr.issue.distance, value: formatDistance(distanceMeters(location, issue.location)) }
+      : { label: tr.issue.firstSeen, value: formatAge(issue.createdAt) },
   ];
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 56, paddingBottom: insets.bottom + (showFooter ? 160 : 48) }]}>
-        {issue.coverPhotoUrl ? (
-          <Image source={issue.coverPhotoUrl} style={styles.hero} contentFit="cover" transition={200} />
-        ) : (
-          <View style={styles.heroTile}>
-            <CategoryIcon category={issue.category} size={56} color={Colors.muted} />
-          </View>
-        )}
-
-        <View style={styles.titleBlock}>
-          <AppText variant="display">{categoryLabel(issue.category)}</AppText>
-          <AppText variant="body" muted>
-            {issue.description}
-          </AppText>
-          <View style={styles.severity}>
-            <SeverityDashes severity={issue.severity} size="large" />
-            <AppText variant="label" color={severityTier(issue.severity) === 'high' ? Colors.red : Colors.ink}>
-              {tr.severity[issue.severity]}
-            </AppText>
-            <AppText variant="sub" muted>
-              {issue.severity}/5
-            </AppText>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + (showFooter ? 150 : Space[6]) }} showsVerticalScrollIndicator={false}>
+        <View style={[styles.hero, { height: heroH }]}>
+          {hasPhoto ? (
+            <Image source={issue.coverPhotoUrl} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+          ) : (
+            <LocationPreview point={issue.location} />
+          )}
+          <View style={[styles.statusPill, { top: insets.top + Space[1] }]}>
+            <Glass solid style={styles.capsule}>
+              <StatusLabel status={issue.status} />
+            </Glass>
           </View>
         </View>
 
-        <Section title={tr.issue.process}>
-          <ProcessTracker issue={issue} />
-        </Section>
+        <View style={styles.page}>
+          <View style={styles.titleBlock}>
+            <AppText variant="display">{categoryLabel(issue.category)}</AppText>
+            <View style={styles.severity}>
+              <SeverityDashes severity={issue.severity} size="large" />
+              <AppText variant="label" color={high ? Colors.red : Colors.ink}>
+                {tr.severity[issue.severity]}
+              </AppText>
+              <AppText variant="sub" muted>
+                · {formatAge(issue.createdAt)}
+              </AppText>
+            </View>
+            {issue.description ? (
+              <AppText variant="body" muted style={styles.description}>
+                {issue.description}
+              </AppText>
+            ) : null}
+          </View>
 
-        <Section title={tr.issue.details}>
-          <View>
-            {facts.map(([label, value], i) => (
-              <View key={label} style={[styles.fact, i < facts.length - 1 && styles.divider]}>
-                <AppText variant="sub" muted>
-                  {label}
+          <View style={styles.numbers}>
+            {numbers.map((n, i) => (
+              <View key={n.label} style={[styles.number, i > 0 && styles.numberDivider]}>
+                <AppText variant="display" style={styles.numberValue} numberOfLines={1}>
+                  {n.value}
                 </AppText>
-                <AppText variant="bodyMedium">{value}</AppText>
+                <AppText variant="meta" muted>
+                  {n.label}
+                </AppText>
               </View>
             ))}
           </View>
-        </Section>
+
+          <Section title={tr.issue.process}>
+            <ProcessTracker issue={issue} />
+          </Section>
+
+          {hasPhoto ? (
+            <Section title={tr.issue.where}>
+              <View style={styles.mapTile}>
+                <LocationPreview point={issue.location} />
+              </View>
+              {where ? (
+                <AppText variant="sub" muted>
+                  {where}
+                </AppText>
+              ) : null}
+            </Section>
+          ) : where ? (
+            <View style={styles.whereRow}>
+              <Icon name="location" size={15} color={Colors.muted} />
+              <AppText variant="sub" muted>
+                {where}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
       </ScrollView>
+
+      {back}
 
       {showFooter ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + Space[2] }]}>
@@ -106,13 +171,45 @@ export default function IssueScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.ground },
   center: { alignItems: 'center', justifyContent: 'center' },
-  content: { paddingHorizontal: Gutter, gap: Space[4] },
-  hero: { width: '100%', aspectRatio: 4 / 3, borderRadius: Radius.hero, backgroundColor: Colors.sunken },
-  heroTile: { width: '100%', aspectRatio: 16 / 9, borderRadius: Radius.hero, backgroundColor: Colors.sunken, alignItems: 'center', justifyContent: 'center' },
+
+  hero: { width: '100%', backgroundColor: Colors.sunken, overflow: 'hidden' },
+  back: { position: 'absolute', left: Gutter },
+  statusPill: { position: 'absolute', right: Gutter },
+  capsule: { flexDirection: 'row', alignItems: 'center', gap: Space[1], height: 44, paddingHorizontal: Space[2], borderRadius: Radius.pill, overflow: 'hidden' },
+  flip: { transform: [{ rotate: '180deg' }] },
+
+  page: {
+    marginTop: -OVERLAP,
+    backgroundColor: Colors.ground,
+    borderTopLeftRadius: Radius.hero,
+    borderTopRightRadius: Radius.hero,
+    paddingHorizontal: Gutter,
+    paddingTop: Space[3],
+    gap: Space[4],
+  },
   titleBlock: { gap: Space[1] },
-  severity: { flexDirection: 'row', alignItems: 'center', gap: Space[1], marginTop: Space[0.5] },
-  fact: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 52 },
-  divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.hairline },
-  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: Gutter, paddingTop: Space[1.5], gap: Space[1], backgroundColor: Colors.ground },
+  severity: { flexDirection: 'row', alignItems: 'center', gap: Space[1] },
+  description: { marginTop: Space[0.5] },
+
+  numbers: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: Colors.hairline, paddingVertical: Space[2] },
+  number: { flex: 1, gap: 2, paddingHorizontal: Space[1.5] },
+  numberDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: Colors.hairline },
+  numberValue: { fontFamily: Fonts.light, fontVariant: ['tabular-nums'] },
+
+  mapTile: { width: '100%', aspectRatio: 16 / 9, borderRadius: Radius.tile, overflow: 'hidden', backgroundColor: Colors.sunken, marginBottom: Space[1] },
+  whereRow: { flexDirection: 'row', alignItems: 'center', gap: Space[1], marginTop: -Space[2] },
+
+  footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: Gutter,
+    paddingTop: Space[1.5],
+    gap: Space[1],
+    backgroundColor: Colors.ground,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.hairline,
+  },
   hint: { textAlign: 'center' },
 });

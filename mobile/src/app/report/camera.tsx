@@ -6,7 +6,7 @@ import { Linking, Platform, Pressable, StyleSheet, View, useWindowDimensions } f
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
-import { FlowSteps } from '@/components/flow-steps';
+import { FlowHeader } from '@/components/flow-steps';
 import { Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
 import { PillButton } from '@/components/pill-button';
@@ -107,7 +107,7 @@ export default function CameraScreen() {
 
       {/* Aiming frame: four corner marks, only while aiming. */}
       {shot ? null : (
-        <View style={styles.frameZone} pointerEvents="none">
+        <View style={[styles.frameZone, { top: insets.top + HEADER_CLEAR }]} pointerEvents="none">
           <View style={{ width: frameW, height: frameW * 1.2 }}>
             <Corner style={styles.tl} />
             <Corner style={[styles.tr, { transform: [{ rotate: '90deg' }] }]} />
@@ -120,7 +120,7 @@ export default function CameraScreen() {
       <TopBar top={insets.top} />
 
       <View style={[styles.trayWrap, { paddingBottom: insets.bottom + Space[1] }]}>
-        <Glass style={styles.tray}>
+        <Glass solid style={styles.tray}>
           {shot ? (
             <View style={styles.confirm}>
               <AppText variant="bodyMedium" style={styles.centerText}>
@@ -174,20 +174,22 @@ export default function CameraScreen() {
   );
 }
 
-/** Close on the left as words (not a bare ×), the three-step lane on the right. */
+/** Progress line across the top, then "Vazgeç" as words (not a bare ×) on a surface that never changes colour. */
 function TopBar({ top }: { top: number }) {
   return (
-    <View style={[styles.topBar, { top: top + Space[1] }]} pointerEvents="box-none">
-      <Pressable onPress={exitReportFlow} accessibilityRole="button" hitSlop={6}>
-        <Glass interactive style={styles.capsule}>
-          <Icon name="close" size={15} />
-          <AppText variant="label">{tr.camera.close}</AppText>
-        </Glass>
-      </Pressable>
-      <Glass style={styles.capsule}>
-        <FlowSteps step={1} onDark />
-      </Glass>
-    </View>
+    <FlowHeader
+      step={1}
+      onImage
+      top={top + Space[1]}
+      left={
+        <Pressable onPress={exitReportFlow} accessibilityRole="button" hitSlop={6}>
+          <Glass solid style={styles.capsule}>
+            <Icon name="close" size={15} />
+            <AppText variant="label">{tr.camera.close}</AppText>
+          </Glass>
+        </Pressable>
+      }
+    />
   );
 }
 
@@ -196,6 +198,8 @@ function Corner({ style }: { style: object }) {
 }
 
 const CORNER = 34;
+/** Progress line and the Vazgeç row above the aiming frame. */
+const HEADER_CLEAR = 72;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
@@ -204,10 +208,9 @@ const styles = StyleSheet.create({
   centerText: { textAlign: 'center' },
   permissionButton: { marginTop: Space[2] },
 
-  topBar: { position: 'absolute', left: Gutter, right: Gutter, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   capsule: { flexDirection: 'row', alignItems: 'center', gap: Space[1], height: 44, paddingHorizontal: Space[2], borderRadius: Radius.pill, overflow: 'hidden' },
 
-  frameZone: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 150, alignItems: 'center', justifyContent: 'center' },
+  frameZone: { position: 'absolute', left: 0, right: 0, bottom: 150, alignItems: 'center', justifyContent: 'center' },
   corner: { position: 'absolute', width: CORNER, height: CORNER, borderTopWidth: 3, borderLeftWidth: 3, borderColor: '#fff', borderTopLeftRadius: 12 },
   tl: { top: 0, left: 0 },
   tr: { top: 0, right: 0 },

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { GeoPoint } from '@/api/types';
 import { AppText } from '@/components/app-text';
-import { FlowSteps } from '@/components/flow-steps';
+import { FlowHeader } from '@/components/flow-steps';
 import { Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
 import { PinMap, type PinMapHandle } from '@/components/map/pin-map';
@@ -91,19 +91,20 @@ export default function LocationStep() {
           </>
         ) : null}
 
-        <View style={[styles.topBar, { top: insets.top + Space[1] }]} pointerEvents="box-none">
-          <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={6}>
-            <Glass interactive style={styles.capsule}>
-              <View style={styles.flip}>
-                <Icon name="chevron" size={14} />
-              </View>
-              <AppText variant="label">{tr.common.back}</AppText>
-            </Glass>
-          </Pressable>
-          <Glass style={styles.capsule}>
-            <FlowSteps step={2} onDark />
-          </Glass>
-        </View>
+        <FlowHeader
+          step={2}
+          top={insets.top + Space[1]}
+          left={
+            <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={6}>
+              <Glass solid style={styles.capsule}>
+                <View style={styles.flip}>
+                  <Icon name="chevron" size={14} />
+                </View>
+                <AppText variant="label">{tr.common.back}</AppText>
+              </Glass>
+            </Pressable>
+          }
+        />
       </View>
 
       <View style={[styles.card, { paddingBottom: insets.bottom + Space[2] }]}>
@@ -194,7 +195,6 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.surface },
   mapArea: { flex: 1, backgroundColor: '#E8E7E2', marginBottom: -OVERLAP },
 
-  topBar: { position: 'absolute', left: Gutter, right: Gutter, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   capsule: { flexDirection: 'row', alignItems: 'center', gap: Space[1], height: 44, paddingHorizontal: Space[2], borderRadius: Radius.pill, overflow: 'hidden' },
   flip: { transform: [{ rotate: '180deg' }] },
   recenter: { position: 'absolute', right: Gutter },

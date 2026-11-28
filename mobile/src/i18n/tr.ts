@@ -61,6 +61,7 @@ export const tr = {
   flow: {
     steps: ['Fotoğraf', 'Konum', 'Not'],
     a11y: (n: number, total: number, label: string) => `Adım ${n} / ${total}: ${label}`,
+    label: (n: number, total: number, label: string) => `Adım ${n} / ${total} · ${label}`,
   },
 
   location: {
@@ -150,6 +151,7 @@ export const tr = {
     priority: 'Öncelik',
     priorityValue: (n: number) => `${n} / 100`,
     distance: 'Uzaklık',
+    where: 'Konum',
     seenToo: 'Ben de gördüm',
     seenTooHint: 'Fotoğraf gerekmez. Önceliği yükseltir, süreci sen de takip edersin.',
     joined: 'Sen de bildirdin',

@@ -20,7 +20,8 @@ The app should feel like a **trustworthy public service**, not a game.
 
 - **No gamification** (no points, badges) and **no AI assessment / AI preview** shown to citizens.
 - Every report entry opens the **camera directly** (camera only, never the gallery: no old or generated photos).
-  Report flow, three steps with a `FlowSteps` lane: photo (shoot + confirm on the camera screen) →
+  Report flow, three steps; `FlowHeader` (components/flow-steps.tsx) draws a thin progress line across
+  the top and "Adım n / 3 · …" as plain text (it was mistaken for a button inside a capsule): photo (shoot + confirm on the camera screen) →
   location (map moves under a fixed pin; pin more than `MAX_PIN_DISTANCE_M` = 100 m from the phone's
   GPS cannot be confirmed) → note + "Belediyeye bildir".
 - Tab bar (`components/app-tabs.tsx`, expo-router/ui headless tabs, same on every platform): floating
@@ -29,7 +30,8 @@ The app should feel like a **trustworthy public service**, not a game.
 - Map: flat camera, pins only; a pin opens `components/map/issue-sheet.tsx`, an in-screen bottom sheet
   (half height, drag down to close, swipe sideways to page; the map pans to follow but never changes
   the citizen's zoom). The sheet pages only through the issues on screen when it opened, so the count
-  chip and the number of cards agree. Native formSheet was
+  chip and the number of cards agree; swiping past the last card wraps to the first. Its height fits
+  the content and clears the tab bar's camera button (`useTabBarClearance()`). Native formSheet was
   tried and rendered blank in Expo Go: do not switch back without testing on device.
 - Home: the hero map (`components/map/hero-map.tsx`) is fixed behind the scroll view and runs under the
   status bar; the page scrolls up over it. The glass place chip opens `components/place-picker.tsx`
@@ -46,6 +48,7 @@ The app should feel like a **trustworthy public service**, not a game.
 - **Report entry**: the camera button in the middle of the tab bar (`lib/start-report.ts`) → our own camera screen `app/report/camera.tsx` (expo-camera; no system
   "Retake / Use Photo", no gallery) → location → details.
 - **Glass** (`components/glass.tsx`, expo-glass-effect) only for controls floating over imagery (map, Home hero).
+  `solid` for controls over a moving image (camera, report steps, issue hero): liquid glass flips light/dark there.
 - **Emerald `#0F7B54`** marks send / join actions ("Gönder", "Ben de gördüm", "Tekrar çek"). Every other primary action is a **black pill**; secondary is `quiet`.
 - Severity = five road-marking dashes (`SeverityDashes`): ink, red at 4–5. Status = dot + word (`StatusLabel`).
 - Signature: the road centre line (`LaneSteps`) for analysis progress and issue status; travelled = solid paint.
@@ -68,7 +71,7 @@ The app should feel like a **trustworthy public service**, not a game.
 | `/report/details` | `src/app/report/details.tsx` | Step 3: optional note, photo + place summary, "Belediyeye bildir" |
 | `/report/analyzing` | `src/app/report/analyzing.tsx` | Submits; photo with a status pill and a four-step checklist |
 | `/report/result` | `src/app/report/result.tsx` | Photo with verdict badge, rows (issue, severity, tracking number), "Tamam" |
-| `/issue/[id]` | `src/app/issue/[id].tsx` | Issue detail: photo, title, severity, process tracker, details; "Ben de gördüm" joins without a photo (hidden on own issue) |
+| `/issue/[id]` | `src/app/issue/[id].tsx` | Issue detail: photo (or map of the spot) as hero, page slides over it; severity, three numbers, Süreç, Konum; "Ben de gördüm" footer (hidden on own issue) |
 
 Report hand-off state: `src/lib/report-session.ts`. "My reports" ids are kept on device (`src/lib/my-reports.ts`)
 because the contract has no list endpoint.

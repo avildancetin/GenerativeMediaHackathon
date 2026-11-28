@@ -5,7 +5,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
-import { FlowSteps } from '@/components/flow-steps';
+import { FlowHeader } from '@/components/flow-steps';
 import { Icon } from '@/components/icon';
 import { LocationPreview } from '@/components/map/location-preview';
 import { PillButton } from '@/components/pill-button';
@@ -21,7 +21,6 @@ export default function DetailsStep() {
   const insets = useSafeAreaInsets();
   const photo = reportSession.photo();
   const point = reportSession.point();
-  const address = reportSession.address();
   const [note, setNote] = useState('');
 
   const send = () => {
@@ -32,14 +31,18 @@ export default function DetailsStep() {
 
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={[styles.topBar, { paddingTop: insets.top + Space[1] }]}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={6} style={styles.back}>
-          <View style={styles.flip}>
-            <Icon name="chevron" size={14} />
-          </View>
-          <AppText variant="label">{tr.common.back}</AppText>
-        </Pressable>
-        <FlowSteps step={3} />
+      <View style={{ paddingTop: insets.top + Space[1], paddingBottom: Space[1] }}>
+        <FlowHeader
+          step={3}
+          left={
+            <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={6} style={styles.back}>
+              <View style={styles.flip}>
+                <Icon name="chevron" size={14} />
+              </View>
+              <AppText variant="label">{tr.common.back}</AppText>
+            </Pressable>
+          }
+        />
       </View>
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
@@ -68,14 +71,6 @@ export default function DetailsStep() {
             <View style={styles.tile}>{photo ? <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
             <View style={styles.tile}>{point ? <LocationPreview point={point} /> : null}</View>
           </View>
-          {address ? (
-            <View style={styles.addressRow}>
-              <Icon name="location" size={14} color={Colors.muted} />
-              <AppText variant="sub" muted numberOfLines={1} style={styles.addressText}>
-                {address}
-              </AppText>
-            </View>
-          ) : null}
         </View>
       </ScrollView>
 
@@ -88,7 +83,6 @@ export default function DetailsStep() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.ground },
-  topBar: { paddingHorizontal: Gutter, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: Space[1] },
   back: { flexDirection: 'row', alignItems: 'center', gap: Space[1], height: 44, paddingHorizontal: Space[2], borderRadius: Radius.pill, backgroundColor: Colors.surface },
   flip: { transform: [{ rotate: '180deg' }] },
   content: { paddingHorizontal: Gutter, paddingTop: Space[2], paddingBottom: Space[4], gap: Space[3] },
@@ -108,7 +102,5 @@ const styles = StyleSheet.create({
   summary: { gap: Space[1] },
   tiles: { flexDirection: 'row', gap: Space[1] },
   tile: { flex: 1, aspectRatio: 1, borderRadius: Radius.tile, overflow: 'hidden', backgroundColor: Colors.sunken },
-  addressRow: { flexDirection: 'row', alignItems: 'center', gap: Space[0.5] },
-  addressText: { flex: 1 },
   footer: { paddingHorizontal: Gutter, paddingTop: Space[1.5], backgroundColor: Colors.ground },
 });

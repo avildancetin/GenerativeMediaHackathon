@@ -56,7 +56,7 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: Colors.ground },
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="issue/[id]" options={{ title: '', headerTransparent: true }} />
+        <Stack.Screen name="issue/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="report" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
       </Stack>
     </ThemeProvider>
