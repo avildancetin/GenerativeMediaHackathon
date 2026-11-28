@@ -81,9 +81,13 @@ layout checks, but camera, GPS and maps only work on a phone.
 ## Mock mode (until Vildan's backend is up)
 
 On by default. `src/api/mock` implements the same `Api` interface as the real client, in memory, with
-~2 s fake pipeline latency. Steer a test report with the note field: `#red` → rejected,
-`#birlestir` → merged into the nearest issue; otherwise a report within 40 m of an open issue merges,
-else ~85 % accepted.
+~2 s fake pipeline latency. Steer a test report with keywords in the note field. These are **the same
+keywords as the backend's mock mode**, so tests behave identically after switching:
+
+- category: `çukur`, `kaldırım`, `rögar`, `lamba`, `tabela`, `ağaç`, `çöp`, `grafiti` (English works too);
+  no keyword → random category
+- rejected: `selfie`, `bulanık`, `ekran görüntüsü`, `nsfw`, `emin değil`
+- merged: send a second report of the same category from the same spot (open issue within 40 m)
 
 Switch to the real backend in `mobile/.env` (copy `.env.example`):
 

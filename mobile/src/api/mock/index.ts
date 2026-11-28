@@ -2,10 +2,13 @@
  * Mock backend: same interface as the real client, runs entirely on the device.
  * Lets the app be built and demoed before the backend exists. In-memory, resets on reload.
  *
- * Steer the outcome of a test report from the note field:
- *   "#red"       → rejected
- *   "#birlestir" → merged into the nearest open issue
- * Otherwise: an open issue within 40 m → merged, else ~85 % accepted / 15 % rejected.
+ * Steered by keywords in the note field, the SAME keywords as the backend's mock mode
+ * (backend/src/pipeline/mock.ts), so test notes behave the same after switching to the backend:
+ *   category: "çukur"/"pothole", "kaldırım"/"sidewalk", "rögar"/"drain", "lamba"/"light",
+ *             "tabela"/"sign", "ağaç"/"tree", "çöp"/"garbage", "grafiti"/"graffiti"
+ *   reject:   "selfie", "bulanık"/"blurry", "ekran görüntüsü"/"screenshot", "nsfw", "emin değil"/"unsure"
+ * No category keyword → random category. A report merges into the nearest OPEN issue of the same
+ * category within 40 m; otherwise it creates a new issue.
  */
 import { categoryLabel, tr } from '@/i18n/tr';
 
@@ -27,6 +30,25 @@ import { seedIssues } from './fixtures';
 import { computePriority } from './priority';
 
 const DEDUPE_RADIUS_M = 40;
+
+const CATEGORY_KEYWORDS: [RegExp, CategoryId][] = [
+  [/pothole|çukur|cukur|asphalt|asfalt/i, 'pothole'],
+  [/sidewalk|pavement|kaldırım|kaldirim/i, 'sidewalk'],
+  [/drain|flood|water|rögar|rogar|su baskın|su baskin|logar/i, 'drainage'],
+  [/light|lamp|lamba|aydınlatma/i, 'streetlight'],
+  [/sign|tabela|levha|işaret/i, 'road_sign'],
+  [/tree|branch|ağaç|agac|dal\b/i, 'fallen_tree'],
+  [/garbage|trash|rubbish|dump|çöp|cop\b/i, 'garbage'],
+  [/graffiti|grafiti|vandal/i, 'graffiti'],
+];
+
+const REJECT_KEYWORDS: [RegExp, RejectReason][] = [
+  [/selfie/i, 'not_infrastructure'],
+  [/blurry|bulanık|bulanik/i, 'blurry'],
+  [/screenshot|ekran görüntüsü/i, 'not_a_real_photo'],
+  [/nsfw/i, 'unsafe_content'],
+  [/unsure|emin değil/i, 'low_confidence'],
+];
 const POINTS = { accepted: 10, merged: 5, rejected: 0 } as const;
 
 const issues = new Map<string, Issue>(seedIssues().map((i) => [i.id, i]));
@@ -45,9 +67,10 @@ function distanceMeters(a: GeoPoint, b: GeoPoint): number {
   return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
 }
 
-function nearestOpenIssue(point: GeoPoint): { issue: Issue; meters: number } | null {
+function nearestOpenIssue(point: GeoPoint, category: CategoryId): { issue: Issue; meters: number } | null {
   let best: { issue: Issue; meters: number } | null = null;
   for (const issue of issues.values()) {
+    if (issue.category !== category) continue;
     if (issue.status === 'resolved' || issue.status === 'dismissed') continue;
     const meters = distanceMeters(point, issue.location);
     if (!best || meters < best.meters) best = { issue, meters };
@@ -68,7 +91,7 @@ function fakeAnalysis(forced?: { category: CategoryId; rejectReason?: RejectReas
       description: 'Fotoğrafta altyapı sorunu tespit edilemedi.',
     };
   }
-  const category = forced?.category ?? pick<CategoryId>(['pothole', 'pothole', 'sidewalk', 'drainage', 'streetlight', 'road_sign']);
+  const category = forced?.category ?? pick(CATEGORY_KEYWORDS.map(([, id]) => id));
   const severity = pick<Severity>([2, 3, 3, 4, 4, 5]);
   return {
     isValid: true,
@@ -102,19 +125,14 @@ function refreshPriority(issue: Issue): Issue {
 }
 
 async function submitReport(input: NewReport): Promise<SubmitReportResponse> {
-  await sleep(rand(1600, 2400)); // feels like the real pipeline
-  const note = input.note?.toLowerCase() ?? '';
+  await sleep(rand(1600, 2400)); // roughly the real pipeline's latency
+  const note = input.note ?? '';
   const now = new Date().toISOString();
-  const nearest = nearestOpenIssue(input.location);
-
-  const withinRadius = nearest !== null && nearest.meters <= DEDUPE_RADIUS_M;
-  const outcome: Report['verdict'] = note.includes('#red')
-    ? 'rejected'
-    : note.includes('#birlestir') || withinRadius
-      ? 'merged'
-      : Math.random() < 0.15
-        ? 'rejected'
-        : 'accepted';
+  const rejectReason = REJECT_KEYWORDS.find(([re]) => re.test(note))?.[1];
+  const category = CATEGORY_KEYWORDS.find(([re]) => re.test(note))?.[1] ?? pick(CATEGORY_KEYWORDS.map(([, id]) => id));
+  const near = nearestOpenIssue(input.location, category);
+  const nearest = near && near.meters <= DEDUPE_RADIUS_M ? near : null;
+  const outcome: Report['verdict'] = rejectReason ? 'rejected' : nearest ? 'merged' : 'accepted';
 
   const base = {
     id: newId('rep'),
@@ -125,11 +143,11 @@ async function submitReport(input: NewReport): Promise<SubmitReportResponse> {
     note: input.note,
   };
 
-  if (outcome === 'rejected' || (outcome === 'merged' && !nearest)) {
+  if (outcome === 'rejected') {
     const report: Report = {
       ...base,
       verdict: 'rejected',
-      analysis: fakeAnalysis({ category: 'other', rejectReason: pick<RejectReason>(['blurry', 'not_infrastructure']) }),
+      analysis: fakeAnalysis({ category: 'other', rejectReason }),
       issueId: null,
       pipeline: fakePipeline(['upload', 'analyze']),
     };
@@ -164,7 +182,7 @@ async function submitReport(input: NewReport): Promise<SubmitReportResponse> {
     };
   }
 
-  const analysis = fakeAnalysis();
+  const analysis = fakeAnalysis({ category });
   const report: Report = {
     ...base,
     verdict: 'accepted',
