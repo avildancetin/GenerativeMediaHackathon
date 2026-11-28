@@ -13,6 +13,7 @@ export const CATEGORY_TR: Record<CategoryId, string> = {
   garbage: 'Çöp ve kaçak döküm',
   graffiti: 'Grafiti',
   other: 'Diğer sorun',
+  public_property: 'Hasarlı kent mobilyası',
 };
 
 export const STATUS_TR: Record<IssueStatus, string> = {
