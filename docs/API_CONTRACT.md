@@ -58,7 +58,8 @@ label tables in `shared/` (`CATEGORIES[].tr`, `STATUS_TR`, `SEVERITY_TR`, `REJEC
 ```ts
 type CategoryId =
   | 'pothole' | 'sidewalk' | 'drainage' | 'streetlight' | 'road_sign'
-  | 'fallen_tree' | 'garbage' | 'graffiti' | 'other';
+  | 'fallen_tree' | 'garbage' | 'graffiti' | 'other'
+  | 'public_property';   // added: damaged benches, playgrounds, bus shelters, bins, park fences…
 
 type Severity = 1 | 2 | 3 | 4 | 5;          // 1 cosmetic … 5 dangerous to people/vehicles
 type IssueStatus = 'open' | 'in_progress' | 'resolved' | 'dismissed';
@@ -71,7 +72,7 @@ type RejectReason = 'not_infrastructure' | 'blurry' | 'unsafe_content'
 ```
 
 Category weights for priority (also in `shared/`): pothole 1.0, drainage 0.9, fallen_tree 0.9,
-sidewalk 0.8, road_sign 0.8, streetlight 0.7, garbage 0.5, other 0.4, graffiti 0.3.
+sidewalk 0.8, road_sign 0.8, streetlight 0.7, public_property 0.6, garbage 0.5, other 0.4, graffiti 0.3.
 New categories go at the end; existing ids are never renamed.
 
 ## Objects

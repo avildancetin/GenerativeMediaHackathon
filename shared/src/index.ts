@@ -13,6 +13,8 @@ export const CATEGORIES = [
   { id: 'garbage', en: 'Illegal dumping', tr: 'Çöp ve kaçak döküm', emoji: '🗑️', weight: 0.5 },
   { id: 'graffiti', en: 'Graffiti', tr: 'Grafiti', emoji: '🎨', weight: 0.3 },
   { id: 'other', en: 'Other problem', tr: 'Diğer sorun', emoji: '❓', weight: 0.4 },
+  // Added later; new categories always go at the end.
+  { id: 'public_property', en: 'Damaged street furniture', tr: 'Hasarlı kent mobilyası', emoji: '🪑', weight: 0.6 },
 ] as const;
 
 export type CategoryId = (typeof CATEGORIES)[number]['id'];
