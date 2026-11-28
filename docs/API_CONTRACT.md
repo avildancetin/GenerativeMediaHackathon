@@ -15,10 +15,14 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | GET    | `/api/reports`               | mobile, dashboard| query: `reporterId`, `verdict`, `issueId`, `limit` (default 50) | `{ reports: Report[] }` newest first |
 | GET    | `/api/reports/:id`           | mobile           | –                                | `Report`               |
 | GET    | `/api/events`                | dashboard, mobile| query: `types`, `reporterId`; header `Last-Event-ID` | `text/event-stream` of `ServerEvent`, see **Realtime events** |
-| GET    | `/api/issues`                | dashboard, mobile| query: `status`, `category`, `limit`, `near=lat,lng`, `radius` (m) | `{ issues: Issue[] }` sorted by `priorityScore` desc |
+| GET    | `/api/issues`                | dashboard, mobile| query: `status`, `category`, `directorate` (unit ids or `unassigned`), `limit`, `near=lat,lng`, `radius` (m) | `{ issues: Issue[] }` sorted by `priorityScore` desc |
 | GET    | `/api/issues/:id`            | dashboard, mobile| –                                | `{ issue: Issue, reports: Report[] }` |
 | POST   | `/api/issues/:id/confirm`    | mobile (**citizen login**) | – (empty body)          | `Issue` (current); 401 not logged in. See **"Ben de gördüm"** |
-| PATCH  | `/api/issues/:id`            | dashboard (**staff+**) | `{ "status": IssueStatus }`      | `Issue`; 401 without login, 403 for citizens |
+| PATCH  | `/api/issues/:id`            | dashboard (**staff+**) | `{ "status": IssueStatus }`      | `Issue`; 401 without login, 403 for citizens. Staff: only issues assigned to their unit, never `dismissed` (403) |
+| POST   | `/api/issues/:id/assign`     | dashboard (**coordinator, admin**) | `{ directorate: DirectorateId }` | `Issue`; 400 unknown unit, 409 closed issue. See **Routing** |
+| POST   | `/api/issues/assign-suggested` | dashboard (**coordinator, admin**) | – | `AssignSuggestedResponse`: every unassigned open issue to its suggested unit |
+| POST   | `/api/issues/:id/return`     | dashboard (**staff** of the assigned unit) | `{ note? }` | `Issue` back in the inbox ("Birime ait değil"); 403 other unit, 409 not assigned |
+| GET    | `/api/directorates`          | dashboard        | –                                | `{ directorates: Directorate[] }` (public) |
 | GET    | `/api/stats`                 | dashboard        | –                                | `Stats`                |
 | GET    | `/api/reporters/:reporterId` | mobile           | –                                | `ReporterProfile`      |
 | POST   | `/api/auth/phone/start`      | mobile           | `{ phone }` (E.164, e.g. `+905321234567`; `0532…` also accepted) | `PhoneStartResponse`; 400 bad number, 429 asked again too soon |
@@ -29,10 +33,11 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | PATCH  | `/api/auth/me`               | mobile, dashboard| `{ displayName? }` or `{ currentPassword, newPassword }` | `{ user }`; a password change returns a new `AuthResponse` and logs out other devices |
 | POST   | `/api/push/register`         | mobile (**citizen login**) | `{ expoPushToken }`     | `{ ok: true, reporterId }` (= the account id); 401 not logged in |
 | POST   | `/api/push/unregister`       | mobile           | `{ expoPushToken }`              | `{ ok: true }`         |
-| GET    | `/api/admin/users`           | dashboard (**admin, coordinator**) | query: `role`  | `{ users: User[] }`: admin sees all dashboard accounts, a coordinator only `staff` |
-| POST   | `/api/admin/users`           | dashboard (**admin, coordinator**) | `{ email, password, displayName, role }` | `{ user }` (201). Admin: role `coordinator` or `staff`; coordinator: only `staff`. Never `admin` |
-| PATCH  | `/api/admin/users/:id`       | dashboard (**admin, coordinator**) | `{ role?, displayName? }` | `{ user }`. Admin: role `coordinator` ↔ `staff`; coordinator: only a staff member's name. A role change logs that user out |
-| POST   | `/api/admin/users/:id/password` | dashboard (**admin, coordinator**) | `{ newPassword }` (≥ 8) | `{ ok: true }`; logs that user out everywhere. Admin: any coordinator/staff; coordinator: only staff |
+| GET    | `/api/admin/users`           | dashboard (**admin**) | query: `role`, `directorate` | `{ users: User[] }`: every account, citizens included |
+| POST   | `/api/admin/users`           | dashboard (**admin**) | `{ email, password, displayName, role, directorate? }` | `{ user }` (201). Role `coordinator` or `staff` (never `admin`); `staff` needs a `directorate` |
+| PATCH  | `/api/admin/users/:id`       | dashboard (**admin**) | `{ displayName?, role?, directorate? }` | `{ user }`. Role `coordinator` ↔ `staff`; a role or unit change logs that user out. Not the admin's own role |
+| POST   | `/api/admin/users/:id/password` | dashboard (**admin**) | `{ newPassword }` (≥ 8) | `{ ok: true }`; logs that user out everywhere. Coordinators and staff (citizens have no password) |
+| DELETE | `/api/admin/users/:id`       | dashboard (**admin**) | – | `{ ok: true }`; deletes the account and logs it out. Not the admin's own account |
 | GET    | `/api/analytics`             | dashboard (**staff+**) | query: `from`, `to` (YYYY-MM-DD, default last 30 days), `cellM` (hotspot grid, default 300) | `Analytics` |
 | GET    | `/api/export/issues.csv`     | dashboard (**staff+**) | query: `status`, `category` | `text/csv` download, sorted by priority |
 
@@ -63,7 +68,16 @@ type CategoryId =
   | 'pothole' | 'sidewalk' | 'drainage' | 'streetlight' | 'road_sign'
   | 'fallen_tree' | 'garbage' | 'other'
   | 'public_property';   // added: damaged or vandalised municipal property (benches, playgrounds,
-                        // bus shelters, bins, park fences, graffiti on municipal walls…)
+                        // bus shelters, bins, park fences…)
+
+// Municipal units (müdürlükler). Added; see "Routing".
+type DirectorateId =
+  | 'fen_isleri'          // Fen İşleri Müdürlüğü
+  | 'iski'                // İSKİ
+  | 'destek_hizmetleri'   // Destek Hizmetleri Müdürlüğü
+  | 'trafik'              // Trafik Müdürlüğü
+  | 'park_bahceler'       // Park ve Bahçeler Müdürlüğü
+  | 'temizlik_isleri';    // Temizlik İşleri Müdürlüğü
 
 type Severity = 1 | 2 | 3 | 4 | 5;          // 1 cosmetic … 5 dangerous to people/vehicles
 type IssueStatus = 'open' | 'in_progress' | 'resolved' | 'dismissed';
@@ -79,9 +93,7 @@ Category weights for priority (also in `shared/`): pothole 1.0, drainage 0.9, fa
 sidewalk 0.8, road_sign 0.8, streetlight 0.7, public_property 0.6, garbage 0.5, other 0.4.
 New categories go at the end; existing ids are never renamed.
 
-> **Removed: `graffiti`** (team decision, 2026-11-28). Graffiti now counts as `public_property`.
-> The backend converts old `graffiti` data automatically, and never sends `graffiti` again.
-> Apps: delete `graffiti` from category lists, labels and filters.
+> A category id that no longer exists in stored data is read as `other`.
 
 ## Objects
 
@@ -135,6 +147,9 @@ interface Issue {
   coverPhotoUrl: string;
   fixPreviewUrl?: string;      // optional generated "after repair" image
   statusHistory: StatusChange[]; // oldest first; see "Status history and push notifications"
+  suggestedDirectorate: DirectorateId | null; // added: unit suggested for the category (null: "other")
+  directorate: DirectorateId | null;          // added: assigned unit; null = in the Koordinatör's inbox
+  assignmentHistory: AssignmentChange[];      // added: oldest first; see "Routing"
   reportIds: string[];
   createdAt: string;
   updatedAt: string;
@@ -146,6 +161,27 @@ interface StatusChange {
   to: IssueStatus;
   at: string;
   by: { id: string; displayName: string } | null;   // null = system (the AI pipeline opened it)
+}
+
+interface AssignmentChange {     // added
+  kind: 'assigned' | 'returned';   // assigned by a Koordinatör/admin, or returned by the unit's staff
+  from: DirectorateId | null;
+  to: DirectorateId | null;        // null when returned to the inbox
+  at: string;
+  by: { id: string; displayName: string };
+  note?: string;                   // optional reason when returned
+}
+
+interface Directorate {          // added: GET /api/directorates
+  id: DirectorateId;
+  name: string;                    // Turkish, e.g. "Fen İşleri Müdürlüğü"
+  categories: CategoryId[];        // categories this unit is suggested for
+}
+
+interface AssignSuggestedResponse {  // added: POST /api/issues/assign-suggested
+  assigned: number;                // issues sent to their suggested unit
+  skipped: number;                 // unassigned open issues left (no suggestion, e.g. "other")
+  issues: Issue[];                 // the assigned issues, current
 }
 
 interface SubmitReportResponse {
@@ -177,7 +213,7 @@ interface ReporterProfile {
 interface Health { ok: true; pipelineMode: 'fal' | 'mock'; models: Record<string, string> }
 
 type UserRole = 'citizen' | 'staff' | 'admin'
-  | 'coordinator';               // added: "Koordinatör", manages staff accounts
+  | 'coordinator';               // added: "Koordinatör", routes issues to units
 
 interface User {
   id: string;                  // "usr_…"; a logged-in citizen's reports use this as reporterId
@@ -185,6 +221,7 @@ interface User {
   phone?: string;              // citizens: E.164, e.g. "+905321234567"
   displayName: string;
   role: UserRole;
+  directorate?: DirectorateId;   // added: staff only, the unit they work in
   createdAt: string;
 }
 
@@ -234,13 +271,16 @@ One account system, three roles, **two ways to log in**:
 - **Dashboard accounts: email + password** via `POST /api/auth/login`, three levels:
   - **Admin** (`admin`, "Yönetici"): exactly **one**, the software owner. Created from the backend's
     `.env` (only if no admin exists yet); nobody can create a second admin or promote to admin.
-    Manages coordinators and staff, resets their passwords.
-  - **Koordinatör** (`coordinator`, many): municipality managers. Staff rights plus managing staff
-    accounts: create them, rename them, reset their passwords.
-  - **Personel** (`staff`, many): field staff. Change issue status, analytics, CSV export.
+    **The only one who manages accounts:** create, rename, change role and unit, reset passwords,
+    delete (`/api/admin/users`). Can also do everything a Koordinatör can.
+  - **Koordinatör** (`coordinator`, many): the municipality's managers. Every new issue arrives in
+    their inbox; they send it to a unit (see **Routing**), and can set any status, incl. `dismissed`.
+  - **Personel** (`staff`, many): each works in exactly one unit (`user.directorate`). All staff of a
+    unit see the same issues: the ones assigned to it. They set `in_progress` / `resolved` on those
+    (not `dismissed`), or send one back ("Birime ait değil"). Analytics and CSV export.
 
-  Nobody signs up for a dashboard account; a password reset or role change logs the account out
-  everywhere. A citizen cannot use email login.
+  Nobody signs up for a dashboard account; a password reset, a role or unit change, or deletion logs
+  the account out everywhere. A citizen cannot use email login.
 
 > **Removed:** `POST /api/auth/register` (citizen email sign-up). Team decision: citizens use phone login.
 
@@ -255,14 +295,15 @@ send `Authorization: Bearer <token>` on every request. Store it in `SecureStore`
 | --- | --- |
 | anyone (no login) | read issues, issue details, the map, stats, live events, reporter profiles |
 | citizen (name set) | the above + report, "Ben de gördüm", push notifications; everything is credited to `user.id` |
-| staff (Personel) | change issue status, analytics, CSV export |
-| coordinator (Koordinatör) | staff rights + create / rename staff accounts, reset their passwords |
-| admin (Yönetici, exactly one) | everything: manage coordinators and staff, reset any of their passwords |
+| staff (Personel) | status of their unit's issues (not `dismissed`), "Birime ait değil", analytics, CSV export |
+| coordinator (Koordinatör) | route issues to units (one by one or all to their suggestion), any status incl. `dismissed`, analytics, CSV export |
+| admin (Yönetici, exactly one) | everything: coordinator rights + all accounts (create, edit, unit, password, delete) |
 
 > **Change for the dashboard:** `PATCH /api/issues/:id` now needs a staff or admin token. Until the
 > login screen exists, the backend can run with `DISABLE_STAFF_AUTH=true`. Demo accounts after
-> `npm run seed`: admin `admin@demo.city`, coordinator `koordinator@demo.city`, staff
-> `staff@demo.city`, password `demo12345`;
+> `npm run seed`: admin `admin@demo.city`, coordinator `koordinator@demo.city`, one staff account per
+> unit (`staff@demo.city` = Fen İşleri, `iski@`, `destek@`, `trafik@`, `park@`, `temizlik@demo.city`),
+> password `demo12345`;
 > citizens log in by phone (`+905550000001` … `+905550000006`, code from `devCode`).
 
 The CSV export is a file download, so fetch it with the token and save the blob (a plain link
@@ -283,10 +324,39 @@ login the answer is `401` (the app disables the button for logged-out users).
 - Confirmers are treated like reporters for push: they get the status notifications.
 - Confirmations earn no points (points stay tied to photo reports).
 
+## Routing (units / müdürlükler)
+
+Added. Every issue goes through the Koordinatör to one municipal unit.
+
+| Category | Suggested unit (`suggestedDirectorate`) |
+| --- | --- |
+| `pothole`, `sidewalk` | `fen_isleri` (Fen İşleri Müdürlüğü) |
+| `drainage` | `iski` (İSKİ) |
+| `streetlight` | `destek_hizmetleri` (Destek Hizmetleri Müdürlüğü) |
+| `road_sign` | `trafik` (Trafik Müdürlüğü) |
+| `fallen_tree`, `public_property` | `park_bahceler` (Park ve Bahçeler Müdürlüğü) |
+| `garbage` | `temizlik_isleri` (Temizlik İşleri Müdürlüğü) |
+| `other` | `null`: no suggestion, the Koordinatör picks |
+
+1. **Inbox.** A new issue has `directorate: null`. The Koordinatör's inbox is
+   `GET /api/issues?directorate=unassigned`. A merged report never moves an issue.
+2. **Send.** The Koordinatör sends it to the suggested unit or any other with
+   `POST /api/issues/:id/assign { directorate }`, or presses **"Tümünü önerilene gönder"**:
+   `POST /api/issues/assign-suggested` sends every unassigned, not closed issue to its
+   `suggestedDirectorate` (issues without one stay in the inbox). Closed issues cannot be assigned.
+3. **Work.** Staff load their unit's list with `GET /api/issues?directorate=<their unit>`. All staff
+   of a unit see the same issues. They move them to `in_progress` / `resolved`.
+4. **Send back.** If it is not theirs, staff press **"Birime ait değil"**:
+   `POST /api/issues/:id/return { note? }` puts it back in the inbox.
+
+Each step is appended to `issue.assignmentHistory` and sent live as `issue.updated` with
+`change: "assigned"`. Citizens are not notified about routing, only about status changes.
+
 ## Status history and push notifications
 
-Staff move an issue with `PATCH /api/issues/:id`: `open` → `in_progress` (İşlemde) → `resolved`
-(Çözüldü), or `dismissed` (Geçersiz: staff found the report invalid). Every real change is appended
+Staff move their unit's issues with `PATCH /api/issues/:id`: `open` → `in_progress` (İşlemde) →
+`resolved` (Çözüldü). `dismissed` (Geçersiz: not a real municipal problem) is set only by a
+Koordinatör or the admin, on any issue. Every real change is appended
 to `issue.statusHistory` with the staff member and time; sending the current status again changes
 nothing. Show the history as a timeline on the issue detail page.
 
@@ -309,7 +379,8 @@ JSON below. The objects are exactly the ones the REST endpoints return, so the s
 works for both.
 
 ```ts
-type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview';
+type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview'
+  | 'assigned';   // added: routed to a unit or returned to the inbox
 
 type ServerEvent =
   | { type: 'hello'; pipelineMode: 'fal' | 'mock'; serverTime: string }      // first message

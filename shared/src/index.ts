@@ -22,6 +22,32 @@ export const categoryById = (id: CategoryId) => CATEGORIES.find((c) => c.id === 
 
 export type Severity = 1 | 2 | 3 | 4 | 5; // 1 cosmetic … 5 dangerous to people/vehicles
 
+/** Municipal units (müdürlükler). Staff work in exactly one. */
+export const DIRECTORATES = [
+  { id: 'fen_isleri', tr: 'Fen İşleri Müdürlüğü' },
+  { id: 'iski', tr: 'İSKİ' },
+  { id: 'destek_hizmetleri', tr: 'Destek Hizmetleri Müdürlüğü' },
+  { id: 'trafik', tr: 'Trafik Müdürlüğü' },
+  { id: 'park_bahceler', tr: 'Park ve Bahçeler Müdürlüğü' },
+  { id: 'temizlik_isleri', tr: 'Temizlik İşleri Müdürlüğü' },
+] as const;
+export type DirectorateId = (typeof DIRECTORATES)[number]['id'];
+export const DIRECTORATE_IDS = DIRECTORATES.map((d) => d.id) as readonly DirectorateId[];
+export const directorateLabelTr = (id: DirectorateId) => DIRECTORATES.find((d) => d.id === id)!.tr;
+
+/** Unit the Koordinatör is offered for each category; null = no suggestion. */
+export const SUGGESTED_DIRECTORATE: Record<CategoryId, DirectorateId | null> = {
+  pothole: 'fen_isleri',
+  sidewalk: 'fen_isleri',
+  drainage: 'iski',
+  streetlight: 'destek_hizmetleri',
+  road_sign: 'trafik',
+  fallen_tree: 'park_bahceler',
+  garbage: 'temizlik_isleri',
+  public_property: 'park_bahceler',
+  other: null,
+};
+
 export const ISSUE_STATUSES = ['open', 'in_progress', 'resolved', 'dismissed'] as const;
 export type IssueStatus = (typeof ISSUE_STATUSES)[number];
 
@@ -136,10 +162,47 @@ export interface Issue {
   coverPhotoUrl: string;
   fixPreviewUrl?: string; // optional generated "after repair" image
   statusHistory: StatusChange[]; // oldest first
+  /** Unit suggested for the category (null for "other"). */
+  suggestedDirectorate: DirectorateId | null;
+  /** Assigned unit; null = waiting in the Koordinatör's inbox. */
+  directorate: DirectorateId | null;
+  assignmentHistory: AssignmentChange[]; // oldest first
   reportIds: string[];
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
+}
+
+/** One routing step: assigned by a Koordinatör/admin, or returned by the unit's staff. */
+export interface AssignmentChange {
+  kind: 'assigned' | 'returned';
+  from: DirectorateId | null;
+  to: DirectorateId | null; // null when returned to the inbox
+  at: string;
+  by: { id: string; displayName: string };
+  note?: string;
+}
+
+/** GET /api/directorates */
+export interface Directorate {
+  id: DirectorateId;
+  name: string;
+  categories: CategoryId[];
+}
+
+/** POST /api/issues/:id/assign */
+export interface AssignRequest {
+  directorate: DirectorateId;
+}
+/** POST /api/issues/:id/return ("Birime ait değil") */
+export interface ReturnRequest {
+  note?: string;
+}
+/** POST /api/issues/assign-suggested ("Tümünü önerilene gönder") */
+export interface AssignSuggestedResponse {
+  assigned: number;
+  skipped: number; // left in the inbox: no suggestion
+  issues: Issue[];
 }
 
 export interface StatusChange {
@@ -199,6 +262,8 @@ export interface User {
   phone?: string; // citizens: E.164, e.g. "+905321234567"
   displayName: string;
   role: UserRole;
+  /** Staff only: the unit they work in. */
+  directorate?: DirectorateId;
   createdAt: string;
 }
 
@@ -235,14 +300,21 @@ export interface UpdateMeRequest {
   currentPassword?: string;
   newPassword?: string;
 }
-/** POST /api/admin/users. Admin: coordinator or staff; coordinator: staff only. Never admin or citizen. */
+/** POST /api/admin/users (admin only). Never admin or citizen; staff need a directorate. */
 export interface CreateUserRequest {
   email: string;
   password: string;
   displayName: string;
   role: 'coordinator' | 'staff';
+  directorate?: DirectorateId;
 }
-/** POST /api/admin/users/:id/password (admin: coordinators and staff; coordinator: staff). */
+/** PATCH /api/admin/users/:id (admin only). */
+export interface UpdateUserRequest {
+  displayName?: string;
+  role?: 'coordinator' | 'staff';
+  directorate?: DirectorateId;
+}
+/** POST /api/admin/users/:id/password (admin only; coordinators and staff). */
 export interface ResetPasswordRequest {
   newPassword: string; // ≥ 8 characters
 }
@@ -320,7 +392,7 @@ export interface UsersResponse {
 export const SERVER_EVENT_TYPES = ['hello', 'report.created', 'issue.updated', 'stats.updated'] as const;
 export type ServerEventType = (typeof SERVER_EVENT_TYPES)[number];
 
-export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview';
+export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview' | 'assigned';
 
 export type ServerEvent =
   | { type: 'hello'; pipelineMode: PipelineMode; serverTime: string }
