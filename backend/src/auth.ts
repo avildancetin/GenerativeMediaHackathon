@@ -130,12 +130,20 @@ export function recordLoginFailure(key: string) {
 }
 export const clearLoginFailures = (key: string) => failures.delete(key);
 
-/** Creates the first admin from ADMIN_EMAIL / ADMIN_PASSWORD if no user with that email exists. */
+/**
+ * Creates THE admin (the software owner) from ADMIN_EMAIL / ADMIN_PASSWORD, but only when the
+ * system has no admin yet: there is exactly one admin.
+ */
 export async function ensureBootstrapAdmin() {
   const { adminEmail, adminPassword } = config.auth;
   if (!adminEmail || !adminPassword) return;
   const email = normalizeEmail(adminEmail);
-  if (await store.getUserByEmail(email)) return;
+  const users = await store.listUsers();
+  if (users.some((u) => u.role === 'admin')) return;
+  if (users.some((u) => u.email === email)) {
+    console.warn(`[auth] ADMIN_EMAIL ${email} belongs to a non-admin account; no admin created`);
+    return;
+  }
   await store.addUser({
     id: `usr_${randomBytes(5).toString('hex')}`,
     email,

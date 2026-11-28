@@ -15,6 +15,8 @@ export const CATEGORY_TR: Record<CategoryId, string> = {
   public_property: 'Hasarlı kent mobilyası',
 };
 
+export const ROLE_TR = { citizen: 'Vatandaş', staff: 'Personel', coordinator: 'Koordinatör', admin: 'Yönetici' } as const;
+
 export const STATUS_TR: Record<IssueStatus, string> = {
   open: 'Açık',
   in_progress: 'İşlemde',
@@ -149,5 +151,9 @@ export const ERR = {
   codeTooManyTries: 'Çok fazla hatalı deneme. Yeni kod isteyin.',
   staffUseEmail: 'Belediye personeli panele e-posta ve şifreyle giriş yapar.',
   noPasswordForPhoneAccount: 'Bu hesap telefonla giriş yapar; şifresi yoktur.',
+  singleAdmin: 'Sistemde tek bir yönetici olabilir; yeni yönetici eklenemez.',
+  notYourAccount: 'Bu hesabı yönetme yetkiniz yok.',
+  roleNotYours: (allowed: readonly string[]) =>
+    allowed.length ? `Bu rolü atayamazsınız. İzin verilen: ${allowed.map((r) => ROLE_TR[r as keyof typeof ROLE_TR] ?? r).join(', ')}.` : 'Rol değiştirme yetkiniz yok.',
   citizenRoleNotAllowed: 'Vatandaş hesapları telefonla girişte otomatik açılır; buradan yalnızca personel veya yönetici eklenir.',
 };

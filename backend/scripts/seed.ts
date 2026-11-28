@@ -103,6 +103,7 @@ const DEMO_PASSWORD = process.env.SEED_PASSWORD ?? 'demo12345';
 type SeedAccount = { id: string; email: string; phone?: string; displayName: string; role: StoredUser['role'] };
 const ACCOUNTS: SeedAccount[] = [
   { id: 'usr_demo_admin', email: 'admin@demo.city', displayName: 'Demo Yönetici', role: 'admin' },
+  { id: 'usr_demo_coordinator', email: 'koordinator@demo.city', displayName: 'Demo Koordinatör', role: 'coordinator' },
   { id: 'usr_demo_staff', email: 'staff@demo.city', displayName: 'Yol Bakım Ekibi (demo)', role: 'staff' },
   ...['Ayşe', 'Mehmet', 'Zeynep', 'Can', 'Elif', 'Emre'].map((name, k) => ({
     id: `usr_demo_${name.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}`,
@@ -249,15 +250,19 @@ async function main() {
   const others = (await store.listUsers()).filter(
     (u) => !ACCOUNTS.some((a) => a.id === u.id || (a.email && a.email === u.email) || (a.phone && a.phone === u.phone)),
   );
+  // There is exactly one admin: if the database already has one (the owner, from ADMIN_EMAIL),
+  // the demo admin is not added.
+  const hasOwnAdmin = others.some((u) => u.role === 'admin');
+  const accounts = hasOwnAdmin ? ACCOUNTS.filter((a) => a.role !== 'admin') : ACCOUNTS;
   const users: StoredUser[] = [
     ...others,
-    ...ACCOUNTS.map((a) => ({ ...a, passwordHash: a.role === 'citizen' ? null : passwordHash, createdAt })),
+    ...accounts.map((a) => ({ ...a, passwordHash: a.role === 'citizen' ? null : passwordHash, createdAt })),
   ];
 
   await store.replaceAll({ reports, issues, users });
   console.log(`seeded ${issues.length} issues and ${reports.length} reports around ${cLat},${cLng}`);
   console.log(`db: ${store.describe}`);
-  const staffList = ACCOUNTS.filter((a) => a.role !== 'citizen').map((a) => `${a.email} [${a.role}]`).join(', ');
+  const staffList = accounts.filter((a) => a.role !== 'citizen').map((a) => `${a.email} [${a.role}]`).join(', ');
   const citizens = ACCOUNTS.filter((a) => a.phone).map((a) => a.phone).join(', ');
   console.log(`staff login (password "${DEMO_PASSWORD}"): ${staffList}`);
   console.log(`citizen phone logins (SMS code shown in the app in dev mode): ${citizens}`);

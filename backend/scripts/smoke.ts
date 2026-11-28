@@ -253,6 +253,42 @@ check('admin lists staff', staffList.body.users?.length === 1);
 const staffToken: string = (await json('/api/auth/login', 'POST', { email: 'staff@smoke.test', password: 'staff-pass-1' })).body.token;
 check('staff account cannot report → 403', (await submit({ lat: '41.1', lng: '29.1', note: 'çukur' }, staffToken)).status === 403);
 
+// ---- three levels: one admin > coordinators ("Koordinatör") > staff ("Personel")
+check('nobody can create a second admin', (await json('/api/admin/users', 'POST', { email: 'a2@smoke.test', password: 'admin-pass-2', role: 'admin' }, adminToken)).status === 400);
+check('staff cannot open account management → 403', (await json('/api/admin/users', 'GET', undefined, staffToken)).status === 403);
+const coord = await json('/api/admin/users', 'POST', { email: 'koord@smoke.test', password: 'koord-pass-1', displayName: 'Koord', role: 'coordinator' }, adminToken);
+check('admin creates a coordinator', coord.status === 201 && coord.body.user.role === 'coordinator', coord.body);
+const coordToken: string = (await json('/api/auth/login', 'POST', { email: 'koord@smoke.test', password: 'koord-pass-1' })).body.token;
+check('coordinator can log in to the dashboard', !!coordToken);
+const coordList = await json('/api/admin/users', 'GET', undefined, coordToken);
+check('coordinator sees staff only', coordList.status === 200 && coordList.body.users.length === 1 && coordList.body.users.every((u: any) => u.role === 'staff'), coordList.body);
+const adminList = await json('/api/admin/users', 'GET', undefined, adminToken);
+check('admin sees admin + coordinators + staff, no citizens', adminList.body.users.map((u: any) => u.role).sort().join() === 'admin,coordinator,staff', adminList.body.users.map((u: any) => u.role));
+const coordStaff = await json('/api/admin/users', 'POST', { email: 'saha@smoke.test', password: 'saha-pass-1', displayName: 'Saha', role: 'staff' }, coordToken);
+check('coordinator creates staff', coordStaff.status === 201, coordStaff.body);
+check('coordinator cannot create a coordinator → 403', (await json('/api/admin/users', 'POST', { email: 'k2@smoke.test', password: 'koord-pass-2', role: 'coordinator' }, coordToken)).status === 403);
+check('coordinator cannot promote staff → 403', (await json(`/api/admin/users/${coordStaff.body.user.id}`, 'PATCH', { role: 'coordinator' }, coordToken)).status === 403);
+check('coordinator cannot touch the admin → 403', (await json(`/api/admin/users/${adminLogin.body.user.id}/password`, 'POST', { newPassword: 'hacked-pass' }, coordToken)).status === 403);
+check('coordinator cannot touch another coordinator → 403', (await json(`/api/admin/users/${coord.body.user.id}`, 'PATCH', { displayName: 'X Y' }, coordToken)).status === 403);
+check('admin cannot promote anyone to admin', (await json(`/api/admin/users/${coord.body.user.id}`, 'PATCH', { role: 'admin' }, adminToken)).status === 400);
+check('admin cannot reset its own password here → 403', (await json(`/api/admin/users/${adminLogin.body.user.id}/password`, 'POST', { newPassword: 'whatever-1' }, adminToken)).status === 403);
+check('coordinator renames staff', (await json(`/api/admin/users/${coordStaff.body.user.id}`, 'PATCH', { displayName: 'Saha Ekibi' }, coordToken)).body.user?.displayName === 'Saha Ekibi');
+check('coordinator can change issue status', (await json(`/api/issues/${first.body.issue.id}`, 'PATCH', { status: 'open' }, coordToken)).status === 200);
+check('coordinator can read analytics', (await json('/api/analytics', 'GET', undefined, coordToken)).status === 200);
+// Password reset: short → 400; ok → old password and old sessions stop working.
+const sahaToken: string = (await json('/api/auth/login', 'POST', { email: 'saha@smoke.test', password: 'saha-pass-1' })).body.token;
+check('password reset too short → 400', (await json(`/api/admin/users/${coordStaff.body.user.id}/password`, 'POST', { newPassword: 'short' }, coordToken)).status === 400);
+const reset = await json(`/api/admin/users/${coordStaff.body.user.id}/password`, 'POST', { newPassword: 'yeni-sifre-1' }, coordToken);
+check('coordinator resets a staff password', reset.status === 200 && reset.body.ok === true, reset.body);
+check('  old session logged out', (await json('/api/auth/me', 'GET', undefined, sahaToken)).status === 401);
+check('  old password refused', (await json('/api/auth/login', 'POST', { email: 'saha@smoke.test', password: 'saha-pass-1' })).status === 401);
+check('  new password works', (await json('/api/auth/login', 'POST', { email: 'saha@smoke.test', password: 'yeni-sifre-1' })).status === 200);
+const resetCoord = await json(`/api/admin/users/${coord.body.user.id}/password`, 'POST', { newPassword: 'koord-pass-9' }, adminToken);
+check('admin resets a coordinator password', resetCoord.status === 200 && (await json('/api/auth/me', 'GET', undefined, coordToken)).status === 401);
+const demote = await json(`/api/admin/users/${coord.body.user.id}`, 'PATCH', { role: 'staff' }, adminToken);
+check('admin moves a coordinator to staff', demote.status === 200 && demote.body.user.role === 'staff', demote.body);
+check('reset on a missing user → 404', (await json('/api/admin/users/usr_nope/password', 'POST', { newPassword: 'whatever-12' }, adminToken)).status === 404);
+
 // ---- push registration (the first issue was reported by A and B)
 check('push register without login → 401', (await json('/api/push/register', 'POST', { expoPushToken: 'ExponentPushToken[aaa]' })).status === 401);
 check('push register bad token → 400', (await json('/api/push/register', 'POST', { expoPushToken: 'nope' }, A.token)).status === 400);

@@ -63,7 +63,7 @@ and logs stay English (repo rule).
 
 ## Accounts and auth
 
-Three roles, two ways to log in (contract "Accounts"):
+Four roles, two ways to log in (contract "Accounts"):
 
 - **Citizens (mobile): phone + SMS code only.** `POST /api/auth/phone/start` → 6-digit code,
   `POST /api/auth/phone/verify` → token; first verify creates the citizen. App flow: number → code →
@@ -71,9 +71,19 @@ Three roles, two ways to log in (contract "Accounts"):
   (≥ 2 characters); until then reports and confirmations answer 403. No email, no password. Codes: 5 min, 5 tries,
   resend after 30 s, max 5 per hour per number (`src/phone.ts`, in memory, hashed). No SMS provider
   yet: `SMS_MODE=dev` returns the code as `devCode` and logs it masked.
-- **Staff and admins (dashboard): email + password** via `POST /api/auth/login` (scrypt hashes).
-  Citizens can never pass it. Admins create staff/admin accounts in `/api/admin/users`; the first
-  admin comes from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+- **Dashboard accounts: email + password** via `POST /api/auth/login` (scrypt hashes). Citizens can
+  never pass it. Three levels:
+  - **admin** (Yönetici): exactly one, the owner of the software. Created at startup from
+    `ADMIN_EMAIL` / `ADMIN_PASSWORD` only when no admin exists. Nobody can create a second admin or
+    promote anyone to admin.
+  - **coordinator** (Koordinatör): many. Managers.
+  - **staff** (Personel): many. Field staff.
+
+  The admin manages coordinators and staff; a coordinator manages staff (`manageableRoles()` in
+  `src/routes/admin.ts` is the only place this rule lives). "Manage" means: create, rename and
+  reset passwords (`POST /api/admin/users/:id/password`, which logs that account out everywhere).
+  Only the admin changes roles, and only between coordinator and staff; a role change also logs the
+  account out.
 
 **Viewing is public, acting needs a citizen login** (`requireCitizen` in `src/auth.ts`): reports,
 "Ben de gördüm" and push registration answer 401 without login, 403 for staff/admin accounts and
@@ -88,10 +98,11 @@ request) and `requireRole(...)`.
 | anyone (no login) | read issues, issue details, map, stats, live events, reporter profiles |
 | citizen (name set) | the above + report, "Ben de gördüm", push registration; all credited to `user.id` |
 | staff | `PATCH /api/issues/:id`, `/api/analytics`, `/api/export/issues.csv` |
-| admin | staff rights + `/api/admin/users` |
+| coordinator | staff rights + `/api/admin/users` for staff accounts |
+| admin | staff rights + `/api/admin/users` for coordinator and staff accounts |
 
-Demo accounts from `npm run seed`: staff `staff@demo.city`, admin `admin@demo.city` (password
-`demo12345`); citizens `+905550000001` … `+905550000006` (code from `devCode`).
+Demo accounts from `npm run seed` (password `demo12345`): admin `admin@demo.city` (skipped when
+the database already has an admin), coordinator `koordinator@demo.city`, staff `staff@demo.city`; citizens `+905550000001` … `+905550000006` (code from `devCode`).
 `DISABLE_STAFF_AUTH=true` lets the dashboard change statuses before its login screen exists.
 
 ## Status history and push notifications
