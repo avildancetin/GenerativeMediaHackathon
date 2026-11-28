@@ -62,19 +62,20 @@ const INSERT_REPORT = `
   insert into reports (id, issue_id, reporter_id, verdict, category, created_at, data)
   values ($1, $2, $3, $4, $5, $6, $7::jsonb)`;
 
-type UserRow = { id: string; email: string | null; phone: string | null; display_name: string; role: StoredUser['role']; password_hash: string | null; created_at: string };
+type UserRow = { id: string; email: string | null; phone: string | null; display_name: string; role: StoredUser['role']; directorate: StoredUser['directorate'] | null; password_hash: string | null; created_at: string };
 const toUser = (r: UserRow): StoredUser => ({
   id: r.id,
   email: r.email ?? '',
   ...(r.phone ? { phone: r.phone } : {}),
   displayName: r.display_name,
   role: r.role,
+  ...(r.directorate ? { directorate: r.directorate } : {}),
   passwordHash: r.password_hash,
   createdAt: r.created_at,
 });
 // Empty email / missing phone are stored as NULL so the unique indexes allow many citizens / staff.
-const userRow = (u: StoredUser) => [u.id, u.email || null, u.phone ?? null, u.displayName, u.role, u.passwordHash, u.createdAt];
-const INSERT_USER = `insert into users (id, email, phone, display_name, role, password_hash, created_at) values ($1, $2, $3, $4, $5, $6, $7)`;
+const userRow = (u: StoredUser) => [u.id, u.email || null, u.phone ?? null, u.displayName, u.role, u.passwordHash, u.createdAt, u.directorate ?? null];
+const INSERT_USER = `insert into users (id, email, phone, display_name, role, password_hash, created_at, directorate) values ($1, $2, $3, $4, $5, $6, $7, $8)`;
 
 export function createPgStore(opts: PgOptions): Store {
   const pool = new pg.Pool({
@@ -236,8 +237,8 @@ export function createPgStore(opts: PgOptions): Store {
       await q(INSERT_USER, userRow(user));
     },
     async updateUser(u) {
-      await q('update users set email = $2, phone = $3, display_name = $4, role = $5, password_hash = $6 where id = $1', [
-        u.id, u.email || null, u.phone ?? null, u.displayName, u.role, u.passwordHash,
+      await q('update users set email = $2, phone = $3, display_name = $4, role = $5, password_hash = $6, directorate = $7 where id = $1', [
+        u.id, u.email || null, u.phone ?? null, u.displayName, u.role, u.passwordHash, u.directorate ?? null,
       ]);
     },
 
@@ -257,6 +258,12 @@ export function createPgStore(opts: PgOptions): Store {
     },
     async deleteSession(tokenHash) {
       await q('delete from sessions where token_hash = $1', [tokenHash]);
+    },
+    async deleteUser(id) {
+      await tx(async (c) => {
+        await c.query('delete from push_tokens where reporter_id = $1', [id]);
+        await c.query('delete from users where id = $1', [id]); // sessions: on delete cascade
+      });
     },
     async deleteSessionsForUser(userId) {
       await q('delete from sessions where user_id = $1', [userId]);

@@ -152,6 +152,12 @@ export function createJsonStore(dataDir: string): Store {
       db.sessions = db.sessions.filter((s) => s.userId !== userId);
       persist();
     },
+    async deleteUser(id) {
+      db.users = db.users.filter((u) => u.id !== id);
+      db.sessions = db.sessions.filter((s) => s.userId !== id);
+      db.pushTokens = db.pushTokens.filter((t) => t.reporterId !== id);
+      persist();
+    },
 
     async pushTokensFor(reporterIds) {
       return db.pushTokens

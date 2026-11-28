@@ -1,7 +1,7 @@
 // Every human-readable string the backend returns, in Turkish (tr-TR), in one place.
 // Ids and enum values (pothole, open, not_infrastructure…) stay English: they are API keys.
 // Mirrors the label tables in shared/src/index.ts.
-import type { CategoryId, IssueStatus, RejectReason, Severity } from './types.ts';
+import type { CategoryId, DirectorateId, IssueStatus, RejectReason, Severity } from './types.ts';
 
 export const CATEGORY_TR: Record<CategoryId, string> = {
   pothole: 'Çukur',
@@ -13,6 +13,15 @@ export const CATEGORY_TR: Record<CategoryId, string> = {
   garbage: 'Çöp ve kaçak döküm',
   other: 'Diğer sorun',
   public_property: 'Hasarlı kent mobilyası',
+};
+
+export const DIRECTORATE_TR: Record<DirectorateId, string> = {
+  fen_isleri: 'Fen İşleri Müdürlüğü',
+  iski: 'İSKİ',
+  destek_hizmetleri: 'Destek Hizmetleri Müdürlüğü',
+  trafik: 'Trafik Müdürlüğü',
+  park_bahceler: 'Park ve Bahçeler Müdürlüğü',
+  temizlik_isleri: 'Temizlik İşleri Müdürlüğü',
 };
 
 export const ROLE_TR = { citizen: 'Vatandaş', staff: 'Personel', coordinator: 'Koordinatör', admin: 'Yönetici' } as const;
@@ -151,6 +160,16 @@ export const ERR = {
   codeTooManyTries: 'Çok fazla hatalı deneme. Yeni kod isteyin.',
   staffUseEmail: 'Belediye personeli panele e-posta ve şifreyle giriş yapar.',
   noPasswordForPhoneAccount: 'Bu hesap telefonla giriş yapar; şifresi yoktur.',
+  badDirectorate: (allowed: readonly string[]) => `"directorate" şunlardan biri olmalı: ${allowed.join(', ')}.`,
+  staffNeedsDirectorate: 'Personel hesabı için bir birim (müdürlük) seçilmeli.',
+  cannotAssignClosed: 'Kapanmış (çözülmüş veya geçersiz) bir sorun bir birime gönderilemez.',
+  notYourDirectorate: 'Bu sorun sizin biriminize atanmamış.',
+  staffCannotDismiss: 'Personel bir sorunu geçersiz sayamaz; bunu koordinatör yapar.',
+  notAssigned: 'Bu sorun henüz bir birime atanmamış.',
+  cannotEditSelf: 'Kendi hesabınızın rolünü değiştiremez veya hesabınızı silemezsiniz.',
+  cannotEditAdmin: 'Yönetici hesabı bu şekilde değiştirilemez.',
+  citizenNoPassword: 'Vatandaşlar telefonla giriş yapar; şifreleri yoktur.',
+  citizenRoleChange: 'Vatandaş hesabının rolü değiştirilemez.',
   singleAdmin: 'Sistemde tek bir yönetici olabilir; yeni yönetici eklenemez.',
   notYourAccount: 'Bu hesabı yönetme yetkiniz yok.',
   roleNotYours: (allowed: readonly string[]) =>

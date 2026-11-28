@@ -39,6 +39,7 @@ export const publicUser = (u: StoredUser): User => ({
   ...(u.phone ? { phone: u.phone } : {}),
   displayName: u.displayName,
   role: u.role,
+  ...(u.directorate ? { directorate: u.directorate } : {}),
   createdAt: u.createdAt,
 });
 

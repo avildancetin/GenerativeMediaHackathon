@@ -101,3 +101,6 @@ update issues
 -- Roles: 'coordinator' ("Koordinatör") added. Recreate the check so older databases accept it.
 alter table users drop constraint if exists users_role_check;
 alter table users add constraint users_role_check check (role in ('citizen', 'staff', 'coordinator', 'admin'));
+
+-- Directorates (müdürlükler): a staff account belongs to one. Issues keep theirs in `data`.
+alter table users add column if not exists directorate text;

@@ -2,7 +2,7 @@
 // JSON file for zero-setup local development (repo rule: the backend runs with no setup).
 import { config } from '../config.ts';
 import { CATEGORY_TR } from '../tr.ts';
-import { CATEGORY_IDS, type CategoryId, type Issue, type IssueStatus, type PipelineStage, type PushRegistration, type Report, type ReportVerdict, type User } from '../types.ts';
+import { CATEGORY_IDS, SUGGESTED_DIRECTORATE, type CategoryId, type Issue, type IssueStatus, type PipelineStage, type PushRegistration, type Report, type ReportVerdict, type User } from '../types.ts';
 
 /** Never leaves the backend: routes return publicUser() instead. */
 export interface StoredUser extends User {
@@ -73,6 +73,8 @@ export interface Store {
   addSession(session: Session): Promise<void>;
   deleteSession(tokenHash: string): Promise<void>;
   deleteSessionsForUser(userId: string): Promise<void>;
+  /** Deletes the account, its sessions and its push tokens. Reports and history keep their copies. */
+  deleteUser(id: string): Promise<void>;
 
   // push tokens (one row per token; a token belongs to whoever registered it last)
   pushTokensFor(reporterIds: string[]): Promise<PushRegistration[]>;
@@ -119,10 +121,16 @@ export function upgradeIssue(issue: Issue): Issue {
   const renamed = { ...issue, category, title };
   const i = category === issue.category && renamed.title === issue.title ? issue : renamed;
   const urls = { coverPhotoUrl: rehost(i.coverPhotoUrl)!, ...(i.fixPreviewUrl ? { fixPreviewUrl: rehost(i.fixPreviewUrl) } : {}) };
-  if (Array.isArray(i.statusHistory)) return { ...i, ...urls };
+  // Issues saved before directorates existed wait unassigned in the Koordinatör's inbox.
+  const routing = {
+    suggestedDirectorate: SUGGESTED_DIRECTORATE[i.category],
+    directorate: i.directorate ?? null,
+    assignmentHistory: Array.isArray(i.assignmentHistory) ? i.assignmentHistory : [],
+  };
+  if (Array.isArray(i.statusHistory)) return { ...i, ...urls, ...routing };
   const history: Issue['statusHistory'] = [{ from: null, to: 'open', at: i.createdAt, by: null }];
   if (i.status !== 'open') history.push({ from: 'open', to: i.status, at: i.resolvedAt ?? i.updatedAt, by: null });
-  return { ...i, ...urls, statusHistory: history };
+  return { ...i, ...urls, ...routing, statusHistory: history };
 }
 
 /** In-process mutex (a promise chain). */

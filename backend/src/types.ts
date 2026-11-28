@@ -27,6 +27,23 @@ export const CATEGORY_WEIGHTS: Record<CategoryId, number> = {
   public_property: 0.6,
 };
 
+/** Municipal units (müdürlükler) that fix issues. Staff belong to exactly one. */
+export const DIRECTORATE_IDS = ['fen_isleri', 'iski', 'destek_hizmetleri', 'trafik', 'park_bahceler', 'temizlik_isleri'] as const;
+export type DirectorateId = (typeof DIRECTORATE_IDS)[number];
+
+/** Which unit the Koordinatör is offered first for each category; null = no suggestion, they pick. */
+export const SUGGESTED_DIRECTORATE: Record<CategoryId, DirectorateId | null> = {
+  pothole: 'fen_isleri',
+  sidewalk: 'fen_isleri',
+  drainage: 'iski',
+  streetlight: 'destek_hizmetleri',
+  road_sign: 'trafik',
+  fallen_tree: 'park_bahceler',
+  garbage: 'temizlik_isleri',
+  public_property: 'park_bahceler',
+  other: null,
+};
+
 export type Severity = 1 | 2 | 3 | 4 | 5;
 
 export const ISSUE_STATUSES = ['open', 'in_progress', 'resolved', 'dismissed'] as const;
@@ -107,10 +124,43 @@ export interface Issue {
   fixPreviewUrl?: string;
   /** Oldest first. First entry: the AI pipeline opened it (by: null). Then staff status changes. */
   statusHistory: StatusChange[];
+  /** Unit offered to the Koordinatör for this category (null for "other"). */
+  suggestedDirectorate: DirectorateId | null;
+  /** Unit the issue is assigned to; null = waiting in the Koordinatör's inbox. */
+  directorate: DirectorateId | null;
+  /** Oldest first: every assignment by a Koordinatör and every "Birime ait değil" return. */
+  assignmentHistory: AssignmentChange[];
   reportIds: string[];
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
+}
+
+export interface AssignmentChange {
+  /** assigned: Koordinatör/admin sent it to a unit. returned: that unit's staff sent it back. */
+  kind: 'assigned' | 'returned';
+  from: DirectorateId | null;
+  to: DirectorateId | null;
+  at: string;
+  by: { id: string; displayName: string };
+  /** Optional reason given when returning. */
+  note?: string;
+}
+
+export interface Directorate {
+  id: DirectorateId;
+  name: string; // Turkish, e.g. "Fen İşleri Müdürlüğü"
+  /** Categories this unit is suggested for. */
+  categories: CategoryId[];
+}
+
+/** POST /api/issues/assign-suggested */
+export interface AssignSuggestedResponse {
+  /** How many issues were sent to their suggested unit. */
+  assigned: number;
+  /** Unassigned open issues left in the inbox because their category has no suggestion. */
+  skipped: number;
+  issues: Issue[];
 }
 
 export interface StatusChange {
@@ -174,6 +224,8 @@ export interface User {
   phone?: string;
   displayName: string;
   role: UserRole;
+  /** Staff only: the unit they work in. They see and work on the issues assigned to it. */
+  directorate?: DirectorateId;
   createdAt: string;
 }
 
@@ -232,7 +284,7 @@ export interface Analytics {
 
 // ---- Realtime (GET /api/events, Server-Sent Events). Additive, see contract "Realtime events".
 
-export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview';
+export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview' | 'assigned';
 
 export type ServerEvent =
   /** First event on every connection. */

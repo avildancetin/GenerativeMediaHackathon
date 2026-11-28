@@ -12,6 +12,7 @@ import { analytics } from './routes/analytics.ts';
 import { auth } from './routes/auth.ts';
 import { events } from './routes/events.ts';
 import { push } from './routes/push.ts';
+import { directorates } from './routes/directorates.ts';
 import { issues } from './routes/issues.ts';
 import { reporters } from './routes/reporters.ts';
 import { reports } from './routes/reports.ts';
@@ -35,6 +36,7 @@ app.route('/api/events', events);
 app.route('/api/auth', auth);
 app.route('/api/admin', admin);
 app.route('/api/push', push);
+app.route('/api/directorates', directorates);
 app.route('/api', analytics); // /api/analytics, /api/export/issues.csv (staff)
 
 // Mock-mode photos and seed placeholders. In fal mode photos live on fal storage instead.
