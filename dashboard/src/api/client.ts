@@ -2,12 +2,14 @@ import type { AuthResponse, CreateUserRequest, Health, Issue, IssueDetail, Issue
 import type { Audience, DepartmentAction, DepartmentId, DismissReason, Notification } from '../types/proposed';
 
 // Data source selection (env vars, see .env.example):
-//   VITE_DATA_SOURCE = auto (default) | api | fixtures
+//   VITE_DATA_SOURCE = api (default) | auto | fixtures
 //   VITE_API_URL     = backend base URL (default http://localhost:8787)
-// "auto" uses the backend when GET /api/health answers, otherwise falls back to fixtures.
+// "api": the real backend only; while it is down the console says so and keeps retrying, it never
+// shows test data. "fixtures": built-in test data only (offline demo). "auto": backend if
+// GET /api/health answers, otherwise fixtures.
 
 export const API_URL: string = import.meta.env.VITE_API_URL || 'http://localhost:8787';
-const SOURCE = (import.meta.env.VITE_DATA_SOURCE || 'auto') as 'auto' | 'api' | 'fixtures';
+const SOURCE = (import.meta.env.VITE_DATA_SOURCE || 'api') as 'auto' | 'api' | 'fixtures';
 
 export type DataMode = 'api' | 'fixtures';
 export interface Connection {

@@ -22,7 +22,7 @@ The panel talks only to the backend (`docs/API_CONTRACT.md`), never to fal. Conf
 
 | Variable | Default | Meaning |
 | -------- | ------- | ------- |
-| `VITE_DATA_SOURCE` | `auto` | `auto`: use the backend if `GET /api/health` answers, else built-in fixtures. `api`: backend only. `fixtures`: never call the backend. |
+| `VITE_DATA_SOURCE` | `api` | `api`: the real backend only; while it is down the console says so and retries, it never shows test data. `fixtures`: built-in test data only (offline demo). `auto`: backend if `GET /api/health` answers, else fixtures. |
 | `VITE_API_URL` | `http://localhost:8787` | Backend base URL |
 | `VITE_POLL_MS` | `4000` | How often the list and stats refresh without the live stream (fixtures, or while `/api/events` is down). With the stream connected the panel refetches on every event and polls only every 30 s as a safety net. |
 | `VITE_FIXTURE_SIMULATION` | `false` | `true`: in fixture mode, add a simulated report every ~15 s (offline demo of live updates). Off by default so test reports are never mistaken for real ones |

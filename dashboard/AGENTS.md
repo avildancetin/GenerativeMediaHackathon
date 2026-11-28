@@ -43,9 +43,11 @@ Run: `npm install && npm run dev` (port 5173). Details and env vars: `dashboard/
 
 ## Working without the backend
 
-`VITE_DATA_SOURCE=auto` (default) uses the backend when `GET /api/health` answers and otherwise falls
-back to the in-memory fixtures in `src/fixtures/` (built around the verbatim contract example; a simulated
-new report every ~15 s only with `VITE_FIXTURE_SIMULATION=true`). Force one side with `VITE_DATA_SOURCE=api` or `fixtures`.
+`VITE_DATA_SOURCE=api` (default) uses only the real backend: while it is down the console shows an
+error and retries, it never falls back to test data (team decision: no fake data next to real
+reports). Without a backend, run with `VITE_DATA_SOURCE=fixtures` for the in-memory fixtures in
+`src/fixtures/` (built around the verbatim contract example; a simulated new report every ~15 s
+only with `VITE_FIXTURE_SIMULATION=true`), or `auto` to use the backend when `GET /api/health` answers.
 
 ## Done when
 

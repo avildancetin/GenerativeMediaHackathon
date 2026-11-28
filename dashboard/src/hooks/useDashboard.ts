@@ -26,8 +26,29 @@ export function useDashboard(audience: Audience) {
   const [actionError, setActionError] = useState<string | null>(null);
   const known = useRef<Map<string, number> | null>(null); // id -> reportCount
 
+  // Backend down at start (VITE_DATA_SOURCE=api, the default): say so and retry every few seconds
+  // until it answers, instead of showing test data.
   useEffect(() => {
-    connect().then(setClient).catch((e: Error) => setError(`Sunucuya bağlanılamadı: ${e.message}`));
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const attempt = () => {
+      connect()
+        .then((c) => {
+          if (cancelled) return;
+          setError(null);
+          setClient(c);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setError('Sunucuya bağlanılamadı. Yeniden deneniyor…');
+          timer = setTimeout(attempt, 3000);
+        });
+    };
+    attempt();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   // Fell back to fixtures (backend down or slow at start)? Keep checking, and switch to the backend
