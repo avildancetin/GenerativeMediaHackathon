@@ -84,7 +84,8 @@ export interface Issue {
   status: IssueStatus;
   location: GeoPoint;
   severity: Severity;
-  reportCount: number;
+  reportCount: number; // photo reports + "Ben de gördüm" confirmations
+  confirmCount?: number; // of which confirmations (0 when absent)
   priorityScore: number;
   priorityBreakdown: PriorityBreakdown;
   title: string;
@@ -126,7 +127,7 @@ export interface AuthResponse {
 
 // ---- Realtime (GET /api/events, Server-Sent Events). Contract: "Realtime events".
 
-export type IssueChange = 'created' | 'merged' | 'status' | 'fix_preview';
+export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview';
 
 export type ServerEvent =
   | { type: 'hello'; pipelineMode: 'fal' | 'mock'; serverTime: string }

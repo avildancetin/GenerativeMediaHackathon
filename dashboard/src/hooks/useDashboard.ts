@@ -81,7 +81,7 @@ export function useDashboard() {
         return next;
       });
       known.current?.set(issue.id, issue.reportCount);
-      if (change === 'created' || change === 'merged') markFresh(issue.id);
+      if (change === 'created' || change === 'merged' || change === 'confirmed') markFresh(issue.id);
       setLastUpdated(Date.now()); // also reloads the open detail card
     });
     es.addEventListener('stats.updated', (e) => {
