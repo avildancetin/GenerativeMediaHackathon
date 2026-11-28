@@ -1,6 +1,6 @@
 # backend/ — API + fal vision pipeline
 
-Owner: **Person 1**. Read the root `AGENTS.md` first. Only edit files inside `backend/`
+Owner: **Vildan**. Read the root `AGENTS.md` first. Only edit files inside `backend/`
 (plus `shared/` and `docs/API_CONTRACT.md` through a `contract/*` PR).
 
 ## Responsibilities
@@ -10,7 +10,7 @@ Owner: **Person 1**. Read the root `AGENTS.md` first. Only edit files inside `ba
   (→ optional fix preview).
 - Storage of reports and issues.
 - The only place that holds `FAL_KEY` and talks to fal.
-- A **mock pipeline mode** that runs with no `FAL_KEY`, so Person 2 and Person 3 can develop against
+- A **mock pipeline mode** that runs with no `FAL_KEY`, so Barış and Berkay can develop against
   a real server without spending credits. Ship this first.
 - A seed script that fills the DB with demo issues around the demo city (dashboard needs content).
 
@@ -166,7 +166,7 @@ See `.env.example`. `FAL_KEY` empty ⇒ mock mode. Never log the key, never comm
 
 ## Gotchas
 
-- Phones send 3–12 MB photos. Ask Person 3 to resize on device (~1024 px); still cap upload size here.
+- Phones send 3–12 MB photos. The mobile app resizes on device (~1024 px); still cap upload size here.
 - The mobile app reaches the backend over LAN IP or a tunnel, not `localhost`. Bind to `0.0.0.0`.
   Set `PUBLIC_URL` to that address: `/uploads/…` photo URLs are rewritten to it on every read
   (`rehost()` in `src/db/types.ts`), so a new Wi-Fi IP needs a restart, not a reseed.

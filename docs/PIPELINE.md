@@ -1,6 +1,6 @@
 # Vision pipeline on fal
 
-Owner: Person 1. This file doubles as the script for the "which models and why" part of the demo
+Owner: Vildan. This file doubles as the script for the "which models and why" part of the demo
 video, so keep the **Decisions** table at the bottom current.
 
 ## Stages

@@ -7,9 +7,17 @@ Kurallar kısaca: herkes kendi klasöründe çalışır, ortak nokta yalnızca `
 
 | Kişi | İsim | GitHub | Klasör | Sorumluluk |
 | ---- | ---- | ------ | ------ | ---------- |
-| 1 | _isim_ | _@kullanıcı_ | `backend/`, `shared/` | API, fal vision pipeline, veri, seed, mock mod. Sözleşmenin bekçisi. fal kredileri ve `FAL_KEY` bu kişide. |
-| 2 | _isim_ | _@kullanıcı_ | `dashboard/` | Belediye paneli: öncelik listesi, harita, detay, durum güncelleme, istatistik. Resmi ve sade UI. |
-| 3 | _isim_ | _@kullanıcı_ | `mobile/` | Vatandaş uygulaması (Expo): fotoğraf → anında sonuç, harita, puan/rozet. Eğlenceli UI. |
+| 1 | Vildan | _@kullanıcı_ | `backend/`, `shared/` | API, fal vision pipeline, veri, seed, mock mod. Sözleşmenin bekçisi. fal kredileri ve `FAL_KEY` bu kişide. |
+| 2 | Barış | _@kullanıcı_ | `dashboard/` | Belediye paneli: öncelik listesi, harita, detay, durum güncelleme, istatistik. Resmi ve sade UI. |
+| 3 | Kamil Berkay Çetin | @kbc0 | `mobile/` | Vatandaş uygulaması (Expo): fotoğraf → anında sonuç, harita, puan/rozet. Ciddi, sade UI, sadece açık tema. |
+
+**Ortak ürün kararları**
+
+- Kullanıcıya görünen bütün metinler **Türkçe** (hedef: Türk belediyeleri ve vatandaşlar). Kod,
+  yorumlar, commit mesajları ve README İngilizce kalır.
+- Görsel dil **ciddi ve güven veren** bir kamu hizmeti tonunda. **Dark mode yok**, her iki uygulama
+  da sadece açık temada çalışır.
+- Demo cihazları: hem iPhone hem Android. Mobil uygulama ikisinde de Expo Go ile test edilir.
 
 Ortak dosyalar (`README.md`, kök `AGENTS.md`, `.gitignore`, `.github/`): her değişiklik ayrı küçük PR.
 Final README'yi tek kişi (öneri: Kişi 1) toparlar.

@@ -1,6 +1,6 @@
 # dashboard/ — Municipality web panel
 
-Owner: **Person 2**. Read the root `AGENTS.md` first. Only edit files inside `dashboard/`.
+Owner: **Barış**. Read the root `AGENTS.md` first. Only edit files inside `dashboard/`.
 
 ## Who uses it
 
@@ -29,28 +29,23 @@ landing page.
 - Desktop first (≥ 1280 px). It only needs to not break on a laptop screen.
 - Every AI decision shows its confidence. Staff must be able to override (change status, dismiss).
 
-## Suggested stack (decide in the first hour, then update this section)
+## Stack (decided 2026-11-28)
 
-- Vite + React + TypeScript (create-vite 9 / Vite 8 / React 19 as of 2026-11-28).
-- Tailwind CSS 4 (`@tailwindcss/vite`).
-- Map: Leaflet + `react-leaflet` with OpenStreetMap tiles (no API key needed).
-- Data: plain `fetch` against `VITE_API_URL` (default `http://localhost:8787`).
-- Shared types: import from `../shared` via a path alias (see `shared/AGENTS.md`).
+- Vite 8 + React 19 + TypeScript 7, scaffolded with create-vite (react-ts template).
+- Tailwind CSS 4 via `@tailwindcss/vite`; design tokens in `src/index.css` (`@theme`).
+- Map: Leaflet + `react-leaflet`, OpenStreetMap tiles (no API key).
+- Data: plain `fetch` in `src/api/client.ts` against `VITE_API_URL` (default `http://localhost:8787`).
+- Shared types: `shared/` is still empty, so `src/types/contract.ts` is a copy of the contract
+  (allowed fallback, see `shared/AGENTS.md`). Switch to the `@shared` alias once it exists.
+- Lint: `npm run lint` (oxlint). Build check: `npm run build`.
 
-Scaffold without overwriting this file:
-
-```bash
-npm create vite@latest dashboard-tmp -- --template react-ts
-```
-
-```bash
-cp -rn dashboard-tmp/. dashboard/ && rm -rf dashboard-tmp
-```
+Run: `npm install && npm run dev` (port 5173). Details and env vars: `dashboard/README.md`.
 
 ## Working without the backend
 
-Until the backend's mock mode is up, use JSON fixtures copied from the examples in
-`docs/API_CONTRACT.md` (keep them in `dashboard/src/fixtures/`). Switch to the real API with an env var.
+`VITE_DATA_SOURCE=auto` (default) uses the backend when `GET /api/health` answers and otherwise falls
+back to the in-memory fixtures in `src/fixtures/` (built around the verbatim contract example, with a
+simulated new report every ~15 s). Force one side with `VITE_DATA_SOURCE=api` or `fixtures`.
 
 ## Done when
 

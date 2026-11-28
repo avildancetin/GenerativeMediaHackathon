@@ -1,0 +1,485 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T12:00:00Z",
+  "title": "Design System: CivicLens (citizen app)",
+  "extensions": {
+    "colorMeta": {
+      "action": {
+        "role": "primary",
+        "displayName": "Signal Emerald",
+        "canonical": "oklch(50.8% 0.244 267)",
+        "tonalRamp": [
+          "#020037",
+          "#0A007B",
+          "#1507BD",
+          "#2540E4",
+          "#406AFF",
+          "#7198FF",
+          "#A8C3FF",
+          "#E5EEFF"
+        ]
+      },
+      "action-pressed": {
+        "role": "primary",
+        "displayName": "Signal Emerald Pressed",
+        "canonical": "oklch(44.2% 0.219 267)",
+        "tonalRamp": [
+          "#010132",
+          "#070772",
+          "#131EB0",
+          "#2748D6",
+          "#426DFD",
+          "#7098FF",
+          "#A7C3FF",
+          "#E5EFFF"
+        ]
+      },
+      "on-action": {
+        "role": "primary",
+        "displayName": "White on Emerald",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242424",
+          "#404040",
+          "#5D5D5D",
+          "#7D7D7D",
+          "#9E9E9E",
+          "#C4C4C4",
+          "#EEEEEE"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Asphalt Ink",
+        "canonical": "oklch(19.1% 0.000 90)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242424",
+          "#404040",
+          "#5D5D5D",
+          "#7D7D7D",
+          "#9E9E9E",
+          "#C4C4C4",
+          "#EEEEEE"
+        ]
+      },
+      "ink-pressed": {
+        "role": "primary",
+        "displayName": "Asphalt Ink Pressed",
+        "canonical": "oklch(30.1% 0.000 90)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242424",
+          "#404040",
+          "#5D5D5D",
+          "#7D7D7D",
+          "#9E9E9E",
+          "#C4C4C4",
+          "#EEEEEE"
+        ]
+      },
+      "on-ink": {
+        "role": "primary",
+        "displayName": "White on Ink",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242424",
+          "#404040",
+          "#5D5D5D",
+          "#7D7D7D",
+          "#9E9E9E",
+          "#C4C4C4",
+          "#EEEEEE"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Pale Asphalt Ground",
+        "canonical": "oklch(96.1% 0.004 91)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242423",
+          "#40403E",
+          "#5E5D5B",
+          "#7E7D7A",
+          "#9F9E9B",
+          "#C5C4C2",
+          "#EFEEED"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242424",
+          "#404040",
+          "#5D5D5D",
+          "#7D7D7D",
+          "#9E9E9E",
+          "#C4C4C4",
+          "#EEEEEE"
+        ]
+      },
+      "sunken": {
+        "role": "neutral",
+        "displayName": "Kerb Grey",
+        "canonical": "oklch(93.1% 0.005 95)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#242422",
+          "#40403D",
+          "#5E5E5A",
+          "#7E7D7A",
+          "#9F9E9B",
+          "#C5C4C1",
+          "#EFEEEC"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(89.5% 0.007 89)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#252422",
+          "#41403D",
+          "#5F5D59",
+          "#7F7D79",
+          "#A09E99",
+          "#C5C4C0",
+          "#EFEEEC"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Kerb",
+        "canonical": "oklch(48.9% 0.008 89)",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#252422",
+          "#41403C",
+          "#5F5D59",
+          "#7F7D78",
+          "#A09E99",
+          "#C6C4C0",
+          "#EFEEEB"
+        ]
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Faint Kerb",
+        "canonical": "oklch(53.5% 0.010 92)",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#252421",
+          "#41403C",
+          "#5F5D58",
+          "#7F7D77",
+          "#A09E98",
+          "#C6C4BF",
+          "#EFEEEB"
+        ]
+      },
+      "road": {
+        "role": "neutral",
+        "displayName": "Unpainted Line",
+        "canonical": "oklch(72.6% 0.011 87)",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#252421",
+          "#41403B",
+          "#605D57",
+          "#807D76",
+          "#A19E97",
+          "#C6C4BE",
+          "#F0EEEA"
+        ]
+      },
+      "red": {
+        "role": "status",
+        "displayName": "Hazard Red",
+        "canonical": "oklch(57.5% 0.191 30)",
+        "tonalRamp": [
+          "#1E0100",
+          "#490502",
+          "#790D05",
+          "#AD180B",
+          "#D73F2F",
+          "#FF6551",
+          "#FF9E8B",
+          "#FFD7C9"
+        ]
+      },
+      "amber": {
+        "role": "status",
+        "displayName": "Works Amber",
+        "canonical": "oklch(65.0% 0.145 66)",
+        "tonalRamp": [
+          "#170700",
+          "#3B1A00",
+          "#643000",
+          "#904800",
+          "#B56800",
+          "#DA8A24",
+          "#F5B675",
+          "#FFE6BC"
+        ]
+      },
+      "green": {
+        "role": "status",
+        "displayName": "Resolved Green",
+        "canonical": "oklch(52.9% 0.107 154)",
+        "tonalRamp": [
+          "#020F05",
+          "#092C17",
+          "#154C2C",
+          "#236E42",
+          "#43905F",
+          "#65B280",
+          "#9BD4AC",
+          "#D4FADE"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "One per screen: the screen title (neighbourhood name on Home) or verdict."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Secondary large title: issue name on detail, empty-state title."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section heads, the Home map card count, the issue name in the sheet and ticket."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running copy and the note input."
+      },
+      "body-medium": {
+        "displayName": "Body Medium",
+        "purpose": "Row titles and current lane step."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Pill, tab and text-action labels (15px in small pills and segmented controls)."
+      },
+      "sub": {
+        "displayName": "Sub",
+        "purpose": "Second line of a row."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Status words, step details, timing notes."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Tracking numbers, tabular figures."
+      }
+    },
+    "shadows": [
+      {
+        "name": "float",
+        "value": "0 2px 6px rgba(20,20,20,0.06), 0 12px 32px rgba(20,20,20,0.10)",
+        "purpose": "Only for things floating over the map: count chip, locate control, issue sheet."
+      },
+      {
+        "name": "thumb-lift",
+        "value": "0 1px 3px rgba(20,20,20,0.10)",
+        "purpose": "White thumb of the segmented control."
+      }
+    ],
+    "motion": [
+      {
+        "name": "lane-fill",
+        "value": "4 dashes painted over the stage's fillMs, linear steps",
+        "purpose": "Centre line painting itself during analysis; cuts straight to filled under Reduce Motion."
+      },
+      {
+        "name": "sheet-rise",
+        "value": "280ms, cubic ease-out (translateY)",
+        "purpose": "Issue sheet rising when a pin is tapped."
+      },
+      {
+        "name": "sheet-dismiss",
+        "value": "200ms, cubic ease-in; spring back with no bounce below the 80px threshold",
+        "purpose": "Issue sheet swiped down or map tapped."
+      },
+      {
+        "name": "image-fade",
+        "value": "150ms",
+        "purpose": "Thumbnail photo fade-in (expo-image transition)."
+      },
+      {
+        "name": "press",
+        "value": "instant fill swap; rows and the accessory drop to 0.6 opacity, the Home map card to 0.7",
+        "purpose": "Pressed feedback on pills, rows, the accessory and the map card."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "single column, 20px gutter (no breakpoints; native phone app)"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Action Pill",
+      "kind": "button",
+      "refersTo": "button-action",
+      "description": "The report / send action, and nothing else.",
+      "html": "<button class=\"ds-pill ds-pill-action\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13.5\" r=\"3.5\"/></svg>Gönder</button>",
+      "css": ".ds-pill { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 24px; border: none; border-radius: 999px; font-size: 16px; line-height: 20px; font-weight: 600; cursor: pointer; transition: background-color 120ms ease-out; } .ds-pill:focus-visible { outline: 2px solid #141414; outline-offset: 3px; } .ds-pill-action { background: #0F7B54; color: #FFFFFF; } .ds-pill-action:hover, .ds-pill-action:active { background: #0A6542; }"
+    },
+    {
+      "name": "Ink Pill",
+      "kind": "button",
+      "refersTo": "button-ink",
+      "description": "Every primary action that is not reporting or sending.",
+      "html": "<button class=\"ds-pill ds-pill-ink\">Takip et</button>",
+      "css": ".ds-pill { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 24px; border: none; border-radius: 999px; font-size: 16px; line-height: 20px; font-weight: 600; cursor: pointer; transition: background-color 120ms ease-out; } .ds-pill:focus-visible { outline: 2px solid #141414; outline-offset: 3px; } .ds-pill-ink { background: #141414; color: #FFFFFF; } .ds-pill-ink:hover, .ds-pill-ink:active { background: #2E2E2E; }"
+    },
+    {
+      "name": "Quiet Pill",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Secondary actions.",
+      "html": "<button class=\"ds-pill ds-pill-quiet\">Tamam</button>",
+      "css": ".ds-pill { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 24px; border: none; border-radius: 999px; font-size: 16px; line-height: 20px; font-weight: 600; cursor: pointer; transition: background-color 120ms ease-out; } .ds-pill:focus-visible { outline: 2px solid #141414; outline-offset: 3px; } .ds-pill-quiet { background: #E9E8E4; color: #141414; } .ds-pill-quiet:hover, .ds-pill-quiet:active { background: #DEDCD7; }"
+    },
+    {
+      "name": "Report Accessory",
+      "kind": "custom",
+      "refersTo": "report-accessory-lens",
+      "description": "The report entry in the tab bar bottom accessory: emerald camera lens, title, hint, chevron.",
+      "html": "<button class=\"ds-acc\"><span class=\"ds-acc-lens\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13.5\" r=\"3.5\"/></svg></span><span class=\"ds-acc-text\"><span class=\"t\">Sorun bildir</span><span class=\"h\">Fotoğrafını çek, gerisini biz hallederiz</span></span><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#6F6D67\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 5l7 7-7 7\"/></svg></button>",
+      "css": ".ds-acc { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: flex; align-items: center; gap: 12px; width: 350px; height: 56px; padding: 0 12px; border: none; border-radius: 999px; background: #FFFFFF; color: #141414; text-align: left; cursor: pointer; } .ds-acc:hover, .ds-acc:active { opacity: 0.6; } .ds-acc:focus-visible { outline: 2px solid #141414; outline-offset: 3px; } .ds-acc-lens { width: 36px; height: 36px; flex: none; border-radius: 18px; background: #0F7B54; color: #FFFFFF; display: flex; align-items: center; justify-content: center; } .ds-acc-text { flex: 1; display: flex; flex-direction: column; min-width: 0; } .ds-acc-text .t { font-size: 16px; line-height: 20px; font-weight: 600; } .ds-acc-text .h { font-size: 13px; line-height: 17px; font-weight: 500; letter-spacing: 0.1px; color: #62605B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+    },
+    {
+      "name": "Issue Sheet",
+      "kind": "card",
+      "refersTo": "issue-sheet",
+      "description": "The issue a map pin points at: grabber, thumbnail and name, facts, ink and quiet small pills.",
+      "html": "<div class=\"ds-sheet\"><span class=\"ds-grab\"></span><div class=\"ds-sh-head\"><span class=\"ds-sh-thumb\"></span><span class=\"ds-sh-tx\"><span class=\"ds-sh-tr\"><span class=\"t\">Çukur</span><span class=\"p\">1 / 5</span></span><span class=\"s\">Sağ şeritte derin çukur, araçlar kaçmak için şerit değiştiriyor.</span></span></div><div class=\"ds-sh-facts\"><span class=\"ds-dashes\"><i class=\"on hi\"></i><i class=\"on hi\"></i><i class=\"on hi\"></i><i class=\"on hi\"></i><i></i></span><b class=\"sev\">Ciddi</b><span class=\"m\">200 m · 9 bildirim · 6 gün önce</span></div><div class=\"ds-sh-act\"><button class=\"ds-sp ink\">Detayları gör</button><button class=\"ds-sp quiet\">Yol tarifi</button></div></div>",
+      "css": ".ds-sheet { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; width: 350px; height: 212px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 8px 16px 16px; border-radius: 24px; background: #FFFFFF; color: #141414; box-shadow: 0 2px 6px rgba(20,20,20,0.06), 0 12px 32px rgba(20,20,20,0.10); } .ds-grab { align-self: center; width: 36px; height: 5px; border-radius: 3px; background: #DEDCD7; } .ds-sh-head { display: flex; gap: 12px; } .ds-sh-thumb { width: 72px; height: 72px; flex: none; border-radius: 14px; background: #E9E8E4; } .ds-sh-tx { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; } .ds-sh-tr { display: flex; align-items: baseline; gap: 8px; } .ds-sh-tr .t { flex: 1; font-size: 21px; line-height: 26px; letter-spacing: -0.3px; } .ds-sh-tr .p, .ds-sh-facts .m { font-size: 13px; line-height: 17px; font-weight: 500; color: #62605B; } .ds-sh-tx .s { font-size: 15px; line-height: 20px; color: #62605B; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .ds-sh-facts { display: flex; align-items: center; gap: 8px; } .ds-sh-facts .sev { font-size: 13px; font-weight: 500; color: #D23A2A; } .ds-sh-facts .m { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-dashes { display: flex; gap: 3px; } .ds-dashes i { width: 9px; height: 4px; border-radius: 2px; background: #E9E8E4; } .ds-dashes i.on.hi { background: #D23A2A; } .ds-sh-act { display: flex; gap: 8px; margin-top: auto; } .ds-sp { min-height: 44px; padding: 0 16px; border: none; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; } .ds-sp.ink { flex: 1; background: #141414; color: #FFFFFF; } .ds-sp.ink:hover { background: #2E2E2E; } .ds-sp.quiet { background: #E9E8E4; color: #141414; } .ds-sp.quiet:hover { background: #DEDCD7; } .ds-sp:focus-visible { outline: 2px solid #141414; outline-offset: 3px; }"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "nav",
+      "refersTo": "segmented-track",
+      "description": "Sunken pill track with a lifted white thumb.",
+      "html": "<div class=\"ds-seg\" role=\"tablist\"><button class=\"ds-seg-opt\" role=\"tab\" aria-selected=\"true\">Tümü</button><button class=\"ds-seg-opt\" role=\"tab\" aria-selected=\"false\">Açık</button><button class=\"ds-seg-opt\" role=\"tab\" aria-selected=\"false\">Çözülen</button></div>",
+      "css": ".ds-seg { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: flex; width: 350px; background: #E9E8E4; border-radius: 999px; padding: 4px; } .ds-seg-opt { flex: 1; height: 44px; border: none; border-radius: 999px; background: transparent; color: #62605B; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; } .ds-seg-opt:hover { color: #141414; } .ds-seg-opt[aria-selected=true] { background: #FFFFFF; color: #141414; box-shadow: 0 1px 3px rgba(20,20,20,0.10); } .ds-seg-opt:focus-visible { outline: 2px solid #141414; outline-offset: 1px; }"
+    },
+    {
+      "name": "Issue Row",
+      "kind": "card",
+      "refersTo": "issue-row",
+      "description": "Hairline list row: tile thumbnail, two lines, severity dashes on the right.",
+      "html": "<div class=\"ds-list\"><a class=\"ds-row\" href=\"#\"><span class=\"ds-thumb\"></span><span class=\"ds-row-body\"><span class=\"ds-row-text\"><span class=\"ds-row-title\">Çukur</span><span class=\"ds-row-meta\">200 m · 9 bildirim · 6 gün önce</span></span><span class=\"ds-dashes\"><i class=\"on hi\"></i><i class=\"on hi\"></i><i class=\"on hi\"></i><i class=\"on hi\"></i><i class=\"on hi\"></i></span></span></a><a class=\"ds-row\" href=\"#\"><span class=\"ds-thumb\"></span><span class=\"ds-row-body last\"><span class=\"ds-row-text\"><span class=\"ds-row-title\">Sönük lamba</span><span class=\"ds-row-meta\">340 m · 1 bildirim · dün</span></span><span class=\"ds-dashes\"><i class=\"on\"></i><i class=\"on\"></i><i></i><i></i><i></i></span></span></a></div>",
+      "css": ".ds-list { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; width: 350px; background: #F3F2EF; } .ds-row { display: flex; align-items: center; gap: 16px; min-height: 76px; color: #141414; text-decoration: none; } .ds-row:hover, .ds-row:active { opacity: 0.6; } .ds-row:focus-visible { outline: 2px solid #141414; outline-offset: 2px; } .ds-thumb { width: 52px; height: 52px; flex: none; border-radius: 14px; background: #E9E8E4; } .ds-row-body { flex: 1; align-self: stretch; display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 0.5px solid #DEDCD7; } .ds-row-body.last { border-bottom: none; } .ds-row-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; } .ds-row-title { font-size: 17px; line-height: 23px; font-weight: 500; } .ds-row-meta { font-size: 15px; line-height: 20px; color: #62605B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-dashes { display: flex; gap: 3px; } .ds-dashes i { width: 9px; height: 4px; border-radius: 2px; background: #E9E8E4; } .ds-dashes i.on { background: #141414; } .ds-dashes i.on.hi { background: #D23A2A; }"
+    },
+    {
+      "name": "Lane Steps",
+      "kind": "custom",
+      "refersTo": "lane-steps",
+      "description": "Steps on a road centre line: travelled is solid paint, the road ahead is dashed.",
+      "html": "<div class=\"ds-lane\"><div class=\"ds-step\"><div class=\"ds-rail\"><span class=\"ds-node done\"></span><span class=\"ds-solid\"></span></div><div class=\"ds-step-text\"><span class=\"ds-step-label\">Fotoğraf yükleniyor</span></div></div><div class=\"ds-step\"><div class=\"ds-rail\"><span class=\"ds-node cur\"></span><span class=\"ds-dash-col\"><i class=\"p\"></i><i class=\"p\"></i><i></i><i></i></span></div><div class=\"ds-step-text\"><span class=\"ds-step-label\">Sorun tanımlanıyor</span><span class=\"ds-step-detail\">Yapay zekâ kategoriyi belirliyor</span></div></div><div class=\"ds-step\"><div class=\"ds-rail\"><span class=\"ds-node\"></span></div><div class=\"ds-step-text\"><span class=\"ds-step-label todo\">Öncelik belirleniyor</span></div></div></div>",
+      "css": ".ds-lane { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; width: 350px; color: #141414; } .ds-step { display: flex; gap: 16px; } .ds-rail { width: 12px; display: flex; flex-direction: column; align-items: center; } .ds-node { width: 12px; height: 12px; box-sizing: border-box; margin-top: 5px; border-radius: 3px; border: 2px solid #A9A69F; background: #F3F2EF; } .ds-node.done { background: #141414; border-color: #141414; } .ds-node.cur { border-color: #141414; } .ds-solid { height: 56px; width: 4px; margin: 4px 0; border-radius: 2px; background: #141414; } .ds-dash-col { height: 56px; margin: 4px 0; display: flex; flex-direction: column; justify-content: space-evenly; } .ds-dash-col i { width: 4px; height: 11px; border-radius: 2px; background: #A9A69F; } .ds-dash-col i.p { background: #141414; } .ds-step-text { flex: 1; display: flex; flex-direction: column; gap: 2px; } .ds-step-label { font-size: 17px; line-height: 23px; font-weight: 500; } .ds-step-label.todo { font-weight: 400; color: #62605B; } .ds-step-detail { font-size: 13px; line-height: 17px; font-weight: 500; letter-spacing: 0.1px; color: #62605B; }"
+    },
+    {
+      "name": "Result Ticket",
+      "kind": "card",
+      "refersTo": "ticket",
+      "description": "Verdict receipt: thumbnail and title, perforation, fact rows with severity and the tracking number.",
+      "html": "<div class=\"ds-ticket\"><div class=\"ds-ticket-head\"><span class=\"ds-ticket-thumb\"></span><span class=\"ds-ticket-title\"><span class=\"t\">Çukur</span><span class=\"s\">Sağ şeritte derin çukur.</span></span></div><div class=\"ds-perf\"></div><div class=\"ds-fact div\"><span class=\"k\">Şiddet</span><span class=\"v\"><span class=\"ds-dashes\"><i class=\"on hi\"></i><i class=\"on hi\"></i><i class=\"on hi\"></i><i class=\"on hi\"></i><i class=\"on hi\"></i></span>Tehlikeli</span></div><div class=\"ds-fact\"><span class=\"k\">Takip no</span><span class=\"v fig\">BLD-FBED-A760</span></div></div>",
+      "css": ".ds-ticket { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; width: 350px; box-sizing: border-box; background: #FFFFFF; border-radius: 24px; padding: 8px 20px 4px; color: #141414; } .ds-ticket-head { display: flex; align-items: center; gap: 16px; padding: 12px 0; } .ds-ticket-thumb { width: 64px; height: 64px; border-radius: 14px; background: #E9E8E4; flex: none; } .ds-ticket-title { display: flex; flex-direction: column; gap: 2px; } .ds-ticket-title .t { font-size: 21px; line-height: 26px; letter-spacing: -0.3px; } .ds-ticket-title .s { font-size: 15px; line-height: 20px; color: #62605B; } .ds-perf { height: 2px; margin: 8px 0; background: repeating-linear-gradient(90deg, #DEDCD7 0 6px, transparent 6px 12px); } .ds-fact { display: flex; justify-content: space-between; align-items: center; min-height: 52px; } .ds-fact.div { border-bottom: 0.5px solid #DEDCD7; } .ds-fact .k { font-size: 15px; color: #62605B; } .ds-fact .v { display: flex; align-items: center; gap: 8px; font-size: 17px; } .ds-fact .v.fig { font-size: 15px; font-weight: 600; letter-spacing: 0.6px; font-variant-numeric: tabular-nums; } .ds-dashes { display: flex; gap: 3px; } .ds-dashes i { width: 9px; height: 4px; border-radius: 2px; background: #E9E8E4; } .ds-dashes i.on.hi { background: #D23A2A; }"
+    },
+    {
+      "name": "Note Input",
+      "kind": "input",
+      "refersTo": "input-note",
+      "description": "Paper-white text box on the ground, no border at rest.",
+      "html": "<textarea class=\"ds-note\" placeholder=\"Örn. otobüs durağının hemen önünde\"></textarea>",
+      "css": ".ds-note { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; width: 350px; min-height: 96px; box-sizing: border-box; padding: 16px; border: none; border-radius: 14px; background: #FFFFFF; color: #141414; font-size: 17px; line-height: 23px; resize: none; } .ds-note::placeholder { color: #6F6D67; } .ds-note:focus-visible { outline: 2px solid #141414; outline-offset: 0; }"
+    },
+    {
+      "name": "Status Label",
+      "kind": "chip",
+      "refersTo": "status-label",
+      "description": "Status as a dot plus its word.",
+      "html": "<span class=\"ds-status\"><i style=\"background:#141414\"></i><b style=\"color:#62605B\">Açık</b></span> <span class=\"ds-status\"><i style=\"background:#C97A00\"></i><b style=\"color:#C97A00\">Çalışma sürüyor</b></span> <span class=\"ds-status\"><i style=\"background:#2F7D4E\"></i><b style=\"color:#2F7D4E\">Çözüldü</b></span>",
+      "css": ".ds-status { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; gap: 6px; margin-right: 16px; } .ds-status i { width: 7px; height: 7px; border-radius: 4px; } .ds-status b { font-size: 13px; line-height: 17px; font-weight: 500; letter-spacing: 0.1px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Roadworks Sign on a Quiet Street",
+    "overview": "The app is a pale, calm street: an off-white ground, ink type, hairline rows and a lot of air. On that street stands exactly one bright thing, a emerald sign that says \"report it\". It lives in the native tab bar's bottom accessory, so it is one tap away on every tab without occupying any page. Everything a citizen does other than reporting or sending is set in black pills and plain rows, so the emerald never has to compete. The second idea comes from the road itself: lane markings. Severity is five painted dashes, progress and status are a centre line whose travelled stretch is solid paint and whose road ahead is still dashed.\n\nDensity is low and one-handed. Screens are a single column inside a 20px gutter, type is large (17px body, 28px display), every target is at least 44pt (48dp on Android), and lists are rows separated by hairlines, never a grid of cards. Depth is flat: surfaces sit on the ground by tone alone, and a shadow appears only on things that float over the map. The voice is a serious public service that is still pleasant to use: geometric type that never goes bold at large sizes, generous whitespace, no ornament, no game.\n\nThe user rejected a card grid of widgets (\"style only, not widget cards\"), points and badges, and a yellow report block on Home; the direction contract rejects the category default of a grey municipal form wizard with a blue header.",
+    "keyCharacteristics": [
+      "Warm off-white ground with white raised panels and a warm grey sunken tone; no borders on containers.",
+      "One action colour (emerald with white text) for reporting and sending only; black pills for every other primary action.",
+      "Report entry in the native tab bar bottom accessory, never as a block on a page.",
+      "Urbanist throughout: regular display, light title, regular body, semibold labels.",
+      "Road-marking signatures: five severity dashes and the dashed centre line.",
+      "Hairline-separated lists, flat surfaces, shadows only over the map.",
+      "Large pill and soft-rounded shapes (14 / 24 / 28 / pill)."
+    ],
+    "rules": [
+      {
+        "name": "The One Sign Rule",
+        "body": "Emerald means \"report or send\" (and, as a small mark, the citizen's own place on the map) and nothing else. If a emerald fill does not start or submit a report, it is wrong. Every other primary action is an ink pill; secondary actions are quiet pills.",
+        "section": "colors"
+      },
+      {
+        "name": "The Colour Is Never Alone Rule",
+        "body": "Status and severity always carry a non-colour reading: status is a dot plus its word, severity is the count of filled dashes (plus a word where there is room). Red appears only for severity 4 to 5 and rejection.",
+        "section": "colors"
+      },
+      {
+        "name": "The Quiet Title Rule",
+        "body": "Large sizes never go above Regular (400): display is Regular, title is Light, both with negative tracking. Size carries hierarchy, weight does not.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Kicker Rule",
+        "body": "No small label sits above a heading. A qualifier goes inline after the head (\"Not  isteğe bağlı\"), never as an eyebrow.",
+        "section": "typography"
+      },
+      {
+        "name": "The Map-Only Float Rule",
+        "body": "A shadow means \"this floats over the map\". Nothing on the ground casts one; issue markers carry none either (Android snapshots marker views and drops shadows).",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** reserve emerald (#0F7B54, always with white text) for starting or sending a report; use ink pills for every other primary action and quiet pills for secondary ones.",
+      "**Do** keep the report entry in the tab bar bottom accessory, reachable from every tab.",
+      "**Do** separate list items with 0.5px hairlines starting after the thumbnail; drop the hairline on the last row.",
+      "**Do** draw severity as five dashes and status as a dot plus a word, so neither relies on colour.",
+      "**Do** use the centre line (solid travelled, dashed ahead) for any sequence of steps or status history.",
+      "**Do** keep all spacing on the 4pt grid and every screen inside the 20px gutter.",
+      "**Do** set display in Urbanist Regular and title in Urbanist Light with negative tracking, through `AppText` variants only.",
+      "**Do** keep touch targets at least 44pt on iOS and 48dp on Android.",
+      "**Do** pin primary actions in a ground-coloured footer at the bottom of task screens."
+    ],
+    "donts": [
+      "**Don't** build card grids or widget tiles; the content is rows on the ground (the user's reference: \"style only, not widget cards\").",
+      "**Don't** put a report block, banner or second report button on a page; the accessory is the entry.",
+      "**Don't** use emerald for decoration, highlights, links or non-reporting actions.",
+      "**Don't** show points, badges, scores or any other game layer.",
+      "**Don't** put a shadow on anything that does not float over the map, and never on map markers.",
+      "**Don't** put a small label or kicker above a heading.",
+      "**Don't** add borders to containers; separate by tone, and by hairlines between rows.",
+      "**Don't** introduce a dark theme or dark surfaces beyond ink pills and the selected map marker.",
+      "**Don't** use red outside severity 4 to 5 and rejection.",
+      "**Don't** tilt the map or show 3D buildings; the camera stays flat and top-down."
+    ]
+  }
+}

@@ -18,10 +18,10 @@ implementation, and *use of generative media* (right model per step, cost/speed 
 
 | Folder       | What                                                        | Owner                     |
 | ------------ | ----------------------------------------------------------- | ------------------------- |
-| `backend/`   | HTTP API, fal vision pipeline, storage                      | Person 1                  |
-| `dashboard/` | Desktop web panel for the municipality (official, clean UI) | Person 2                  |
-| `mobile/`    | Citizen mobile app (Expo, playful UI)                       | Person 3                  |
-| `shared/`    | Contract types used by all three apps                       | Person 1 is the steward   |
+| `backend/`   | HTTP API, fal vision pipeline, storage                      | Vildan                    |
+| `dashboard/` | Desktop web panel for the municipality (official, clean UI) | Barış                     |
+| `mobile/`    | Citizen mobile app (Expo, serious light-only UI)            | Kamil Berkay Çetin        |
+| `shared/`    | Contract types used by all three apps                       | Vildan is the steward     |
 | `docs/`      | API contract, pipeline design, team workflow                | everyone (see rule 3)     |
 
 Names, GitHub handles and responsibilities: `docs/TEAM.md`.
@@ -59,8 +59,11 @@ Names, GitHub handles and responsibilities: `docs/TEAM.md`.
 
 ## Conventions
 
-- Code, comments, commit messages and `README.md` in English (the jury reads them). Team notes in
-  `docs/TEAM.md` can be Turkish.
+- **All user-facing UI text is Turkish** (target users: Turkish municipalities and residents).
+  Code, comments, commit messages and `README.md` stay in English (the jury reads them). Team notes
+  in `docs/TEAM.md` can be Turkish.
+- **Light theme only, never dark mode**, in both apps. Visual tone: serious, calm, trustworthy public
+  service, not a playful consumer app.
 - Commit messages: `<area>: <what>`, e.g. `backend: add dedupe stage`, `mobile: result card`.
 - Node 22 (`.nvmrc`). Ports: backend `8787`, dashboard `5173`, Expo `8081`.
 - Every fal model id lives in one place in `backend/` config, never scattered through code.
