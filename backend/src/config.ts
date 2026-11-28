@@ -64,8 +64,8 @@ export const config = {
     dedupeMinConfidence: num('DEDUPE_MIN_CONFIDENCE', 0.7),
     /** Valid photos below this category confidence are rejected as low_confidence. */
     minConfidence: num('MIN_CONFIDENCE', 0.5),
-    analyzeTimeoutMs: num('ANALYZE_TIMEOUT_MS', 20000),
-    dedupeTimeoutMs: num('DEDUPE_TIMEOUT_MS', 20000),
+    analyzeTimeoutMs: num('ANALYZE_TIMEOUT_MS', 45000),
+    dedupeTimeoutMs: num('DEDUPE_TIMEOUT_MS', 45000),
     enableFixPreview: bool('ENABLE_FIX_PREVIEW', false),
     /** Simulated latency of the mock pipeline, so the UIs can show their loading states. */
     mockLatencyMs: num('MOCK_LATENCY_MS', 600),
