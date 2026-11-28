@@ -16,6 +16,7 @@ import { issues } from './routes/issues.ts';
 import { reporters } from './routes/reporters.ts';
 import { reports } from './routes/reports.ts';
 import { stats } from './routes/stats.ts';
+import { transcribeRoute } from './routes/transcribe.ts';
 import { store } from './store.ts';
 import type { Health } from './types.ts';
 
@@ -35,6 +36,7 @@ app.route('/api/events', events);
 app.route('/api/auth', auth);
 app.route('/api/admin', admin);
 app.route('/api/push', push);
+app.route('/api/transcribe', transcribeRoute);
 app.route('/api', analytics); // /api/analytics, /api/export/issues.csv (staff)
 
 // Mock-mode photos and seed placeholders. In fal mode photos live on fal storage instead.

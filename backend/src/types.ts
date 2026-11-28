@@ -60,7 +60,7 @@ export interface Analysis {
 }
 
 export interface PipelineStage {
-  stage: 'upload' | 'analyze' | 'dedupe' | 'priority' | 'fix_preview' | (string & {});
+  stage: 'upload' | 'analyze' | 'dedupe' | 'priority' | 'privacy' | 'fix_preview' | (string & {});
   ms: number;
   model?: string;
   costUsd?: number;
@@ -69,11 +69,23 @@ export interface PipelineStage {
 
 export type PipelineMode = 'fal' | 'mock';
 
+/** processing: privacy checks running · public: blurred photo at photoUrl · withheld: kept private. */
+export type PhotoStatus = 'processing' | 'public' | 'withheld';
+
+export interface TranscribeResponse {
+  /** Turkish transcript, trimmed; "" when nothing was said. */
+  text: string;
+  durationSec?: number;
+}
+
 export interface Report {
   id: string;
   createdAt: string;
   reporterId: string;
+  /** The PUBLIC photo (faces and plates blurred); "" until photoStatus is "public". */
   photoUrl: string;
+  /** Absent on older data = "public". See contract "Privacy: photos on the public map". */
+  photoStatus?: PhotoStatus;
   location: GeoPoint;
   note?: string;
   verdict: ReportVerdict;
@@ -103,6 +115,7 @@ export interface Issue {
   priorityBreakdown: PriorityBreakdown;
   title: string;
   description: string;
+  /** "" until the first report's photo is public (see photo_ready). */
   coverPhotoUrl: string;
   fixPreviewUrl?: string;
   /** Oldest first. First entry: the AI pipeline opened it (by: null). Then staff status changes. */
@@ -232,7 +245,7 @@ export interface Analytics {
 
 // ---- Realtime (GET /api/events, Server-Sent Events). Additive, see contract "Realtime events".
 
-export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview';
+export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview' | 'photo_ready';
 
 export type ServerEvent =
   /** First event on every connection. */

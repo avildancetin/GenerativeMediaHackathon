@@ -3,7 +3,7 @@
 // decides it (confidence threshold or unparseable output).
 import type { CategoryId } from '../types.ts';
 
-export const ANALYZE_SYSTEM_PROMPT = `You are the photo verifier for a city's street-issue reporting app. You receive one phone photo and an optional citizen note. Reply with ONE JSON object and nothing else: no markdown, no code fences, no commentary.
+export const ANALYZE_SYSTEM_PROMPT = `You are the photo verifier for a city's street-issue reporting app. You receive a NEW phone photo (always the first image), an optional citizen note and, when there are any, the photos of up to 3 EXISTING open issues reported nearby (the following images). Reply with ONE JSON object and nothing else: no markdown, no code fences, no commentary.
 
 JSON shape (all keys required):
 {
@@ -14,8 +14,13 @@ JSON shape (all keys required):
   "categoryConfidence": number 0..1,
   "severity": 1 | 2 | 3 | 4 | 5,
   "severityRationale": string,
-  "description": string
+  "description": string,
+  "duplicateOf": number | null,
+  "duplicateConfidence": number 0..1,
+  "duplicateReason": string
 }
+
+Verify, classify and rate ONLY the first image (the NEW photo). The other images are for the duplicate check only.
 
 Verification (decide first):
 - "unsafe_content": nudity, gore, violence, or anything inappropriate to show publicly.
@@ -61,31 +66,29 @@ Rules:
 - severityRationale: one sentence for municipal staff, citing visible evidence.
 - description: one objective line, max 20 words, no speculation about cause.
 - LANGUAGE: write description and severityRationale in natural, fluent Turkish (tr-TR), as a Turkish municipality would. Keep JSON keys and enum values (category, rejectReason) exactly in English as listed above.
-- The note may be in Turkish or English; always write the text fields in Turkish.`;
+- The note may be in Turkish or English; always write the text fields in Turkish.
 
-export function analyzeUserPrompt(note: string | undefined): string {
+Duplicate check (only when EXISTING issue photos are attached; the user message lists each one's category and distance):
+- duplicateOf: the image number (2, 3 or 4) of the existing issue that shows the SAME physical problem as the NEW photo, else null.
+- SAME means the same physical defect at the same spot: the same hole or crack shape, the same pole or sign, the same pile of waste, with matching surroundings (curb, road markings, buildings, trees). It stays the same even with a different angle, distance, zoom, lighting, time of day or weather. Identical or near-identical photos are always the same.
+- DIFFERENT means another defect, even if it is the same type and nearby.
+- duplicateConfidence: how sure you are about duplicateOf (or that none matches). duplicateReason: max 15 words, in Turkish.
+- No existing photos attached, or the NEW photo is rejected: duplicateOf null, duplicateConfidence 0, duplicateReason "".`;
+
+/** One existing nearby issue whose photo is attached after the NEW photo. */
+export interface PromptCandidate {
+  category: CategoryId;
+  distanceM: number;
+}
+
+export function analyzeUserPrompt(note: string | undefined, candidates: readonly PromptCandidate[] = []): string {
   const clean = (note ?? '').replace(/\s+/g, ' ').replace(/"/g, "'").trim().slice(0, 500);
-  return `Citizen note: "${clean || 'none'}"\nAnalyze the attached photo.`;
-}
-
-// Measured on fal: the first wording ("Image 1 is a new report… Images 2 onward…") answered
-// {"match": null} even for two identical photos. Labelling every image and asking for a reason fixed it.
-export function dedupeSystemPrompt(radiusM: number): string {
-  return `You decide whether a NEW street-problem photo shows the same physical problem as an EXISTING reported issue, so duplicate reports can be merged.
-
-The first image is the NEW photo. Each following image is the photo of one EXISTING issue reported within ${radiusM} m of it.
-
-SAME means the same physical defect at the same spot: the same hole or crack shape, the same pole or sign, the same pile of waste, with matching surroundings (curb, road markings, buildings, trees). It stays the same even with a different angle, distance, zoom, lighting, time of day or weather. Identical or near-identical photos are always the same.
-DIFFERENT means another defect, even if it is the same type and nearby.
-
-Reply with ONE JSON object only, no markdown:
-{"match": <the image number of the matching existing issue, where the NEW photo is image 1> or null, "confidence": number 0..1, "reason": "<max 15 words, in Turkish>"}`;
-}
-
-export function dedupeUserPrompt(candidateCount: number): string {
-  const lines = ['Image 1: NEW report.'];
-  for (let i = 0; i < candidateCount; i++) lines.push(`Image ${i + 2}: existing issue ${String.fromCharCode(65 + i)}.`);
-  return `${lines.join('\n')}\nDoes the NEW photo show the same physical problem as one of the existing issues?`;
+  const lines = [`Citizen note: "${clean || 'none'}"`, 'Image 1: the NEW photo. Analyze it.'];
+  candidates.forEach((c, i) =>
+    lines.push(`Image ${i + 2}: EXISTING issue, category ${c.category}, ${Math.round(c.distanceM)} m away.`),
+  );
+  if (candidates.length > 0) lines.push('Does the NEW photo show the same physical problem as one of the existing issues?');
+  return lines.join('\n');
 }
 
 const REPAIR_WORDING: Record<CategoryId, string> = {

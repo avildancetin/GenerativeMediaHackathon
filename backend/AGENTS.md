@@ -6,8 +6,10 @@ Owner: **Vildan**. Read the root `AGENTS.md` first. Only edit files inside `back
 ## Responsibilities
 
 - Implement every endpoint in `docs/API_CONTRACT.md`, exactly as written.
-- The vision pipeline described in `docs/PIPELINE.md`: upload → analyze → dedupe → priority
-  (→ optional fix preview).
+- The vision pipeline described in `docs/PIPELINE.md`: shrink + private upload → one analyze call
+  (verify, classify, severity, duplicate check) → priority → respond; then in the background the
+  privacy gate (NSFW + face/plate blur, fail closed) publishes the photo (→ optional fix preview).
+- `POST /api/transcribe`: Turkish voice note → text (ElevenLabs Scribe v2 on fal).
 - Storage of reports and issues.
 - The only place that holds `FAL_KEY` and talks to fal.
 - A **mock pipeline mode** that runs with no `FAL_KEY`, so Barış and Berkay can develop against
@@ -57,7 +59,7 @@ Owner: **Vildan**. Read the root `AGENTS.md` first. Only edit files inside `back
 
 Every human-readable string the API returns is **Turkish** (AI descriptions and rationales,
 issue titles, citizen messages, stage notes, badges, error messages, CSV headers). All of it lives
-in `src/tr.ts`; the analyze/dedupe prompts tell the model to write Turkish. Ids and enum values
+in `src/tr.ts`; the analyze prompt tells the model to write Turkish. Ids and enum values
 (`pothole`, `open`, `not_infrastructure`…) stay English because they are API keys. Code, comments
 and logs stay English (repo rule).
 
@@ -117,8 +119,22 @@ sends an Expo push to every reporter of that issue whose app registered a token 
 
 `GET /api/events` is a Server-Sent Events stream (see "Realtime events" in `docs/API_CONTRACT.md`).
 Anything that changes data must `publish()` from `src/events.ts`: today that is the pipeline
-(`report.created`, `issue.updated` created/merged, `stats.updated`), the fix preview
-(`issue.updated` fix_preview) and `PATCH /api/issues/:id` (`issue.updated` status, `stats.updated`).
+(`report.created`, `issue.updated` created/merged, `stats.updated`), the privacy gate
+(`issue.updated` photo_ready), the fix preview (`issue.updated` fix_preview) and
+`PATCH /api/issues/:id` (`issue.updated` status, `stats.updated`).
+
+## Photo privacy (fail closed)
+
+A report's photo is never public until it passed the privacy gate (`src/pipeline/privacy.ts`):
+
+- At submit the photo is shrunk to `PHOTO_MAX_PX` (1024) JPEG, EXIF stripped, and stored privately
+  (fal storage URL only the models see; mock: `data/private/`, not served). The response has
+  `report.photoStatus: "processing"`, `photoUrl: ""`, and a new issue has `coverPhotoUrl: ""`.
+- Background: NSFW filter and SAM-3 (`face`, `license plate`) in parallel, boxes blurred with sharp,
+  the blurred copy uploaded → `photoStatus: "public"`, `photoUrl`, the issue's cover if it has none,
+  `issue.updated` `photo_ready`, a `privacy` stage. Any error, timeout or NSFW hit → `withheld`.
+- Rejected reports are `withheld` right away. Until a new issue's cover is public, later reports are
+  compared against its private photo (in memory, `pendingPhotos` in `dedupe.ts`).
 
 ## Mock mode cheat sheet (for Person 2 and 3)
 
@@ -127,7 +143,9 @@ No key ⇒ zero cost, same JSON shapes, ~0.6 s simulated latency. Steer it with 
 `unsure` → `low_confidence`. Category keywords (EN/TR): `pothole`/`çukur`, `sidewalk`/`kaldırım`,
 `drain`/`rögar`, `light`/`lamba`, `sign`/`tabela`, `tree`/`ağaç`, `garbage`/`çöp`, `graffiti`.
 Otherwise the category comes from a hash of the photo. A second report of the same category within
-40 m merges into the existing issue.
+40 m merges into the existing issue. Privacy gate: `gizle` / `withhold` → photo withheld,
+`gizlilik hatası` / `privacy error` → the check fails (also withheld); otherwise public after
+~2 × `MOCK_LATENCY_MS`. `POST /api/transcribe` returns a fixed Turkish sentence.
 
 ## Layout
 
@@ -147,13 +165,16 @@ backend/
     analytics.ts      # staff analytics + CSV export
     tr.ts             # ALL user-facing Turkish text (labels, messages, errors, badges)
     push.ts           # Expo push sender (status changes → reporters)
-    routes/           # reports, issues, stats, reporters, events (SSE), auth, admin, analytics, push
+    routes/           # reports, issues, stats, reporters, events (SSE), auth, admin, analytics, push, transcribe
     pipeline/
       index.ts        # orchestrator, records per-stage ms + cost
       fal.ts          # the only file importing @fal-ai/client (timeouts, cost extraction)
       prompts.ts      # system prompts (drafted with fal Agent)
-      analyze.ts      # verify + classify + severity (one structured VLM call)
-      dedupe.ts       # geo prefilter + visual comparison
+      analyze.ts      # verify + classify + severity + duplicate check (one structured VLM call)
+      dedupe.ts       # geo prefilter (candidates for the analyze call) + match decision
+      image.ts        # sharp: shrink/strip EXIF before upload, blur boxes
+      privacy.ts      # background NSFW + SAM-3 face/plate blur, publish or withhold
+      transcribe.ts   # voice note → text (Scribe v2)
       fixPreview.ts   # optional generative "after repair" image
       mock.ts         # no-key mode
   scripts/            # seed.ts, smoke.ts, bench.ts
@@ -166,7 +187,9 @@ See `.env.example`. `FAL_KEY` empty ⇒ mock mode. Never log the key, never comm
 
 ## Gotchas
 
-- Phones send 3–12 MB photos. The mobile app resizes on device (~1024 px); still cap upload size here.
+- Phones send 3–12 MB photos. The mobile app resizes on device (~1024 px); the backend shrinks again
+  with sharp (and strips EXIF) and still caps the upload size. HEIC that sharp cannot read is kept
+  as is; its privacy check then fails and the photo stays withheld.
 - The mobile app reaches the backend over LAN IP or a tunnel, not `localhost`. Bind to `0.0.0.0`.
   Set `PUBLIC_URL` to that address: `/uploads/…` photo URLs are rewritten to it on every read
   (`rehost()` in `src/db/types.ts`), so a new Wi-Fi IP needs a restart, not a reseed.

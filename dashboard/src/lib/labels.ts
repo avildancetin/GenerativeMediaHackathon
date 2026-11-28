@@ -1,57 +1,104 @@
-import type { CategoryId, IssueStatus, RejectReason, Severity } from '../types/contract';
+import type { CategoryId, IssueStatus, PriorityBreakdown, RejectReason, ReportVerdict, Severity } from '../types/contract';
+import type { DismissReason } from '../types/proposed';
+
+// All user-facing strings are Turkish. Contract ids stay English.
 
 export const CATEGORY_LABELS: Record<CategoryId, string> = {
-  pothole: 'Pothole',
-  sidewalk: 'Broken sidewalk',
-  drainage: 'Drainage / flooding',
-  streetlight: 'Streetlight out',
-  road_sign: 'Damaged road sign',
-  fallen_tree: 'Fallen tree',
-  garbage: 'Illegal dumping',
-  graffiti: 'Graffiti',
-  other: 'Other',
+  pothole: 'Çukur',
+  sidewalk: 'Bozuk kaldırım',
+  drainage: 'Drenaj / su birikintisi',
+  streetlight: 'Arızalı sokak lambası',
+  road_sign: 'Hasarlı trafik levhası',
+  fallen_tree: 'Devrilmiş ağaç',
+  garbage: 'Kaçak döküm / çöp',
+  graffiti: 'Grafiti',
+  other: 'Diğer',
 };
 
 export const CATEGORY_CODES: Record<CategoryId, string> = {
-  pothole: 'PH',
-  sidewalk: 'SW',
+  pothole: 'ÇK',
+  sidewalk: 'KL',
   drainage: 'DR',
-  streetlight: 'SL',
-  road_sign: 'RS',
-  fallen_tree: 'FT',
-  garbage: 'GB',
+  streetlight: 'AY',
+  road_sign: 'LV',
+  fallen_tree: 'AĞ',
+  garbage: 'ÇP',
   graffiti: 'GR',
-  other: 'OT',
+  other: 'DĞ',
 };
 
 export const STATUS_LABELS: Record<IssueStatus, string> = {
-  open: 'Open',
-  in_progress: 'In progress',
-  resolved: 'Resolved',
-  dismissed: 'Dismissed',
+  open: 'Açık',
+  in_progress: 'Çalışılıyor',
+  resolved: 'Çözüldü',
+  dismissed: 'Geçersiz',
 };
 
 export const SEVERITY_LABELS: Record<Severity, string> = {
-  1: 'Cosmetic',
-  2: 'Minor',
-  3: 'Moderate',
-  4: 'High',
-  5: 'Dangerous',
+  1: 'Kozmetik',
+  2: 'Düşük',
+  3: 'Orta',
+  4: 'Yüksek',
+  5: 'Tehlikeli',
 };
 
 export const REJECT_REASON_LABELS: Record<RejectReason, string> = {
-  not_infrastructure: 'Not infrastructure',
-  blurry: 'Too blurry',
-  unsafe_content: 'Unsafe content',
-  not_a_real_photo: 'Not a real photo',
-  low_confidence: 'Low confidence',
+  not_infrastructure: 'Altyapı sorunu değil',
+  blurry: 'Bulanık',
+  unsafe_content: 'Uygunsuz içerik',
+  not_a_real_photo: 'Gerçek fotoğraf değil',
+  low_confidence: 'Düşük güven',
+};
+
+export const VERDICT_LABELS: Record<ReportVerdict, string> = {
+  accepted: 'Kabul edildi',
+  merged: 'Birleştirildi',
+  rejected: 'Reddedildi',
+};
+
+export const STAGE_LABELS: Record<string, string> = {
+  upload: 'Yükleme',
+  analyze: 'Analiz',
+  dedupe: 'Kopya kontrolü',
+  priority: 'Önceliklendirme',
+  fix_preview: 'Onarım önizlemesi',
+};
+
+export const PRIORITY_PART_LABELS: Record<keyof PriorityBreakdown, string> = {
+  severity: 'Önem',
+  reports: 'İhbar sayısı',
+  category: 'Kategori',
+  age: 'Bekleme',
 };
 
 /** Severity colours. Always shown together with the number, never colour only. */
 export const SEVERITY_COLORS: Record<Severity, string> = {
-  1: '#4c9a6a',
-  2: '#8aa23a',
-  3: '#d4a017',
-  4: '#dd6a2c',
-  5: '#c8323a',
+  1: '#b4bac3',
+  2: '#8c939e',
+  3: '#e9a426',
+  4: '#f08a24',
+  5: '#e5484d',
+};
+
+/** Dot colour per issue status (status pills, legend). */
+export const STATUS_COLORS: Record<IssueStatus, string> = {
+  open: '#8c939e',
+  in_progress: '#2f5bd3',
+  resolved: '#3e8e5e',
+  dismissed: '#c3c8cf',
+};
+
+/** Tinted background + text colour for a 0–100 priority score badge. */
+export function priorityTone(score: number): { bg: string; fg: string } {
+  if (score >= 75) return { bg: '#fdeced', fg: '#c4343a' };
+  if (score >= 55) return { bg: '#fef0e2', fg: '#b8590b' };
+  if (score >= 35) return { bg: '#fdf5df', fg: '#94680a' };
+  return { bg: '#f1f2f4', fg: '#5b616b' };
+}
+
+export const DISMISS_REASON_LABELS: Record<DismissReason, string> = {
+  private_property: 'Özel mülk',
+  already_fixed: 'Zaten onarılmış',
+  not_municipal: 'Belediye sorumluluğunda değil',
+  invalid_report: 'Geçersiz ihbar',
 };

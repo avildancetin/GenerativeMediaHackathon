@@ -1,27 +1,80 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDashboard, useIssueDetail } from './hooks/useDashboard';
-import { Filters } from './components/Filters';
-import { IssueTable } from './components/IssueTable';
+import { SideRail } from './components/SideRail';
+import { FilterPanel } from './components/Filters';
+import { Worklist } from './components/Worklist';
+import { IssueMap, MapLegend, type MapInsets } from './components/IssueMap';
+import { DRAWER_WIDTH, IssueDrawer } from './components/IssueDrawer';
 import { applyFilters, DEFAULT_FILTERS, sortIssues, type FilterState, type Sort } from './lib/filters';
-import { IssueMap, MapLegend } from './components/IssueMap';
-import { IssueDrawer } from './components/IssueDrawer';
-import { StatsStrip } from './components/StatsStrip';
-import { API_URL } from './api/client';
-import { formatAgo } from './lib/format';
+import { CATEGORY_IDS, type Issue } from './types/contract';
+import { LoginScreen } from './components/LoginScreen';
+import { departmentOf, loadSession, signOut, type Session } from './auth/session';
+import { DEPARTMENT_LABELS, suggestFor } from './lib/departments';
+import type { DepartmentId, ProposedIssueFields } from './types/proposed';
+
+const GAP = 16;
+const LIST_WIDTH = 720;
+const FILTER_WIDTH = 272;
+
+function countActiveFilters(f: FilterState): number {
+  const statusesDefault =
+    f.statuses.size === DEFAULT_FILTERS.statuses.size && [...f.statuses].every((s) => DEFAULT_FILTERS.statuses.has(s));
+  return [f.query.trim() !== '', !statusesDefault, f.categories.size !== CATEGORY_IDS.length, f.minSeverity > 1, f.departments.size !== DEFAULT_FILTERS.departments.size].filter(Boolean).length;
+}
 
 export default function App() {
-  const { api, connection, issues, stats, error, lastUpdated, freshIds, setStatus } = useDashboard();
+  const [session, setSession] = useState<Session | null>(() => loadSession());
+  if (!session) return <LoginScreen onSignedIn={setSession} />;
+  return (
+    <Console
+      session={session}
+      onSignOut={() => {
+        signOut();
+        setSession(null);
+      }}
+    />
+  );
+}
+
+/** The signed-in console. Data loading and polling start only once this mounts. */
+function Console({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
+  const department = departmentOf(session);
+  const admin = department === null;
+  const listWidth = admin ? LIST_WIDTH : 640;
+  const {
+    api, connection, issues, stats, error, lastUpdated, freshIds, notifications,
+    setStatus, setSeverity, dismiss, assign, assignMany, departmentAction, markRead,
+  } = useDashboard(department ?? 'admin');
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [sort, setSort] = useState<Sort>({ key: 'priority', dir: -1 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [listOpen, setListOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const visible = useMemo(() => sortIssues(applyFilters(issues, filters), sort), [issues, filters, sort]);
   const selected = issues.find((i) => i.id === selectedId) ?? null;
   const { detail, error: detailError } = useIssueDetail(api, drawerOpen ? selectedId : null, lastUpdated);
+  // Open, unassigned issues in the current view that have a suggested department.
+  const suggestions = useMemo(() => {
+    if (!admin || !api?.supportsAssignment) return [];
+    return visible.flatMap((i) => {
+      const department = (i as Issue & ProposedIssueFields).assignedTo ? null : i.status === 'open' ? suggestFor(i) : null;
+      return department ? [{ id: i.id, department: department as DepartmentId }] : [];
+    });
+  }, [visible, admin, api]);
   const criticalNotStarted = issues.filter((i) => i.status === 'open' && i.severity >= 4).length;
+  const showDrawer = drawerOpen && !!selected;
+
+  const insets: MapInsets = useMemo(
+    () => ({
+      left: GAP + (filtersOpen ? FILTER_WIDTH + GAP : 0) + (listOpen ? listWidth + GAP : 0),
+      right: showDrawer ? DRAWER_WIDTH + GAP * 2 : 0,
+    }),
+    [filtersOpen, listOpen, showDrawer, listWidth],
+  );
 
   const open = (id: string) => {
     setSelectedId(id);
@@ -37,7 +90,8 @@ export default function App() {
       }
       if (e.key === '/') {
         e.preventDefault();
-        searchRef.current?.focus();
+        setListOpen(true);
+        requestAnimationFrame(() => searchRef.current?.focus());
       } else if (e.key === 'Escape') {
         setDrawerOpen(false);
       } else if (e.key === 'Enter' && selectedId) {
@@ -54,94 +108,75 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [visible, selectedId]);
 
-  const reportTotal = visible.reduce((s, i) => s + i.reportCount, 0);
-
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex h-[52px] shrink-0 items-center justify-between border-b border-line bg-panel px-4">
-        <div className="flex items-center gap-2.5 text-sm">
-          <img src="/favicon.svg" alt="" className="h-[22px] w-[22px]" />
-          <strong>CivicLens</strong>
-          <span className="text-ink-3">/</span>
-          <span className="text-ink-2">Municipal console</span>
+    <div className="flex h-screen overflow-hidden bg-canvas">
+      <SideRail
+        listOpen={listOpen}
+        filtersOpen={filtersOpen}
+        activeFilters={countActiveFilters(filters)}
+        onToggleList={() => setListOpen((o) => !o)}
+        onToggleFilters={() => setFiltersOpen((o) => !o)}
+        stats={stats}
+        connection={connection}
+        error={error}
+        lastUpdated={lastUpdated}
+        session={session}
+        onSignOut={onSignOut}
+        notifications={notifications}
+        onMarkRead={markRead}
+        onOpenIssue={open}
+      />
+
+      <main className="relative min-w-0 flex-1">
+        <IssueMap issues={visible} selectedId={selectedId} hoveredId={hoveredId} insets={insets} onSelect={open} />
+
+        <div className="pointer-events-none absolute inset-y-4 left-4 z-[700] flex gap-4">
+          {filtersOpen && <FilterPanel issues={issues} value={filters} onChange={setFilters} onClose={() => setFiltersOpen(false)} showDepartments={admin} />}
+          {listOpen && (
+            <Worklist
+              issues={issues}
+              visible={visible}
+              filters={filters}
+              onFilters={setFilters}
+              sort={sort}
+              onSort={setSort}
+              selectedId={selectedId}
+              freshIds={freshIds}
+              onSelect={open}
+              onHover={setHoveredId}
+              searchRef={searchRef}
+              criticalNotStarted={criticalNotStarted}
+              error={error}
+              title={admin ? 'İş listesi' : `${DEPARTMENT_LABELS[department]} · iş listesi`}
+              width={listWidth}
+              showDepartment={admin}
+              suggestions={admin && api?.supportsAssignment ? suggestions : null}
+              onApplySuggestions={() => assignMany(suggestions)}
+            />
+          )}
         </div>
-        <ConnectionPill mode={connection?.mode ?? null} pipelineMode={connection?.health?.pipelineMode} error={error} lastUpdated={lastUpdated} />
-      </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[236px_1fr]">
-        <Filters issues={issues} value={filters} onChange={setFilters} searchRef={searchRef} />
+        {/* The legend sits where the issue card opens, so it steps aside while the card is shown. */}
+        {!showDrawer && <MapLegend right={insets.right} />}
 
-        <main className="flex min-h-0 min-w-0 flex-col">
-          <StatsStrip stats={stats} criticalUnassigned={criticalNotStarted} />
-
-          <div className="grid min-h-0 flex-1 grid-cols-[minmax(620px,55%)_1fr]">
-            <section className="flex min-h-0 flex-col border-r border-line bg-panel">
-              <div className="flex items-center justify-between border-b border-line px-3.5 py-2 text-xs text-ink-2">
-                <span>
-                  <b className="text-ink">{visible.length}</b> issues · {reportTotal} citizen reports · ranked by {sort.key}
-                </span>
-                {error && <span className="text-bad">{error}</span>}
-              </div>
-              <div className="min-h-0 flex-1 overflow-auto">
-                <IssueTable
-                  issues={visible}
-                  selectedId={selectedId}
-                  freshIds={freshIds}
-                  sort={sort}
-                  onSort={setSort}
-                  onSelect={open}
-                  onHover={setHoveredId}
-                />
-              </div>
-            </section>
-
-            <section className="relative min-h-0">
-              <IssueMap issues={visible} selectedId={selectedId} hoveredId={hoveredId} drawerOpen={drawerOpen} onSelect={open} />
-              <MapLegend />
-              {drawerOpen && selected && (
-                <IssueDrawer
-                  key={selected.id}
-                  issue={selected}
-                  detail={detail}
-                  error={detailError}
-                  onClose={() => setDrawerOpen(false)}
-                  onSetStatus={setStatus}
-                />
-              )}
-            </section>
-          </div>
-        </main>
-      </div>
+        {showDrawer && api && (
+          <IssueDrawer
+            api={api}
+            key={selected.id}
+            issue={selected}
+            detail={detail}
+            history={detail?.history ?? []}
+            error={detailError}
+            onClose={() => setDrawerOpen(false)}
+            onSetStatus={setStatus}
+            onSetSeverity={setSeverity}
+            onDismiss={dismiss}
+            onAssign={assign}
+            department={department}
+            onDepartmentAction={departmentAction}
+          />
+        )}
+      </main>
     </div>
-  );
-}
-
-function ConnectionPill({ mode, pipelineMode, error, lastUpdated }: {
-  mode: 'api' | 'fixtures' | null;
-  pipelineMode?: 'fal' | 'mock';
-  error: string | null;
-  lastUpdated: number | null;
-}) {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  const dot = error ? 'bg-bad' : mode === 'api' ? 'bg-ok' : 'bg-warn';
-  const label = !mode
-    ? 'Connecting…'
-    : mode === 'api'
-      ? `Live API · ${pipelineMode === 'fal' ? 'fal pipeline' : 'mock pipeline'}`
-      : 'Fixtures · backend offline';
-  return (
-    <span
-      className="inline-flex items-center gap-2 rounded-full border border-line bg-panel-2 px-2.5 py-1 text-xs text-ink-2"
-      title={mode === 'api' ? API_URL : `No backend at ${API_URL}; showing built-in fixture data`}
-    >
-      <span className={`h-2 w-2 rounded-full ${dot}`} />
-      {label}
-      {lastUpdated && <span className="text-ink-3">· updated {formatAgo(new Date(lastUpdated).toISOString())}</span>}
-    </span>
   );
 }
