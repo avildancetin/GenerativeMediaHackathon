@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowUpRight, ChevronDown, Pencil, RotateCcw, X } from 'lucide-react';
-import { PRIORITY_MAX, type Issue, type IssueDetail, type IssueStatus, type Report, type Severity } from '../types/contract';
+import { PRIORITY_MAX, type Issue, type IssueDetail, type IssueStatus, type Report, type Severity, type StatusChange } from '../types/contract';
 import { DISMISS_REASONS, type DismissReason, type ProposedIssueFields } from '../types/proposed';
 import {
   CATEGORY_LABELS,
@@ -10,6 +10,8 @@ import {
   SEVERITY_COLORS,
   SEVERITY_LABELS,
   STAGE_LABELS,
+  STATUS_COLORS,
+  STATUS_LABELS,
   VERDICT_LABELS,
 } from '../lib/labels';
 import { formatAgo, formatDateTime, formatMs, formatUsd } from '../lib/format';
@@ -21,7 +23,7 @@ import type { Api } from '../api/client';
 export const DRAWER_WIDTH = 420;
 
 const STATUS_ACTIONS: { to: IssueStatus; label: string; from: IssueStatus[]; kind: 'primary' | 'secondary' | 'danger' }[] = [
-  { to: 'in_progress', label: 'Çalışmaya başla', from: ['open'], kind: 'primary' },
+  { to: 'in_progress', label: 'İşleme al', from: ['open'], kind: 'primary' },
   { to: 'resolved', label: 'Çözüldü olarak işaretle', from: ['open', 'in_progress'], kind: 'secondary' },
   { to: 'dismissed', label: 'Geçersiz say', from: ['open', 'in_progress'], kind: 'danger' },
   { to: 'open', label: 'Yeniden aç', from: ['resolved', 'dismissed', 'in_progress'], kind: 'secondary' },
@@ -99,7 +101,11 @@ export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onS
               <button
                 key={a.to}
                 type="button"
-                onClick={() => (a.to === 'dismissed' ? setDismissing(true) : onSetStatus(issue.id, a.to))}
+                onClick={() =>
+                  // Dismiss reasons only exist where the data source stores them (fixtures);
+                  // against the real backend "Geçersiz say" is a plain status change.
+                  a.to === 'dismissed' && api.supportsStaffOverrides ? setDismissing(true) : onSetStatus(issue.id, a.to)
+                }
                 className={ACTION_CLASS[a.kind]}
               >
                 {a.label}
@@ -117,6 +123,12 @@ export function IssueDrawer({ api, issue: baseIssue, detail, error, onClose, onS
         )}
 
         {issue.status === 'resolved' && detail && <ResolutionNoticePanel api={api} issue={issue} reports={reports} />}
+
+        {issue.statusHistory?.length > 0 && (
+          <Section title="Durum geçmişi" aside={String(issue.statusHistory.length)}>
+            <StatusTimeline history={issue.statusHistory} />
+          </Section>
+        )}
 
         <Section title="Öncelik dökümü" aside={`${issue.priorityScore} / 100`}>
           {(Object.keys(PRIORITY_MAX) as (keyof typeof PRIORITY_MAX)[]).map((k) => (
@@ -247,6 +259,30 @@ function ReportRow({ report: r, seed }: { report: Report; seed: number }) {
   );
 }
 
+/** Who moved the issue to which status, newest first. The first entry is the AI opening it. */
+function StatusTimeline({ history }: { history: StatusChange[] }) {
+  return (
+    <ol className="m-0 flex list-none flex-col p-0">
+      {[...history].reverse().map((h, k, all) => (
+        <li key={`${h.at}-${k}`} className="relative grid grid-cols-[16px_1fr] gap-3 pb-3 last:pb-0">
+          {k < all.length - 1 && <span className="absolute left-[7px] top-4 h-[calc(100%-12px)] w-px bg-line" aria-hidden />}
+          <span className="mt-1 grid h-4 w-4 place-items-center">
+            <Dot color={STATUS_COLORS[h.to]} size={9} />
+          </span>
+          <div className="min-w-0 text-[12.5px]">
+            <div className="font-medium">
+              {h.from ? <>{STATUS_LABELS[h.from]} → {STATUS_LABELS[h.to]}</> : <>Sorun açıldı</>}
+            </div>
+            <div className="text-[11.5px] text-ink-3 tabular">
+              {formatDateTime(h.at)} · {h.by ? h.by.displayName : 'Sistem (AI analizi)'}
+            </div>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** Shows the severity and lets staff override the AI's value (or go back to it). */
 function SeverityEditor({ severity, aiSeverity, enabled, onChange }: {
   severity: Severity;
@@ -291,15 +327,17 @@ function SeverityEditor({ severity, aiSeverity, enabled, onChange }: {
     <div className="flex flex-col gap-1">
       <span className="flex items-center gap-2">
         <SeverityBadge severity={severity} />
-        <button
-          type="button"
-          disabled={!enabled}
-          onClick={() => setEditing(true)}
-          title={enabled ? 'Önem derecesini değiştir' : 'Backend desteği bekleniyor: bu özellik API sözleşmesinde henüz yok'}
-          className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[12px] font-medium text-ink-2 hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Pencil size={12} /> Değiştir
-        </button>
+        {/* The backend keeps the AI's severity (team decision); editing only exists in fixture mode. */}
+        {enabled && (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            title="Önem derecesini değiştir"
+            className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[12px] font-medium text-ink-2 hover:bg-hover hover:text-ink"
+          >
+            <Pencil size={12} /> Değiştir
+          </button>
+        )}
       </span>
       {aiSeverity != null && (
         <span className="flex items-center gap-1.5 text-[11.5px] text-ink-3">

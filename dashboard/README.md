@@ -29,6 +29,21 @@ The panel talks only to the backend (`docs/API_CONTRACT.md`), never to fal. Conf
 
 The pill in the top-right corner shows which source is active.
 
+## Against the real backend
+
+- **Staff login.** With a live backend the panel opens on a login screen (`POST /api/auth/login`); the
+  bearer token is kept in `localStorage` and sent on every request, so status changes are accepted.
+  Citizen accounts are refused. Log out from the avatar at the bottom of the side rail. After
+  `npm run seed` in `backend/`: `staff@demo.city` / `demo12345`. Fixture mode needs no login.
+- **Live updates.** The panel listens to `GET /api/events` (Server-Sent Events): new reports, merges,
+  status changes and stats arrive within a second. Polling drops to every 30 s as a safety net and
+  goes back to `VITE_POLL_MS` if the stream disconnects.
+- **Status history.** The issue card shows `issue.statusHistory` ("Durum geçmişi"): who moved it to
+  which status and when.
+- **Not used with the real backend (team decision):** staff severity override and dismiss reasons.
+  The backend keeps the AI's severity and stores only the status, so those controls only appear in
+  fixture mode. "Geçersiz say" is a plain status change.
+
 ## Layout
 
 | Path | What |

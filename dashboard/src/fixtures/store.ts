@@ -18,6 +18,9 @@ import { CATEGORY_LABELS } from '../lib/labels';
 import { exampleIssue, exampleReport } from './contractExample';
 import type { DismissReason, ProposedIssueFields, ResolutionNotice } from '../types/proposed';
 
+/** Who changes statuses in fixture mode (the real backend records the logged-in staff member). */
+const FIXTURE_STAFF = { id: 'usr_fixture_staff', displayName: 'Belediye Personeli (test)' };
+
 // Neighbourhood centres around the contract example (Şişli / Beşiktaş, Istanbul).
 const AREAS: [number, number][] = [
   [41.0672, 28.9962], // Mecidiyeköy
@@ -159,6 +162,7 @@ function createIssue(at: number, location?: { lat: number; lng: number }): Issue
     title: CATEGORY_LABELS[category],
     description: '',
     coverPhotoUrl: '',
+    statusHistory: [{ from: null, to: 'open', at: new Date(at).toISOString(), by: null }],
     reportIds: [],
     createdAt: new Date(at).toISOString(),
     updatedAt: new Date(at).toISOString(),
@@ -225,6 +229,10 @@ function seed() {
     const roll = r();
     issue.status = roll < 0.6 ? 'open' : roll < 0.8 ? 'in_progress' : roll < 0.94 ? 'resolved' : 'dismissed';
     if (issue.status === 'resolved') issue.resolvedAt = new Date(createdAt + r() * age).toISOString();
+    if (issue.status !== 'open') {
+      const at = issue.resolvedAt ?? new Date(createdAt + r() * age).toISOString();
+      issue.statusHistory.push({ from: 'open', to: issue.status, at, by: FIXTURE_STAFF });
+    }
   }
   for (let i = 0; i < 24; i++) addRejected(now - r() * 30 * 86_400_000);
 }
@@ -262,6 +270,8 @@ export const fixtureApi = {
   async patchIssue(id: string, status: IssueStatus): Promise<Issue> {
     const issue = issues.get(id);
     if (!issue) throw new Error(`Issue ${id} not found`);
+    if (issue.status === status) return clone(issue); // same as the backend: no-op, no history entry
+    issue.statusHistory.push({ from: issue.status, to: status, at: new Date().toISOString(), by: FIXTURE_STAFF });
     issue.status = status;
     issue.updatedAt = new Date().toISOString();
     if (status === 'resolved') issue.resolvedAt = issue.updatedAt;

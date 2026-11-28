@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDashboard, useIssueDetail } from './hooks/useDashboard';
+import { useStaffSession } from './hooks/useStaffSession';
+import { LoginScreen } from './components/LoginScreen';
 import { SideRail } from './components/SideRail';
 import { FilterPanel } from './components/Filters';
 import { Worklist } from './components/Worklist';
@@ -20,6 +22,7 @@ function countActiveFilters(f: FilterState): number {
 
 export default function App() {
   const { api, connection, issues, stats, error, lastUpdated, freshIds, setStatus, setSeverity, dismiss } = useDashboard();
+  const staff = useStaffSession(connection);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [sort, setSort] = useState<Sort>({ key: 'priority', dir: -1 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -75,9 +78,15 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [visible, selectedId]);
 
+  // Against the real backend the panel is for logged-in staff only (status changes need a token).
+  if (staff.required && !staff.ready) return <div className="h-screen bg-canvas" />;
+  if (staff.required && !staff.user) return <LoginScreen onLogin={staff.setUser} />;
+
   return (
     <div className="flex h-screen overflow-hidden bg-canvas">
       <SideRail
+        user={staff.user}
+        onLogout={staff.logout}
         listOpen={listOpen}
         filtersOpen={filtersOpen}
         activeFilters={countActiveFilters(filters)}

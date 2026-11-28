@@ -3,16 +3,18 @@ import type { DismissReason } from '../types/proposed';
 
 // All user-facing strings are Turkish. Contract ids stay English.
 
+// Same wording as the backend (backend/src/tr.ts, shared CATEGORIES[].tr): issue titles, CSV export
+// and push notifications use these exact names, so the panel must too.
 export const CATEGORY_LABELS: Record<CategoryId, string> = {
   pothole: 'Çukur',
   sidewalk: 'Bozuk kaldırım',
-  drainage: 'Drenaj / su birikintisi',
+  drainage: 'Tıkalı rögar / su birikintisi',
   streetlight: 'Arızalı sokak lambası',
   road_sign: 'Hasarlı trafik levhası',
   fallen_tree: 'Devrilmiş ağaç',
-  garbage: 'Kaçak döküm / çöp',
+  garbage: 'Çöp ve kaçak döküm',
   graffiti: 'Grafiti',
-  other: 'Diğer',
+  other: 'Diğer sorun',
 };
 
 export const CATEGORY_CODES: Record<CategoryId, string> = {
@@ -29,7 +31,7 @@ export const CATEGORY_CODES: Record<CategoryId, string> = {
 
 export const STATUS_LABELS: Record<IssueStatus, string> = {
   open: 'Açık',
-  in_progress: 'Çalışılıyor',
+  in_progress: 'İşlemde',
   resolved: 'Çözüldü',
   dismissed: 'Geçersiz',
 };

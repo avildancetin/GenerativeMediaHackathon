@@ -90,11 +90,48 @@ export interface Issue {
   description: string;
   coverPhotoUrl: string;
   fixPreviewUrl?: string;
+  /** Oldest first: the AI pipeline opened it (by: null), then every staff status change. */
+  statusHistory: StatusChange[];
   reportIds: string[];
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
 }
+
+export interface StatusChange {
+  from: IssueStatus | null; // null for the creation entry
+  to: IssueStatus;
+  at: string;
+  by: { id: string; displayName: string } | null; // null = system (AI pipeline)
+}
+
+// ---- Accounts (staff login). Contract: "Accounts".
+
+export type UserRole = 'citizen' | 'staff' | 'admin';
+
+export interface User {
+  id: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  expiresAt: string;
+  user: User;
+}
+
+// ---- Realtime (GET /api/events, Server-Sent Events). Contract: "Realtime events".
+
+export type IssueChange = 'created' | 'merged' | 'status' | 'fix_preview';
+
+export type ServerEvent =
+  | { type: 'hello'; pipelineMode: 'fal' | 'mock'; serverTime: string }
+  | { type: 'report.created'; report: Report; issue: Issue | null }
+  | { type: 'issue.updated'; change: IssueChange; issue: Issue }
+  | { type: 'stats.updated'; stats: Stats };
 
 export interface Stats {
   issues: Record<IssueStatus, number>;
