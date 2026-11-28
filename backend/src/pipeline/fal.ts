@@ -21,7 +21,7 @@ export class TimeoutError extends Error {
 
 // ---- concurrency: the fal account allows only N model requests at once (measured: 2).
 // Excess requests get 429 "concurrent_requests_limit", so we queue them here instead.
-// Citizen-facing calls (analyze, dedupe) jump ahead of background work (fix preview).
+// Citizen-facing calls (analyze, transcribe) jump ahead of background work (privacy, fix preview).
 type Priority = 'high' | 'low';
 const waiting: Record<Priority, (() => void)[]> = { high: [], low: [] };
 let active = 0;
@@ -150,6 +150,33 @@ function extractCost(model: string, usage: Record<string, unknown> | undefined):
   const outTok = Number(usage.output_tokens ?? usage.completion_tokens);
   if (!price || !Number.isFinite(inTok) || !Number.isFinite(outTok)) return undefined;
   return (inTok * price.input + outTok * price.output) / 1_000_000;
+}
+
+/**
+ * Any other fal endpoint (NSFW filter, SAM-3, Scribe): direct request with a timeout that covers the
+ * call itself, not the wait for a slot. The endpoint id comes from config.models.
+ */
+export async function callFal<T>(args: {
+  endpoint: string;
+  input: Record<string, unknown>;
+  priority: Priority;
+  timeoutMs: number;
+}): Promise<{ data: T; ms: number }> {
+  const started = Date.now();
+  return withFalSlot(args.priority, async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), args.timeoutMs);
+    const run = client().run as (id: string, o: { input: unknown; abortSignal?: AbortSignal }) => Promise<{ data: unknown }>;
+    try {
+      const result = await retry429(() => run(args.endpoint, { input: args.input, abortSignal: controller.signal }), controller.signal);
+      return { data: result.data as T, ms: Date.now() - started };
+    } catch (err) {
+      if (controller.signal.aborted) throw new TimeoutError(args.endpoint, args.timeoutMs);
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  });
 }
 
 /** Image edit (fix preview). Queue-based subscribe: it is slow and off the critical path. */

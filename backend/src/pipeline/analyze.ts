@@ -1,9 +1,15 @@
-// Stage 2: ONE structured VLM call does verify + classify + severity.
+// Stage 2: ONE structured VLM call does verify + classify + severity + duplicate check. The new
+// photo and the photos of up to 3 nearby open issues go into the same request, so a report costs one
+// vision call instead of two and the citizen waits for one round trip.
+//
+// "Structured output": the router has no JSON-schema mode, so the schema is spelled out in the system
+// prompt, temperature is 0, and the reply is validated with zod (retry, then fallback model).
 import { z } from 'zod';
 import { config } from '../config.ts';
 import { CATEGORY_IDS, type Analysis, type Severity } from '../types.ts';
 import { ANALYZE_SYSTEM_PROMPT, analyzeUserPrompt } from './prompts.ts';
 import { callVision, extractJson, TimeoutError } from './fal.ts';
+import { decideMatch, type Candidate, type DedupeDecision } from './dedupe.ts';
 import { ANALYSIS_FAILED_DESCRIPTION, NOTE_TR } from '../tr.ts';
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
@@ -22,7 +28,16 @@ const ModelAnalysis = z.object({
   severity: z.coerce.number().transform((s) => Math.min(5, Math.max(1, Math.round(s))) as Severity),
   severityRationale: z.string().default(''),
   description: z.string().default(''),
+  // Duplicate check; optional so a reply without it still counts (= no match).
+  duplicateOf: z.coerce.number().int().nullable().optional().catch(null),
+  duplicateConfidence: z.coerce.number().transform(clamp01).optional().catch(0),
+  duplicateReason: z.string().optional().catch(undefined),
 });
+
+export interface AnalyzeOutput {
+  analysis: Analysis;
+  dedupe: DedupeDecision;
+}
 
 export interface StageResult<T> {
   value: T;
@@ -80,7 +95,7 @@ export async function analyzeOnce(model: string, photoUrl: string, note?: string
  * Primary model, retry once on unparseable output; on timeout or a second failure, one attempt
  * with the fallback model. If everything fails the report is rejected as low_confidence.
  */
-export async function analyzeWithFal(photoUrl: string, note?: string): Promise<StageResult<Analysis>> {
+export async function analyzeWithFal(photoUrl: string, note: string | undefined, candidates: Candidate[]): Promise<StageResult<AnalyzeOutput>> {
   const attempts = [config.models.analyze, config.models.analyze, config.models.analyzeFallback];
   let cost = 0;
   let lastError = '';
@@ -95,21 +110,24 @@ export async function analyzeWithFal(photoUrl: string, note?: string): Promise<S
       const res = await callVision({
         model,
         systemPrompt: ANALYZE_SYSTEM_PROMPT,
-        prompt: analyzeUserPrompt(note),
-        imageUrls: [photoUrl],
-        maxTokens: 300,
+        prompt: analyzeUserPrompt(note, candidates.map((c) => ({ category: c.issue.category, distanceM: c.distanceM }))),
+        imageUrls: [photoUrl, ...candidates.map((c) => c.photoUrl)],
+        maxTokens: 400,
         timeoutMs: config.pipeline.analyzeTimeoutMs,
       });
       cost += res.costUsd ?? 0;
       const parsed = ModelAnalysis.safeParse(extractJson(res.text));
       if (!parsed.success) throw new Error(`schema: ${parsed.error.issues[0]?.message ?? 'invalid'}`);
       const analysis = finalizeAnalysis(parsed.data);
+      const dedupe = analysis.isValid
+        ? decideMatch(candidates, analysis.category, parsed.data.duplicateOf ?? null, parsed.data.duplicateConfidence ?? 0, parsed.data.duplicateReason)
+        : { match: null, candidates, note: '' };
       return {
-        value: analysis,
+        value: { analysis, dedupe },
         model,
         costUsd: cost,
         note: analysis.isValid
-          ? NOTE_TR.analyzed(analysis.category, analysis.severity)
+          ? `${NOTE_TR.analyzed(analysis.category, analysis.severity)}; ${dedupe.note}`
           : NOTE_TR.rejected(analysis.rejectReason!),
       };
     } catch (err) {
@@ -118,7 +136,7 @@ export async function analyzeWithFal(photoUrl: string, note?: string): Promise<S
     }
   }
   return {
-    value: lowConfidence(ANALYSIS_FAILED_DESCRIPTION),
+    value: { analysis: lowConfidence(ANALYSIS_FAILED_DESCRIPTION), dedupe: { match: null, candidates, note: '' } },
     model: tried.join(' → '),
     costUsd: cost,
     note: NOTE_TR.analyzeFailed(lastError),

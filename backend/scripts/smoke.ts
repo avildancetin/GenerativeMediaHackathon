@@ -110,6 +110,8 @@ check('POST /api/reports → accepted', first.status === 200 && first.body.verdi
 check('  points +10', first.body.pointsEarned === 10);
 check('  stages recorded', first.body.report?.pipeline?.stages?.length >= 3, first.body.report?.pipeline);
 check('  issue reportCount 1', first.body.issue?.reportCount === 1);
+check('  photo private until checked (processing, photoUrl "")', first.body.report?.photoStatus === 'processing' && first.body.report?.photoUrl === '' && first.body.issue?.coverPhotoUrl === '', first.body.report);
+check('  one vision call: analyze stage, no dedupe stage', first.body.report?.pipeline?.stages?.some((s: any) => s.stage === 'analyze') && !first.body.report?.pipeline?.stages?.some((s: any) => s.stage === 'dedupe'));
 
 // ~10 m north of the first one.
 const second = await submit({ lat: '41.06629', lng: '29.0098', note: 'pothole again' }, B.token);
@@ -369,7 +371,8 @@ check('SSE dashboard: hello first', d[0]?.event === 'hello' && d[0]?.data.pipeli
 check('SSE dashboard: report.created for every report (incl. rejected)', kinds(d, 'report.created').length === 6, kinds(d, 'report.created').length);
 const fullAnalysis = kinds(d, 'report.created')[0]?.data.report;
 check('SSE carries full fal analysis + stages', !!fullAnalysis?.analysis?.severityRationale && fullAnalysis?.pipeline?.stages?.length >= 3);
-const changes = kinds(d, 'issue.updated').map((x) => x.data.change);
+// photo_ready arrives in the background, interleaved; checked on its own below.
+const changes = kinds(d, 'issue.updated').map((x) => x.data.change).filter((c: string) => c !== 'photo_ready');
 check('SSE dashboard: issue.updated created/merged/created/status', JSON.stringify(changes) === JSON.stringify(['created', 'merged', 'created', 'confirmed', 'created', 'created', 'status', 'status', 'status', 'status', 'status']), changes);
 check('SSE dashboard: stats.updated after each change', kinds(d, 'stats.updated').length === 11, kinds(d, 'stats.updated').length);
 check('SSE event ids increase', d.filter((x) => x.id).every((x, i, a) => i === 0 || Number(x.id) > Number(a[i - 1]!.id)));
@@ -387,7 +390,62 @@ dashboardFeed.close();
 phoneFeed.close();
 replay.close();
 
-const photo = await app.request(new URL(first.body.report.photoUrl).pathname);
+// ---- privacy gate (background): processing → public (blurred copy) or withheld, never the original
+await new Promise((r) => setTimeout(r, Number(process.env.MOCK_LATENCY_MS) * 2 + 300));
+const firstNow = await get(`/api/reports/${first.body.report.id}`);
+check('privacy: report becomes public with a photo', firstNow.body.photoStatus === 'public' && firstNow.body.photoUrl.startsWith('http'), firstNow.body);
+check('privacy: privacy stage recorded', firstNow.body.pipeline.stages.some((s: any) => s.stage === 'privacy'));
+const issueNow = await get(`/api/issues/${first.body.issue.id}`);
+check('privacy: issue cover set from the first public photo', issueNow.body.issue.coverPhotoUrl === firstNow.body.photoUrl, issueNow.body.issue.coverPhotoUrl);
+check('privacy: photo_ready event sent', kinds(d, 'issue.updated').some((x) => x.data.change === 'photo_ready' && x.data.issue.id === first.body.issue.id));
+const selfieNow = await get(`/api/reports/${selfie.body.report.id}`);
+check('privacy: rejected photo never published', selfieNow.body.photoStatus === 'withheld' && selfieNow.body.photoUrl === '', selfieNow.body);
+check('privacy: originals are not served', (await app.request(`/uploads/../private/${first.body.report.id}.jpg`)).status === 404);
+if (config.mode === 'mock') {
+  const hidden = await submit({ lat: '40.99', lng: '29.10', note: 'çukur gizle' }, C.token);
+  await new Promise((r) => setTimeout(r, Number(process.env.MOCK_LATENCY_MS) * 2 + 300));
+  const hiddenNow = await get(`/api/reports/${hidden.body.report.id}`);
+  const hiddenIssue = await get(`/api/issues/${hidden.body.issue.id}`);
+  check('privacy: flagged photo withheld, issue still listed without a photo', hiddenNow.body.photoStatus === 'withheld' && hiddenNow.body.photoUrl === '' && hiddenIssue.body.issue.coverPhotoUrl === '', hiddenNow.body);
+  const broken = await submit({ lat: '40.98', lng: '29.11', note: 'çukur gizlilik hatası' }, C.token);
+  await new Promise((r) => setTimeout(r, Number(process.env.MOCK_LATENCY_MS) * 2 + 300));
+  check('privacy: a failing check withholds (fail closed)', (await get(`/api/reports/${broken.body.report.id}`)).body.photoStatus === 'withheld');
+}
+
+// Blur really changes the boxed region and nothing else.
+{
+  const sharp = (await import('sharp')).default;
+  const { blurBoxes } = await import('../src/pipeline/image.ts');
+  const w = 200, h = 100;
+  const raw = Buffer.alloc(w * h * 3);
+  for (let i = 0; i < w * h; i++) raw[i * 3] = raw[i * 3 + 1] = raw[i * 3 + 2] = (i % w) % 2 ? 255 : 0; // stripes
+  const img = await sharp(raw, { raw: { width: w, height: h, channels: 3 } }).png().toBuffer();
+  const out = await sharp(await blurBoxes(img, [[0.25, 0.5, 0.3, 0.6]])).raw().toBuffer();
+  const px = (x: number, y: number) => out[(y * w + x) * 3]!;
+  const insideFlat = Math.abs(px(49, 50) - px(50, 50)) < 60;
+  const outsideSharp = Math.abs(px(149, 50) - px(150, 50)) > 120;
+  check('blur: boxed region smoothed, the rest untouched', insideFlat && outsideSharp, { inside: [px(49, 50), px(50, 50)], outside: [px(149, 50), px(150, 50)] });
+}
+
+// ---- voice note
+async function sendAudio(token: string | undefined, file: File | null) {
+  const form = new FormData();
+  if (file) form.set('audio', file);
+  const res = await app.request('/api/transcribe', { method: 'POST', body: form, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) });
+  return { status: res.status, body: (await res.json()) as any };
+}
+const clip = () => new File([new Uint8Array(2048)], 'note.m4a', { type: 'audio/m4a' });
+check('POST /api/transcribe without login → 401', (await sendAudio(undefined, clip())).status === 401);
+check('POST /api/transcribe without audio → 400', (await sendAudio(A.token, null)).status === 400);
+check('POST /api/transcribe with an image → 415', (await sendAudio(A.token, new File([photoBytes], 'x.jpg', { type: 'image/jpeg' }))).status === 415);
+const generic = await sendAudio(A.token, new File([new Uint8Array(2048)], 'note.m4a', { type: '' }));
+check('POST /api/transcribe untyped .m4a (React Native) accepted', generic.status === 200, generic.body);
+if (config.mode === 'mock') {
+  const said = await sendAudio(A.token, clip());
+  check('POST /api/transcribe → Turkish text', said.status === 200 && typeof said.body.text === 'string' && said.body.text.length > 0, said.body);
+}
+
+const photo = await app.request(new URL(firstNow.body.photoUrl).pathname);
 if (config.mode === 'mock') check('mock photo served from /uploads', photo.status === 200);
 check('path traversal blocked', (await app.request('/uploads/..%2F..%2Fpackage.json')).status === 404);
 

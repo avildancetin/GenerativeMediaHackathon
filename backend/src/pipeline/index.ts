@@ -1,4 +1,6 @@
-// Orchestrator: upload → analyze → (rejected? stop) → dedupe → priority → respond → fix preview.
+// Orchestrator: shrink + private upload → nearby candidates (free) → ONE vision call (verify, classify,
+// severity, duplicate check) → (rejected? stop) → merge or create → priority → respond.
+// Afterwards, in the background: privacy gate (NSFW + face/plate blur) → publish photo → fix preview.
 // Every stage records ms, model and costUsd into report.pipeline.stages (judging evidence).
 import { config } from '../config.ts';
 import { publish } from '../events.ts';
@@ -17,10 +19,12 @@ import {
 } from '../types.ts';
 import { acceptedMessageTr, CATEGORY_TR, mergedMessageTr, REJECT_MESSAGE_TR } from '../tr.ts';
 import { analyzeWithFal, type StageResult } from './analyze.ts';
-import { dedupeWithFal, geoCandidates, type DedupeDecision } from './dedupe.ts';
+import { nearbyCandidates, setPendingPhoto } from './dedupe.ts';
 import { uploadToFal } from './fal.ts';
-import { scheduleFixPreview } from './fixPreview.ts';
-import { analyzeMock, dedupeMock, uploadLocal } from './mock.ts';
+import { prepareImage } from './image.ts';
+import { analyzeMock, savePrivateLocal } from './mock.ts';
+import { schedulePrivacy } from './privacy.ts';
+import { NOTE_TR } from '../tr.ts';
 
 export interface ReportInput {
   bytes: Uint8Array;
@@ -64,18 +68,24 @@ export async function submitReport(input: ReportInput): Promise<SubmitReportResp
   const mode = config.mode;
   const id = newId('rep');
   const stages: PipelineStage[] = [];
-  const ext = EXT[input.mime] ?? 'jpg';
 
-  const photoUrl = await timed(stages, 'upload', async () => ({
+  // Shrunk to ~1024 px JPEG without EXIF, then stored PRIVATELY: this URL is only for the models.
+  const photo = await prepareImage(input.bytes, input.mime, EXT[input.mime] ?? 'jpg');
+  const privateUrl = await timed(stages, 'upload', async () => ({
     value:
       mode === 'fal'
-        ? await uploadToFal(input.bytes, input.mime, `${id}.${ext}`)
-        : await uploadLocal(input.bytes, ext, id),
+        ? await uploadToFal(photo.bytes, photo.mime, `${id}.${photo.ext}`)
+        : await savePrivateLocal(photo.bytes, photo.ext, id),
     ...(mode === 'fal' ? { model: 'fal storage' } : {}),
+    note: `${photo.bytes.byteLength} B ${photo.mime}`,
   }));
 
-  const analysis = await timed(stages, 'analyze', () =>
-    mode === 'fal' ? analyzeWithFal(photoUrl, input.note) : analyzeMock(input.bytes, input.note),
+  // Free geo prefilter before the call: their photos go into the same vision request.
+  const open = await store.listIssues({ statuses: ['open', 'in_progress'] });
+  const candidates = nearbyCandidates(open, input.location, mode === 'fal');
+
+  const { analysis, dedupe } = await timed(stages, 'analyze', () =>
+    mode === 'fal' ? analyzeWithFal(privateUrl, input.note, candidates) : analyzeMock(photo.bytes, input.note, candidates),
   );
 
   const finish = (verdict: ReportVerdict, issueId: string | null): Report => {
@@ -84,7 +94,9 @@ export async function submitReport(input: ReportInput): Promise<SubmitReportResp
       id,
       createdAt: new Date(started).toISOString(),
       reporterId: input.reporterId,
-      photoUrl,
+      // Public photo only after the privacy gate (privacy.ts); a rejected photo is never published.
+      photoUrl: '',
+      photoStatus: verdict === 'rejected' ? 'withheld' : 'processing',
       location: input.location,
       ...(input.note ? { note: input.note } : {}),
       verdict,
@@ -95,41 +107,45 @@ export async function submitReport(input: ReportInput): Promise<SubmitReportResp
   };
 
   if (!analysis.isValid) {
+    stages.push({ stage: 'privacy', ms: 0, note: NOTE_TR.privacyRejected });
     const report = finish('rejected', null);
     await store.addReport(report);
     await announce(report, null);
     return { verdict: 'rejected', report, issue: null, message: REJECT_MESSAGE_TR[analysis.rejectReason ?? 'not_infrastructure'], pointsEarned: 0 };
   }
 
-  // Lock from "look for neighbours" to "write", so concurrent reports of one pothole merge.
-  return store.withDedupeLock(async () => {
-    const nearby = await store.listIssues({ statuses: ['open', 'in_progress'], categories: [analysis.category] });
-    const candidates = geoCandidates(nearby, analysis.category, input.location);
-    const decision: DedupeDecision = await timed(stages, 'dedupe', () =>
-      mode === 'fal' ? dedupeWithFal(photoUrl, candidates) : dedupeMock(candidates),
-    );
-
+  // The decision is already made; lock only around "re-read → write", so concurrent reports of one
+  // pothole cannot both write a stale copy of the same issue.
+  const result = await store.withDedupeLock(async () => {
     const now = new Date().toISOString();
     const prioStart = Date.now();
-    const issue = decision.match
-      ? mergeInto(decision.match.issue, id, input.location, analysis, now)
-      : createIssue(id, photoUrl, input.location, analysis, now);
+    // Re-read: the issue may have changed (another merge, a status change) during the vision call.
+    const fresh = dedupe.match ? await store.getIssue(dedupe.match.issue.id) : undefined;
+    const target = fresh && (fresh.status === 'open' || fresh.status === 'in_progress') ? fresh : null;
+    const issue = target
+      ? mergeInto(target, id, input.location, analysis, now)
+      : createIssue(id, input.location, analysis, now);
     stages.push({ stage: 'priority', ms: Date.now() - prioStart, note: String(issue.priorityScore) });
 
-    const verdict: ReportVerdict = decision.match ? 'merged' : 'accepted';
+    const verdict: ReportVerdict = target ? 'merged' : 'accepted';
     const report = finish(verdict, issue.id);
     await store.commit(report, issue);
-    await announce(report, issue);
-    if (verdict === 'accepted') scheduleFixPreview(issue, report.id);
-
-    return {
-      verdict,
-      report,
-      issue,
-      message: verdict === 'merged' ? mergedMessageTr(issue.reportCount) : acceptedMessageTr(issue.category, issue.severity),
-      pointsEarned: pointsFor(verdict),
-    };
+    return { verdict, report, issue };
   });
+  const { verdict, report, issue } = result;
+  await announce(report, issue);
+
+  // Until the privacy check publishes a cover, later reports compare against the private photo.
+  if (verdict === 'accepted') setPendingPhoto(issue.id, privateUrl);
+  schedulePrivacy({ reportId: report.id, issueId: issue.id, newIssue: verdict === 'accepted', privateUrl, bytes: photo.bytes, ...(input.note ? { note: input.note } : {}) });
+
+  return {
+    verdict,
+    report,
+    issue,
+    message: verdict === 'merged' ? mergedMessageTr(issue.reportCount) : acceptedMessageTr(issue.category, issue.severity),
+    pointsEarned: pointsFor(verdict),
+  };
 }
 
 /** Push the finished report (full fal analysis + stages) to every connected dashboard / phone. */
@@ -139,7 +155,7 @@ async function announce(report: Report, issue: Issue | null) {
   publish({ type: 'stats.updated', stats: await computeStats() });
 }
 
-function createIssue(reportId: string, photoUrl: string, location: GeoPoint, a: Analysis, now: string): Issue {
+function createIssue(reportId: string, location: GeoPoint, a: Analysis, now: string): Issue {
   return {
     id: newId('iss'),
     category: a.category,
@@ -150,7 +166,7 @@ function createIssue(reportId: string, photoUrl: string, location: GeoPoint, a: 
     ...computePriority({ severity: a.severity, reportCount: 1, category: a.category, createdAt: now }),
     title: CATEGORY_TR[a.category],
     description: a.description,
-    coverPhotoUrl: photoUrl,
+    coverPhotoUrl: '', // set by the privacy check (photo_ready)
     statusHistory: [{ from: null, to: 'open', at: now, by: null }],
     reportIds: [reportId],
     createdAt: now,

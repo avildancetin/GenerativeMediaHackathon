@@ -43,6 +43,8 @@ export interface Store {
   addReport(report: Report): Promise<void>;
   /** Late stages (fix preview) are appended after the response was sent. */
   appendStage(reportId: string, stage: PipelineStage): Promise<void>;
+  /** Privacy checks finished: photo fields + their stage in one write. Returns the updated report. */
+  patchReportPhoto(reportId: string, patch: Pick<Report, 'photoUrl' | 'photoStatus'>, stage: PipelineStage): Promise<Report | undefined>;
 
   // issues
   getIssue(id: string): Promise<Issue | undefined>;

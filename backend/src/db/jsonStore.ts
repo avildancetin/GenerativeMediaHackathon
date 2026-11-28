@@ -76,6 +76,16 @@ export function createJsonStore(dataDir: string): Store {
       persist();
     },
 
+    async patchReportPhoto(reportId, patch, stage) {
+      const r = db.reports.find((x) => x.id === reportId);
+      if (!r) return undefined;
+      Object.assign(r, patch);
+      r.pipeline.stages.push(stage);
+      if (stage.costUsd) r.pipeline.totalCostUsd += stage.costUsd;
+      persist();
+      return upgradeReport(clone(r));
+    },
+
     async getIssue(id) {
       const i = db.issues.find((x) => x.id === id);
       return i && upgradeIssue(clone(i));

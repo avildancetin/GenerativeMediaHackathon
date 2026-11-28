@@ -172,6 +172,19 @@ export function createPgStore(opts: PgOptions): Store {
       });
     },
 
+    async patchReportPhoto(reportId, patch, stage) {
+      return tx(async (c) => {
+        const { rows } = await c.query<{ data: Report }>('select data from reports where id = $1 for update', [reportId]);
+        const r = rows[0]?.data;
+        if (!r) return undefined;
+        Object.assign(r, patch);
+        r.pipeline.stages.push(stage);
+        if (stage.costUsd) r.pipeline.totalCostUsd += stage.costUsd;
+        await c.query('update reports set data = $2::jsonb where id = $1', [reportId, JSON.stringify(r)]);
+        return upgradeReport(r);
+      });
+    },
+
     async getIssue(id) {
       const { rows } = await q<{ data: Issue }>('select data from issues where id = $1', [id]);
       return rows[0] && upgradeIssue(rows[0].data);

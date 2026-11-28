@@ -11,20 +11,32 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../config.ts';
 import { type Analysis, type CategoryId, type RejectReason, type Severity } from '../types.ts';
-import type { StageResult } from './analyze.ts';
-import type { Candidate, DedupeDecision } from './dedupe.ts';
+import type { AnalyzeOutput, StageResult } from './analyze.ts';
+import { decideMatch, type Candidate } from './dedupe.ts';
 import { CATEGORY_TR, NOTE_TR } from '../tr.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const jitter = (base: number) => Math.round(base * (0.7 + Math.random() * 0.6));
 
+/** Served at /uploads: only published (privacy-checked) photos and seed placeholders. */
 export const UPLOADS_DIR = path.join(config.dataDir, 'uploads');
+/** Never served: the unchecked originals in mock mode. */
+export const PRIVATE_DIR = path.join(config.dataDir, 'private');
 
+/** Mock-mode "upload" of the unchecked original: a local file nobody can fetch. */
+export async function savePrivateLocal(bytes: Uint8Array, ext: string, id: string): Promise<string> {
+  fs.mkdirSync(PRIVATE_DIR, { recursive: true });
+  const file = path.join(PRIVATE_DIR, `${id}.${ext}`);
+  fs.writeFileSync(file, bytes);
+  await sleep(jitter(config.pipeline.mockLatencyMs * 0.15));
+  return `file://${file}`;
+}
+
+/** Mock-mode publish of a checked photo. */
 export async function uploadLocal(bytes: Uint8Array, ext: string, id: string): Promise<string> {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   const file = `${id}.${ext}`;
   fs.writeFileSync(path.join(UPLOADS_DIR, file), bytes);
-  await sleep(jitter(config.pipeline.mockLatencyMs * 0.15));
   return `${config.publicUrl}/uploads/${file}`;
 }
 
@@ -66,7 +78,20 @@ const RATIONALES: Record<Severity, string> = {
   5: 'İnsanlar ve araçlar için acil tehlike.',
 };
 
-export async function analyzeMock(bytes: Uint8Array, note?: string): Promise<StageResult<Analysis>> {
+/**
+ * Mock of the single analyze call. Duplicate check: the nearest same-category open issue within the
+ * radius is "the same problem" (a different-category neighbour is never merged, as in fal mode).
+ */
+export async function analyzeMock(bytes: Uint8Array, note: string | undefined, candidates: Candidate[]): Promise<StageResult<AnalyzeOutput>> {
+  const res = await analyzeMockOnly(bytes, note);
+  const a = res.value;
+  if (!a.isValid) return { ...res, value: { analysis: a, dedupe: { match: null, candidates, note: '' } } };
+  const same = candidates.findIndex((c) => c.issue.category === a.category);
+  const dedupe = decideMatch(candidates, a.category, same === -1 ? null : same + 2, same === -1 ? 0.9 : 1);
+  return { ...res, value: { analysis: a, dedupe }, note: `${res.note}; ${dedupe.note}` };
+}
+
+async function analyzeMockOnly(bytes: Uint8Array, note?: string): Promise<StageResult<Analysis>> {
   await sleep(jitter(config.pipeline.mockLatencyMs * 0.6));
   const text = note ?? '';
   const h = createHash('sha256').update(bytes).digest();
@@ -108,17 +133,4 @@ export async function analyzeMock(bytes: Uint8Array, note?: string): Promise<Sta
     description: DESCRIPTIONS[category] ?? CATEGORY_TR[category],
   };
   return { ...base, value, note: unsure ? NOTE_TR.rejected('low_confidence') : NOTE_TR.analyzed(category, severity) };
-}
-
-/** Mock dedupe: the nearest same-category open issue within the radius is "the same problem". */
-export async function dedupeMock(candidates: Candidate[]): Promise<StageResult<DedupeDecision>> {
-  if (candidates.length === 0) return { value: { match: null, candidates }, note: NOTE_TR.noneNearby };
-  await sleep(jitter(config.pipeline.mockLatencyMs * 0.3));
-  const match = candidates[0]!;
-  return {
-    value: { match, candidates },
-    model: 'mock',
-    costUsd: 0,
-    note: NOTE_TR.matched(match.issue.id, Math.round(match.distanceM), 1),
-  };
 }
