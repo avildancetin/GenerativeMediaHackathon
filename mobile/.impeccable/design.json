@@ -1,43 +1,43 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-28T00:00:00Z",
+  "generatedAt": "2026-11-28T12:00:00Z",
   "title": "Design System: CivicLens (citizen app)",
   "extensions": {
     "colorMeta": {
-      "signal": {
+      "action": {
         "role": "primary",
-        "displayName": "Roadworks Signal Yellow",
-        "canonical": "oklch(87.7% 0.174 93)",
+        "displayName": "Signal Cobalt",
+        "canonical": "oklch(50.8% 0.244 267)",
         "tonalRamp": [
-          "#130900",
-          "#332100",
-          "#583A00",
-          "#7F5600",
-          "#A27600",
-          "#C59900",
-          "#E2C154",
-          "#FFEEAB"
+          "#020037",
+          "#0A007B",
+          "#1507BD",
+          "#2540E4",
+          "#406AFF",
+          "#7198FF",
+          "#A8C3FF",
+          "#E5EEFF"
         ]
       },
-      "signal-pressed": {
+      "action-pressed": {
         "role": "primary",
-        "displayName": "Signal Yellow Pressed",
-        "canonical": "oklch(83.3% 0.170 91)",
+        "displayName": "Signal Cobalt Pressed",
+        "canonical": "oklch(44.2% 0.219 267)",
         "tonalRamp": [
-          "#130900",
-          "#342000",
-          "#593A00",
-          "#805500",
-          "#A37500",
-          "#C69700",
-          "#E4C058",
-          "#FFEDAD"
+          "#010132",
+          "#070772",
+          "#131EB0",
+          "#2748D6",
+          "#426DFD",
+          "#7098FF",
+          "#A7C3FF",
+          "#E5EFFF"
         ]
       },
-      "on-signal": {
+      "on-action": {
         "role": "primary",
-        "displayName": "Ink on Signal",
-        "canonical": "oklch(19.1% 0.000 90)",
+        "displayName": "White on Cobalt",
+        "canonical": "oklch(100.0% 0.000 90)",
         "tonalRamp": [
           "#0B0B0B",
           "#242424",
@@ -248,15 +248,15 @@
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "One per screen: the screen title or verdict."
+        "purpose": "One per screen: the screen title (neighbourhood name on Home) or verdict."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Secondary large title: report block question, issue name, empty-state title."
+        "purpose": "Secondary large title: issue name on detail, empty-state title."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Section heads."
+        "purpose": "Section heads, the Home map card count, the issue name in the sheet and ticket."
       },
       "body": {
         "displayName": "Body",
@@ -287,12 +287,12 @@
       {
         "name": "float",
         "value": "0 2px 6px rgba(20,20,20,0.06), 0 12px 32px rgba(20,20,20,0.10)",
-        "purpose": "Only for controls and panels floating over the map."
+        "purpose": "Only for things floating over the map: count chip, locate control, issue sheet."
       },
       {
         "name": "thumb-lift",
         "value": "0 1px 3px rgba(20,20,20,0.10)",
-        "purpose": "White thumb of the default segmented control."
+        "purpose": "White thumb of the segmented control."
       }
     ],
     "motion": [
@@ -302,14 +302,24 @@
         "purpose": "Centre line painting itself during analysis; cuts straight to filled under Reduce Motion."
       },
       {
+        "name": "sheet-rise",
+        "value": "280ms, cubic ease-out (translateY)",
+        "purpose": "Issue sheet rising when a pin is tapped."
+      },
+      {
+        "name": "sheet-dismiss",
+        "value": "200ms, cubic ease-in; spring back with no bounce below the 80px threshold",
+        "purpose": "Issue sheet swiped down or map tapped."
+      },
+      {
         "name": "image-fade",
         "value": "150ms",
         "purpose": "Thumbnail photo fade-in (expo-image transition)."
       },
       {
         "name": "press",
-        "value": "instant fill swap; rows drop to 0.6 opacity",
-        "purpose": "Pressed feedback on pills, the report block and rows."
+        "value": "instant fill swap; rows and the accessory drop to 0.6 opacity, the Home map card to 0.7",
+        "purpose": "Pressed feedback on pills, rows, the accessory and the map card."
       }
     ],
     "breakpoints": [
@@ -321,12 +331,12 @@
   },
   "components": [
     {
-      "name": "Signal Pill",
+      "name": "Action Pill",
       "kind": "button",
-      "refersTo": "button-signal",
+      "refersTo": "button-action",
       "description": "The report / send action, and nothing else.",
-      "html": "<button class=\"ds-pill ds-pill-signal\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13.5\" r=\"3.5\"/></svg>Sorun bildir</button>",
-      "css": ".ds-pill { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 24px; border: none; border-radius: 999px; font-size: 16px; line-height: 20px; font-weight: 600; cursor: pointer; transition: background-color 120ms ease-out; } .ds-pill:focus-visible { outline: 2px solid #141414; outline-offset: 3px; } .ds-pill-signal { background: #FFD21F; color: #141414; } .ds-pill-signal:hover, .ds-pill-signal:active { background: #F2C200; }"
+      "html": "<button class=\"ds-pill ds-pill-action\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13.5\" r=\"3.5\"/></svg>Gönder</button>",
+      "css": ".ds-pill { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 24px; border: none; border-radius: 999px; font-size: 16px; line-height: 20px; font-weight: 600; cursor: pointer; transition: background-color 120ms ease-out; } .ds-pill:focus-visible { outline: 2px solid #141414; outline-offset: 3px; } .ds-pill-action { background: #2B4BEE; color: #FFFFFF; } .ds-pill-action:hover, .ds-pill-action:active { background: #1F3BC9; }"
     },
     {
       "name": "Ink Pill",
@@ -345,18 +355,26 @@
       "css": ".ds-pill { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 24px; border: none; border-radius: 999px; font-size: 16px; line-height: 20px; font-weight: 600; cursor: pointer; transition: background-color 120ms ease-out; } .ds-pill:focus-visible { outline: 2px solid #141414; outline-offset: 3px; } .ds-pill-quiet { background: #E9E8E4; color: #141414; } .ds-pill-quiet:hover, .ds-pill-quiet:active { background: #DEDCD7; }"
     },
     {
-      "name": "Report Block",
+      "name": "Report Accessory",
       "kind": "custom",
-      "refersTo": "report-block",
-      "description": "Home's roadworks sign: one yellow pressable panel with an ink pill look inside.",
-      "html": "<button class=\"ds-report\"><span class=\"ds-report-title\">Bir sorun mu gördün?</span><span class=\"ds-report-body\">Fotoğrafını çek, konumu onayla. Gerisini biz hallederiz.</span><span class=\"ds-report-pill\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13.5\" r=\"3.5\"/></svg>Fotoğraf çek</span></button>",
-      "css": ".ds-report { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: flex; flex-direction: column; align-items: flex-start; width: 350px; background: #FFD21F; color: #141414; border: none; border-radius: 28px; padding: 32px 24px 24px; text-align: left; cursor: pointer; transition: background-color 120ms ease-out; } .ds-report:hover, .ds-report:active { background: #F2C200; } .ds-report:focus-visible { outline: 2px solid #141414; outline-offset: 3px; } .ds-report-title { font-size: 30px; line-height: 36px; font-weight: 300; letter-spacing: -0.6px; } .ds-report-body { margin-top: 8px; font-size: 17px; line-height: 23px; opacity: 0.8; max-width: 300px; } .ds-report-pill { display: inline-flex; align-items: center; gap: 8px; margin-top: 24px; min-height: 56px; padding: 0 24px; border-radius: 999px; background: #141414; color: #FFFFFF; font-size: 16px; font-weight: 600; }"
+      "refersTo": "report-accessory-lens",
+      "description": "The report entry in the tab bar bottom accessory: cobalt camera lens, title, hint, chevron.",
+      "html": "<button class=\"ds-acc\"><span class=\"ds-acc-lens\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13.5\" r=\"3.5\"/></svg></span><span class=\"ds-acc-text\"><span class=\"t\">Sorun bildir</span><span class=\"h\">Fotoğrafını çek, gerisini biz hallederiz</span></span><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#6F6D67\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 5l7 7-7 7\"/></svg></button>",
+      "css": ".ds-acc { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: flex; align-items: center; gap: 12px; width: 350px; height: 56px; padding: 0 12px; border: none; border-radius: 999px; background: #FFFFFF; color: #141414; text-align: left; cursor: pointer; } .ds-acc:hover, .ds-acc:active { opacity: 0.6; } .ds-acc:focus-visible { outline: 2px solid #141414; outline-offset: 3px; } .ds-acc-lens { width: 36px; height: 36px; flex: none; border-radius: 18px; background: #2B4BEE; color: #FFFFFF; display: flex; align-items: center; justify-content: center; } .ds-acc-text { flex: 1; display: flex; flex-direction: column; min-width: 0; } .ds-acc-text .t { font-size: 16px; line-height: 20px; font-weight: 600; } .ds-acc-text .h { font-size: 13px; line-height: 17px; font-weight: 500; letter-spacing: 0.1px; color: #62605B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+    },
+    {
+      "name": "Issue Sheet",
+      "kind": "card",
+      "refersTo": "issue-sheet",
+      "description": "The issue a map pin points at: grabber, thumbnail and name, facts, ink and quiet small pills.",
+      "html": "<div class=\"ds-sheet\"><span class=\"ds-grab\"></span><div class=\"ds-sh-head\"><span class=\"ds-sh-thumb\"></span><span class=\"ds-sh-tx\"><span class=\"ds-sh-tr\"><span class=\"t\">Çukur</span><span class=\"p\">1 / 5</span></span><span class=\"s\">Sağ şeritte derin çukur, araçlar kaçmak için şerit değiştiriyor.</span></span></div><div class=\"ds-sh-facts\"><span class=\"ds-dashes\"><i class=\"on hi\"></i><i class=\"on hi\"></i><i class=\"on hi\"></i><i class=\"on hi\"></i><i></i></span><b class=\"sev\">Ciddi</b><span class=\"m\">200 m · 9 bildirim · 6 gün önce</span></div><div class=\"ds-sh-act\"><button class=\"ds-sp ink\">Detayları gör</button><button class=\"ds-sp quiet\">Yol tarifi</button></div></div>",
+      "css": ".ds-sheet { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; width: 350px; height: 212px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 8px 16px 16px; border-radius: 24px; background: #FFFFFF; color: #141414; box-shadow: 0 2px 6px rgba(20,20,20,0.06), 0 12px 32px rgba(20,20,20,0.10); } .ds-grab { align-self: center; width: 36px; height: 5px; border-radius: 3px; background: #DEDCD7; } .ds-sh-head { display: flex; gap: 12px; } .ds-sh-thumb { width: 72px; height: 72px; flex: none; border-radius: 14px; background: #E9E8E4; } .ds-sh-tx { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; } .ds-sh-tr { display: flex; align-items: baseline; gap: 8px; } .ds-sh-tr .t { flex: 1; font-size: 21px; line-height: 26px; letter-spacing: -0.3px; } .ds-sh-tr .p, .ds-sh-facts .m { font-size: 13px; line-height: 17px; font-weight: 500; color: #62605B; } .ds-sh-tx .s { font-size: 15px; line-height: 20px; color: #62605B; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .ds-sh-facts { display: flex; align-items: center; gap: 8px; } .ds-sh-facts .sev { font-size: 13px; font-weight: 500; color: #D23A2A; } .ds-sh-facts .m { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-dashes { display: flex; gap: 3px; } .ds-dashes i { width: 9px; height: 4px; border-radius: 2px; background: #E9E8E4; } .ds-dashes i.on.hi { background: #D23A2A; } .ds-sh-act { display: flex; gap: 8px; margin-top: auto; } .ds-sp { min-height: 44px; padding: 0 16px; border: none; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; } .ds-sp.ink { flex: 1; background: #141414; color: #FFFFFF; } .ds-sp.ink:hover { background: #2E2E2E; } .ds-sp.quiet { background: #E9E8E4; color: #141414; } .ds-sp.quiet:hover { background: #DEDCD7; } .ds-sp:focus-visible { outline: 2px solid #141414; outline-offset: 3px; }"
     },
     {
       "name": "Segmented Control",
       "kind": "nav",
       "refersTo": "segmented-track",
-      "description": "Sunken pill track with a lifted white thumb; floating tone (white track, ink thumb) over the map.",
+      "description": "Sunken pill track with a lifted white thumb.",
       "html": "<div class=\"ds-seg\" role=\"tablist\"><button class=\"ds-seg-opt\" role=\"tab\" aria-selected=\"true\">Tümü</button><button class=\"ds-seg-opt\" role=\"tab\" aria-selected=\"false\">Açık</button><button class=\"ds-seg-opt\" role=\"tab\" aria-selected=\"false\">Çözülen</button></div>",
       "css": ".ds-seg { font-family: Urbanist, ui-sans-serif, system-ui, sans-serif; display: flex; width: 350px; background: #E9E8E4; border-radius: 999px; padding: 4px; } .ds-seg-opt { flex: 1; height: 44px; border: none; border-radius: 999px; background: transparent; color: #62605B; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; } .ds-seg-opt:hover { color: #141414; } .ds-seg-opt[aria-selected=true] { background: #FFFFFF; color: #141414; box-shadow: 0 1px 3px rgba(20,20,20,0.10); } .ds-seg-opt:focus-visible { outline: 2px solid #141414; outline-offset: 1px; }"
     },
@@ -403,11 +421,12 @@
   ],
   "narrative": {
     "northStar": "The Roadworks Sign on a Quiet Street",
-    "overview": "The app is a pale, calm street: an off-white ground, ink type, hairline rows and a lot of air. On that street stands exactly one bright thing, a signal-yellow sign that says \"report it\". Everything a citizen does other than reporting or sending is set in black pills and plain rows, so the yellow never has to compete. The second idea comes from the road itself: lane markings. Severity is five painted dashes, progress and status are a centre line whose travelled stretch is solid paint and whose road ahead is still dashed.\n\nDensity is low and one-handed. Screens are a single column inside a 20px gutter, type is large (17px body, 40px light display), every target is at least 44pt (48dp on Android), and lists are rows separated by hairlines, never a grid of cards. Depth is flat: surfaces sit on the ground by tone alone, and a shadow appears only on things that float over the map. The voice is a serious public service that is still pleasant to use: thin geometric type, generous whitespace, no ornament.\n\nThe user rejected a card grid of widgets (\"style only, not widget cards\"), and the direction contract rejects the category default of a grey municipal form wizard with a blue header.",
+    "overview": "The app is a pale, calm street: an off-white ground, ink type, hairline rows and a lot of air. On that street stands exactly one bright thing, a cobalt sign that says \"report it\". It lives in the native tab bar's bottom accessory, so it is one tap away on every tab without occupying any page. Everything a citizen does other than reporting or sending is set in black pills and plain rows, so the cobalt never has to compete. The second idea comes from the road itself: lane markings. Severity is five painted dashes, progress and status are a centre line whose travelled stretch is solid paint and whose road ahead is still dashed.\n\nDensity is low and one-handed. Screens are a single column inside a 20px gutter, type is large (17px body, 28px display), every target is at least 44pt (48dp on Android), and lists are rows separated by hairlines, never a grid of cards. Depth is flat: surfaces sit on the ground by tone alone, and a shadow appears only on things that float over the map. The voice is a serious public service that is still pleasant to use: geometric type that never goes bold at large sizes, generous whitespace, no ornament, no game.\n\nThe user rejected a card grid of widgets (\"style only, not widget cards\"), points and badges, and a yellow report block on Home; the direction contract rejects the category default of a grey municipal form wizard with a blue header.",
     "keyCharacteristics": [
       "Warm off-white ground with white raised panels and a warm grey sunken tone; no borders on containers.",
-      "One signal colour (yellow with black text) for reporting and sending only; black pills for every other primary action.",
-      "Urbanist throughout: light at display sizes, regular body, semibold labels.",
+      "One action colour (cobalt with white text) for reporting and sending only; black pills for every other primary action.",
+      "Report entry in the native tab bar bottom accessory, never as a block on a page.",
+      "Urbanist throughout: regular display, light title, regular body, semibold labels.",
       "Road-marking signatures: five severity dashes and the dashed centre line.",
       "Hairline-separated lists, flat surfaces, shadows only over the map.",
       "Large pill and soft-rounded shapes (14 / 24 / 28 / pill)."
@@ -415,7 +434,7 @@
     "rules": [
       {
         "name": "The One Sign Rule",
-        "body": "Signal yellow means \"report or send\" and nothing else. If a yellow element does not start or submit a report, it is wrong. Every other primary action is an ink pill; secondary actions are quiet pills.",
+        "body": "Cobalt means \"report or send\" (and, as a small mark, the citizen's own place on the map) and nothing else. If a cobalt fill does not start or submit a report, it is wrong. Every other primary action is an ink pill; secondary actions are quiet pills.",
         "section": "colors"
       },
       {
@@ -424,8 +443,8 @@
         "section": "colors"
       },
       {
-        "name": "The Thin Title Rule",
-        "body": "Display and title sizes are always Light (300) with negative tracking; weight never carries hierarchy at large sizes, size does.",
+        "name": "The Quiet Title Rule",
+        "body": "Large sizes never go above Regular (400): display is Regular, title is Light, both with negative tracking. Size carries hierarchy, weight does not.",
         "section": "typography"
       },
       {
@@ -435,28 +454,32 @@
       },
       {
         "name": "The Map-Only Float Rule",
-        "body": "A shadow means \"this floats over the map\". Nothing on the ground casts one; map markers carry none either (Android snapshots marker views and drops shadows).",
+        "body": "A shadow means \"this floats over the map\". Nothing on the ground casts one; issue markers carry none either (Android snapshots marker views and drops shadows).",
         "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** reserve signal yellow (#FFD21F, always with ink text) for starting or sending a report; use ink pills for every other primary action and quiet pills for secondary ones.",
+      "**Do** reserve cobalt (#2B4BEE, always with white text) for starting or sending a report; use ink pills for every other primary action and quiet pills for secondary ones.",
+      "**Do** keep the report entry in the tab bar bottom accessory, reachable from every tab.",
       "**Do** separate list items with 0.5px hairlines starting after the thumbnail; drop the hairline on the last row.",
       "**Do** draw severity as five dashes and status as a dot plus a word, so neither relies on colour.",
       "**Do** use the centre line (solid travelled, dashed ahead) for any sequence of steps or status history.",
       "**Do** keep all spacing on the 4pt grid and every screen inside the 20px gutter.",
-      "**Do** set display and title sizes in Urbanist Light with negative tracking, through `AppText` variants only.",
+      "**Do** set display in Urbanist Regular and title in Urbanist Light with negative tracking, through `AppText` variants only.",
       "**Do** keep touch targets at least 44pt on iOS and 48dp on Android.",
       "**Do** pin primary actions in a ground-coloured footer at the bottom of task screens."
     ],
     "donts": [
       "**Don't** build card grids or widget tiles; the content is rows on the ground (the user's reference: \"style only, not widget cards\").",
-      "**Don't** use yellow for decoration, highlights, badges or non-reporting actions.",
+      "**Don't** put a report block, banner or second report button on a page; the accessory is the entry.",
+      "**Don't** use cobalt for decoration, highlights, links or non-reporting actions.",
+      "**Don't** show points, badges, scores or any other game layer.",
       "**Don't** put a shadow on anything that does not float over the map, and never on map markers.",
       "**Don't** put a small label or kicker above a heading.",
       "**Don't** add borders to containers; separate by tone, and by hairlines between rows.",
-      "**Don't** introduce a dark theme or dark surfaces beyond ink pills and the floating segmented thumb.",
-      "**Don't** use red outside severity 4 to 5 and rejection."
+      "**Don't** introduce a dark theme or dark surfaces beyond ink pills and the selected map marker.",
+      "**Don't** use red outside severity 4 to 5 and rejection.",
+      "**Don't** tilt the map or show 3D buildings; the camera stays flat and top-down."
     ]
   }
 }

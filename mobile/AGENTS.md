@@ -37,7 +37,7 @@ The app should feel like a **trustworthy public service**, not a game.
 | Route | File | Screen |
 | ----- | ---- | ------ |
 | `/` (tab) | `src/app/(tabs)/index.tsx` | Ana sayfa: place, map card of open issues, nearby issues, my recent reports |
-| `/map` (tab) | `src/app/(tabs)/map.tsx` | Harita: public map, severity filter, selected-issue panel |
+| `/map` (tab) | `src/app/(tabs)/map.tsx` | Harita: public map; a pin opens the swipeable issue sheet |
 | `/reports` (tab) | `src/app/(tabs)/reports.tsx` | Bildirimlerim: my reports with status |
 | `/report` | `src/app/report/index.tsx` | Report form (full-screen modal). `?camera=1` opens the camera immediately |
 | `/report/analyzing` | `src/app/report/analyzing.tsx` | Submits and shows the four pipeline stages on the centre line |

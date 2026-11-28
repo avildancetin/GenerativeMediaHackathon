@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     backgroundColor: Colors.surface,
   },
-  chipDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.red },
+  chipDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.ink },
   control: { width: 48, height: 48, borderRadius: Radius.tile, backgroundColor: Colors.surface, alignItems: 'center', justifyContent: 'center' },
   pressed: { backgroundColor: Colors.sunken },
 });

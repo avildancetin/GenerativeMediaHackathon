@@ -23,7 +23,6 @@ export const Colors = {
 
   action: '#2B4BEE', // cobalt: the report / send action, and nothing else (5.6:1 with white)
   actionPressed: '#1F3BC9',
-  actionSoft: '#E4E8FD',
   onAction: '#FFFFFF',
   onInk: '#FFFFFF',
 

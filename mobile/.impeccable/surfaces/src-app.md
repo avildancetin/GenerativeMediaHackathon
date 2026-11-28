@@ -24,7 +24,7 @@ THESIS: Reporting a street problem should feel like putting up a roadworks sign:
 
 OWN-WORLD: Off-white asphalt-pale ground (#F3F2EF), ink #141414, hairline rows. Cobalt #2B4BEE with white text is the only "do it" colour (report, send). Black pills for every other primary action. Severity drawn as road-marking dashes (5 short bars) in ink, red only at 4–5. Urbanist, light display and regular body.
 
-STORY: The citizen sees what is broken nearby, taps "Sorun bildir" in the tab bar accessory, photographs it, confirms where, sends, watches the analysis run along a dashed centre line, and gets a ticket-like verdict with a tracking number and points; later sees its status move.
+STORY: The citizen sees what is broken nearby, taps "Sorun bildir" in the tab bar accessory, photographs it, confirms where, sends, watches the analysis run along a dashed centre line, and gets a ticket-like verdict with a tracking number; later sees its status move.
 
 FIRST VIEWPORT: Home: neighbourhood name (28 pt), a map card of open issues around the citizen with a count; the report action lives in the native tab bar accessory, not on the page (headline + black "Fotoğraf çek" pill) in the upper half; below, hairline list "Yakınında" with severity dashes on the right. Primary action: the yellow block.
 

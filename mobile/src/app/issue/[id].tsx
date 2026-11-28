@@ -26,7 +26,7 @@ function stepStates(status: IssueStatus): StepState[] {
   return [0, 1, 2, 3].map((i) => (i < reached ? 'done' : i === reached ? 'current' : 'todo'));
 }
 
-/** Sorun detayı: one deduplicated issue, its status lane and the AI's reading of it. */
+/** Sorun detayı: one deduplicated issue and its status lane. */
 export default function IssueScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();

@@ -15,7 +15,7 @@ import { formatShortDate, trackingNumber } from '@/lib/format';
 
 type Filter = 'all' | 'open' | 'resolved';
 
-/** Bildirimlerim: everything this device has reported, its status, and the points it earned. */
+/** Bildirimlerim: everything this device has reported, and its status. */
 export default function ReportsScreen() {
   const { data, loading, error } = useMyReports();
   const [filter, setFilter] = useState<Filter>('all');
