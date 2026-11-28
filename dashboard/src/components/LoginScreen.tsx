@@ -1,16 +1,13 @@
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { MapContainer, TileLayer } from 'react-leaflet';
-import { ArrowRight, Building2, Eye, EyeOff, Layers, Loader2, Lock, Mail, MapPinned, ShieldCheck } from 'lucide-react';
-import { ACCOUNTS, BACKEND_DEMO_ACCOUNTS, BACKEND_DEMO_PASSWORD, DEMO_PASSWORD, EMAIL_PATTERN, signIn, type Session } from '../auth/session';
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, MapPinned } from 'lucide-react';
+import { BACKEND_DEMO_ACCOUNTS, BACKEND_DEMO_PASSWORD, EMAIL_PATTERN, signIn, type Session } from '../auth/session';
+import { DEMO_PASSWORD, SEED_ACCOUNTS } from '../fixtures/accounts';
+import { ROLE_TR } from '../types/contract';
 import { detectDataMode, type DataMode } from '../api/client';
 import { DEPARTMENT_SHORT } from '../lib/departments';
 import { card, primaryButton } from '../lib/ui';
 
-const FEATURES = [
-  { icon: ShieldCheck, title: 'AI ile doğrulanmış ihbarlar', text: 'Her fotoğraf kontrol edilir, kategorisi ve önemi saniyeler içinde belirlenir.' },
-  { icon: Layers, title: 'Kopyalar otomatik birleşir', text: 'Aynı sorunun on ihbarı tek bir iş kaydına dönüşür.' },
-  { icon: Building2, title: 'Doğru birime tek tıkla', text: 'Sistem sorumlu birimi önerir; iş, birimin listesine anında düşer.' },
-];
 
 const field =
   'flex h-11 items-center gap-2.5 rounded-xl border bg-subtle px-3 transition-colors focus-within:bg-surface';
@@ -38,9 +35,9 @@ export function LoginScreen({ onSignedIn, notice }: { onSignedIn: (s: Session) =
   const quickAccounts =
     mode === 'api'
       ? BACKEND_DEMO_ACCOUNTS.map((a) => ({ email: a.email, label: a.label, password: BACKEND_DEMO_PASSWORD }))
-      : ACCOUNTS.map((a) => ({
+      : SEED_ACCOUNTS.map((a) => ({
           email: a.email,
-          label: a.role.kind === 'admin' ? 'Koordinatör (admin)' : DEPARTMENT_SHORT[a.role.department],
+          label: a.department ? DEPARTMENT_SHORT[a.department] : ROLE_TR[a.role],
           password: DEMO_PASSWORD,
         }));
 
@@ -242,20 +239,6 @@ export function LoginScreen({ onSignedIn, notice }: { onSignedIn: (s: Session) =
           </div>
 
           <p className="m-0 text-[11.5px] text-ink-3">CivicLens · Belediye personeli içindir</p>
-        </div>
-
-        <div className="flex flex-col items-end justify-end gap-3 pb-6">
-          {FEATURES.map(({ icon: Icon, title, text }) => (
-            <div key={title} className={`${card} flex w-[340px] items-start gap-3 p-4`}>
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-hover text-ink">
-                <Icon size={17} />
-              </span>
-              <span>
-                <span className="block text-[13.5px] font-semibold">{title}</span>
-                <span className="block text-[12.5px] text-ink-2">{text}</span>
-              </span>
-            </div>
-          ))}
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
-import type { AuthResponse, Health, Issue, IssueDetail, IssueStatus, Severity, Stats } from '../types/contract';
-import type { Audience, DepartmentAction, DepartmentId, DismissReason, IssueEvent, Notification } from '../types/proposed';
+import type { AuthResponse, CreateUserRequest, Health, Issue, IssueDetail, IssueStatus, Severity, Stats, UpdateUserRequest, User } from '../types/contract';
+import type { Audience, DepartmentAction, DepartmentId, DismissReason, Notification } from '../types/proposed';
 
 // Data source selection (env vars, see .env.example):
 //   VITE_DATA_SOURCE = auto (default) | api | fixtures
@@ -21,27 +21,28 @@ export interface Api {
   patchIssue(id: string, status: IssueStatus): Promise<Issue>;
   getStats(): Promise<Stats>;
 
-  /** Proposed staff overrides (see types/proposed.ts). */
+  // Department workflow (docs/API_CONTRACT.md "Departments"). On by default in fixtures; against
+  // the backend only when GET /api/health lists the "departments" feature.
   supportsStaffOverrides: boolean;
-  /** Staff severity override; null reverts to the AI's value. */
+  /** Severity override; null reverts to the AI's value. */
   setSeverity(id: string, severity: Severity | null): Promise<Issue>;
-  /** Dismiss with a reason. Without contract support only the status change is sent. */
+  /** Dismiss with a reason. Without backend support only the status change is sent. */
   dismissIssue(id: string, reason: DismissReason): Promise<Issue>;
-
-  /** Proposed department assignment (see types/proposed.ts). */
   supportsAssignment: boolean;
   /** Assign to a department (an open issue moves to in_progress); null unassigns. */
   assignIssue(id: string, department: DepartmentId | null): Promise<Issue>;
-
-  /** Proposed department workflow and notifications (see types/proposed.ts). */
   supportsDepartments: boolean;
-  /** Department user: resolve, or send back ("başka birimin alanı" / "onarılamadı"). */
+  /** Department account: resolve, or send back ("başka birimin alanı" / "onarılamadı"). */
   departmentAction(id: string, action: DepartmentAction, note?: string): Promise<Issue>;
-  /** The caller's notifications. The real backend would take the audience from the auth token. */
+  /** The caller's notifications (the backend knows the caller from the token; fixtures need the audience). */
   listNotifications(audience: Audience): Promise<Notification[]>;
   markNotificationsRead(audience: Audience, ids?: string[]): Promise<void>;
-  /** Staff and department actions on one issue, oldest first (empty until the backend has it). */
-  getIssueHistory(id: string): Promise<IssueEvent[]>;
+
+  // Account management (/api/admin/users).
+  listUsers(): Promise<User[]>;
+  createUser(req: CreateUserRequest): Promise<User>;
+  updateUser(id: string, req: UpdateUserRequest): Promise<User>;
+  resetPassword(id: string, newPassword: string): Promise<void>;
 }
 
 // Bearer token from POST /api/auth/login (set by auth/session.ts). Sent on every request.
@@ -55,7 +56,7 @@ export function setUnauthorizedHandler(fn: (() => void) | null) {
   onUnauthorized = fn;
 }
 
-const notInContract = () => Promise.reject(new Error('This action is not in the API contract yet'));
+const notInContract = () => Promise.reject(new Error('Sunucu bu işlemi henüz desteklemiyor.'));
 
 async function request<T>(path: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
   const ctrl = new AbortController();
@@ -79,25 +80,41 @@ async function request<T>(path: string, init?: RequestInit & { timeoutMs?: numbe
   }
 }
 
-const httpApi: Api = {
-  listIssues: () => request<{ issues: Issue[] }>('/api/issues?limit=500').then((r) => r.issues),
-  getIssue: (id) => request<IssueDetail>(`/api/issues/${encodeURIComponent(id)}`),
-  patchIssue: (id, status) =>
-    request<Issue>(`/api/issues/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
-  getStats: () => request<Stats>('/api/stats'),
-  // Switch on (and call the endpoints in types/proposed.ts) once the contract PR lands.
-  supportsStaffOverrides: false,
-  setSeverity: notInContract,
-  // Contract only accepts { status } today, so the reason is not sent (see types/proposed.ts).
-  dismissIssue: (id) => httpApi.patchIssue(id, 'dismissed'),
-  supportsAssignment: false,
-  assignIssue: notInContract,
-  supportsDepartments: false,
-  departmentAction: notInContract,
-  listNotifications: async () => [],
-  markNotificationsRead: async () => {},
-  getIssueHistory: async () => [],
-};
+const issuePath = (id: string) => `/api/issues/${encodeURIComponent(id)}`;
+const patch = (id: string, body: object) => request<Issue>(issuePath(id), { method: 'PATCH', body: JSON.stringify(body) });
+
+function createHttpApi(health: Health): Api {
+  const departments = health.features?.includes('departments') ?? false;
+  return {
+    listIssues: () => request<{ issues: Issue[] }>('/api/issues?limit=500').then((r) => r.issues),
+    getIssue: (id) => request<IssueDetail>(issuePath(id)),
+    patchIssue: (id, status) => patch(id, { status }),
+    getStats: () => request<Stats>('/api/stats'),
+    supportsStaffOverrides: departments,
+    setSeverity: (id, severity) => (departments ? patch(id, { severity }) : notInContract()),
+    // An older backend only accepts { status }, so the reason is dropped there.
+    dismissIssue: (id, dismissReason) => patch(id, departments ? { status: 'dismissed', dismissReason } : { status: 'dismissed' }),
+    supportsAssignment: departments,
+    assignIssue: (id, assignedTo) => (departments ? patch(id, { assignedTo }) : notInContract()),
+    supportsDepartments: departments,
+    departmentAction: (id, action, note) =>
+      departments
+        ? request<Issue>(`${issuePath(id)}/department-action`, { method: 'POST', body: JSON.stringify({ action, ...(note ? { note } : {}) }) })
+        : notInContract(),
+    listNotifications: async () =>
+      departments && authToken ? (await request<{ notifications: Notification[] }>('/api/notifications')).notifications : [],
+    markNotificationsRead: async (_audience, ids) => {
+      if (departments && authToken) await request('/api/notifications/read', { method: 'POST', body: JSON.stringify(ids ? { ids } : {}) });
+    },
+    listUsers: () => request<{ users: User[] }>('/api/admin/users').then((r) => r.users),
+    createUser: (req) => request<{ user: User }>('/api/admin/users', { method: 'POST', body: JSON.stringify(req) }).then((r) => r.user),
+    updateUser: (id, req) =>
+      request<{ user: User }>(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(req) }).then((r) => r.user),
+    resetPassword: async (id, newPassword) => {
+      await request(`/api/admin/users/${encodeURIComponent(id)}/password`, { method: 'POST', body: JSON.stringify({ newPassword }) });
+    },
+  };
+}
 
 /** Which data source the panel will use: the backend if it answers, else fixtures (see SOURCE). */
 export async function detectDataMode(): Promise<{ mode: DataMode; health?: Health }> {
@@ -123,9 +140,21 @@ export function apiLogout(): Promise<unknown> {
 
 export async function connect(): Promise<{ api: Api; connection: Connection }> {
   const detected = await detectDataMode();
-  if (detected.mode === 'api') return { api: httpApi, connection: { mode: 'api', health: detected.health } };
+  if (detected.mode === 'api') return { api: createHttpApi(detected.health!), connection: { mode: 'api', health: detected.health } };
   // Loaded lazily so fixture code never ships in an API-only build path.
   const { fixtureApi, startFixtureSimulation } = await import('../fixtures/store');
   if (import.meta.env.VITE_FIXTURE_SIMULATION !== 'false') startFixtureSimulation();
   return { api: fixtureApi, connection: { mode: 'fixtures' } };
+}
+
+/**
+ * Live updates from GET /api/events (Server-Sent Events). Calls `onChange` for every issue, report
+ * or stats event and reports the connection state; EventSource reconnects by itself.
+ */
+export function subscribeToEvents(onChange: () => void, onState: (live: boolean) => void): () => void {
+  const es = new EventSource(`${API_URL}/api/events?types=hello,report.created,issue.updated,stats.updated`);
+  es.addEventListener('hello', () => onState(true));
+  for (const type of ['report.created', 'issue.updated', 'stats.updated']) es.addEventListener(type, onChange);
+  es.onerror = () => onState(false);
+  return () => es.close();
 }

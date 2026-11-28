@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { connect, type Api, type Connection } from '../api/client';
+import { connect, subscribeToEvents, type Api, type Connection } from '../api/client';
 import type { Issue, IssueDetail, IssueStatus, Severity, Stats } from '../types/contract';
-import type { Audience, DepartmentAction, DepartmentId, DismissReason, IssueEvent, Notification, ProposedIssueFields } from '../types/proposed';
+import type { Audience, DepartmentAction, DepartmentId, DismissReason, Notification, ProposedIssueFields } from '../types/proposed';
 
 const POLL_MS = Number(import.meta.env.VITE_POLL_MS) || 4000;
+/** With the live event stream connected, polling is only a safety net. */
+const LIVE_POLL_MS = 30_000;
 const FRESH_MS = 6000;
 
 /**
@@ -19,6 +21,7 @@ export function useDashboard(audience: Audience) {
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [live, setLive] = useState(false);
   const known = useRef<Map<string, number> | null>(null); // id -> reportCount
 
   useEffect(() => {
@@ -52,12 +55,30 @@ export function useDashboard(audience: Audience) {
     }
   }, [client, audience]);
 
+  // Against the backend, GET /api/events pushes every change; refetch (debounced) when one arrives.
+  useEffect(() => {
+    if (client?.connection.mode !== 'api') return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = subscribeToEvents(
+      () => {
+        clearTimeout(timer);
+        timer = setTimeout(refresh, 250);
+      },
+      setLive,
+    );
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+      setLive(false);
+    };
+  }, [client, refresh]);
+
   useEffect(() => {
     if (!client) return;
     refresh();
-    const t = setInterval(refresh, POLL_MS);
+    const t = setInterval(refresh, live ? LIVE_POLL_MS : POLL_MS);
     return () => clearInterval(t);
-  }, [client, refresh]);
+  }, [client, refresh, live]);
 
   const setStatus = useCallback(async (id: string, status: IssueStatus) => {
     if (!client) return;
@@ -146,6 +167,7 @@ export function useDashboard(audience: Audience) {
   return {
     api: client?.api ?? null,
     connection: client?.connection ?? null,
+    live,
     issues: scoped,
     stats,
     error,
@@ -165,13 +187,13 @@ export function useDashboard(audience: Audience) {
 
 /** Loads issue + merged reports; reloads whenever the list is refreshed. */
 export function useIssueDetail(api: Api | null, id: string | null, tick: number | null) {
-  const [detail, setDetail] = useState<(IssueDetail & { history: IssueEvent[] }) | null>(null);
+  const [detail, setDetail] = useState<IssueDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!api || !id) return; // stale detail is hidden below by the id check
     let cancelled = false;
-    Promise.all([api.getIssue(id), api.getIssueHistory(id).catch(() => [])])
-      .then(([d, history]) => { if (!cancelled) { setDetail({ ...d, history }); setError(null); } })
+    api.getIssue(id)
+      .then((d) => { if (!cancelled) { setDetail(d); setError(null); } })
       .catch((e: Error) => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
   }, [api, id, tick]);

@@ -1,5 +1,5 @@
 import type { Issue, Report, StatusChange } from '../types/contract';
-import type { IssueEvent } from '../types/proposed';
+import type { IssueActivity } from '../types/proposed';
 import { CATEGORY_LABELS, DISMISS_REASON_LABELS } from '../lib/labels';
 import { DEPARTMENT_LABELS, RETURN_REASON_LABELS } from '../lib/departments';
 import { formatDay, formatTime } from '../lib/format';
@@ -22,14 +22,14 @@ const TONE = {
   neutral: '#8c939e',
 };
 
-function eventItem(e: IssueEvent): Item {
+function eventItem(e: IssueActivity): Item {
   const dept = e.department ? DEPARTMENT_LABELS[e.department] : '';
-  const by = e.actor === 'admin' ? 'Koordinatör' : DEPARTMENT_LABELS[e.actor];
+  const by = e.actorDepartment ? DEPARTMENT_LABELS[e.actorDepartment] : (e.by?.displayName ?? 'Sistem');
   switch (e.kind) {
     case 'assigned':
       return e.fromDepartment
         ? { at: e.at, title: `${dept} birimine aktarıldı`, detail: `Önceki birim: ${DEPARTMENT_LABELS[e.fromDepartment]}`, tone: TONE.assigned }
-        : { at: e.at, title: `${dept} birimine yönlendirildi`, detail: 'Koordinatör atadı', tone: TONE.assigned };
+        : { at: e.at, title: `${dept} birimine yönlendirildi`, detail: `${by} atadı`, tone: TONE.assigned };
     case 'unassigned':
       return { at: e.at, title: `${dept} atamadan çıkarıldı`, tone: TONE.neutral };
     case 'started':
@@ -71,7 +71,8 @@ function statusItem(change: StatusChange): Item | null {
 }
 
 /** Report arrivals plus staff and department actions, oldest first. Consecutive merges collapse. */
-function buildItems(issue: Issue, reports: Report[], history: IssueEvent[]): Item[] {
+function buildItems(issue: Issue, reports: Report[]): Item[] {
+  const history = issue.activity ?? [];
   const sortedReports = [...reports].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   const raw: (Item & { merged?: boolean })[] = [
     ...sortedReports.map((r, k) =>
@@ -84,8 +85,8 @@ function buildItems(issue: Issue, reports: Report[], history: IssueEvent[]): Ite
           }
         : { at: r.createdAt, title: '', tone: TONE.merged, merged: true },
     ),
-    // The proposed event history already covers every status change (with departments and notes);
-    // against the real API only the contract's statusHistory exists.
+    // issue.activity covers every staff status change (with departments and notes); a backend
+    // without the departments feature only has the contract's statusHistory.
     ...(history.length
       ? history.map(eventItem)
       : (issue.statusHistory ?? []).map(statusItem).filter((x): x is Item => x !== null)),
@@ -118,8 +119,8 @@ function buildItems(issue: Issue, reports: Report[], history: IssueEvent[]): Ite
   return items;
 }
 
-export function Timeline({ issue, reports, history }: { issue: Issue; reports: Report[]; history: IssueEvent[] }) {
-  const items = buildItems(issue, reports, history);
+export function Timeline({ issue, reports }: { issue: Issue; reports: Report[] }) {
+  const items = buildItems(issue, reports);
   return (
     <ol className="m-0 list-none p-0">
       {items.map((item, k) => (
