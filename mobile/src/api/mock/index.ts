@@ -151,6 +151,7 @@ async function submitReport(input: NewReport): Promise<SubmitReportResponse> {
     createdAt: now,
     reporterId: input.reporterId,
     photoUrl: input.photoUri,
+    photoStatus: 'public' as const,
     location: input.location,
     note: input.note,
   };
@@ -293,6 +294,11 @@ export const mockApi: Api = {
     issues.set(issueId, updated);
     emitLive({ type: 'issue.updated', change: 'merged', issue: updated });
     return updated;
+  },
+
+  async transcribe() {
+    await sleep(900);
+    return { text: 'Kaldırımın kenarında derin bir çukur var, akşamları çok tehlikeli oluyor.', durationSec: 4 };
   },
 
   // Phone login without SMS: the code is always MOCK_SMS_CODE and is handed back as devCode,

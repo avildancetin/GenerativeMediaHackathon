@@ -43,6 +43,13 @@ The app should feel like a **trustworthy public service**, not a game.
 - "Ben de gördüm" joins without a photo (`hooks/use-join-issue.ts`, proposed confirm endpoint). Joined
   issues are stored with a timestamp (`lib/my-reports.ts`) and listed in Bildirimlerim like own reports.
 - Result screen has a single "Tamam" (plus "Ayrıntıları gör"): following is automatic, no "Takip et".
+- **Voice note** on the note step ("Sesle anlat", `components/voice-note.tsx`, expo-audio): up to 1 min,
+  mono m4a → `POST /api/transcribe` (ElevenLabs Scribe on fal, via the backend) → the text is added to
+  the note field and stays editable. The audio is not stored. Mock mode returns a fixed sentence.
+- **Photo privacy**: the backend publishes a report photo only after its NSFW and face/plate-blur checks
+  (seconds later, `issue.updated` `photo_ready`). Until then `report.photoUrl` / `issue.coverPhotoUrl`
+  are "" (`photoStatus: "processing"`; `"withheld"` if a check failed). The result screen shows the
+  local photo meanwhile; lists fall back to the category icon, the issue page to the map.
 - Bottom sheets that must cover the tab bar use `components/sheet-modal.tsx` (RN Modal + drag to close).
 - **Viewing is public, acting needs a citizen** (team decision against spam): the camera button and
   "Ben de gördüm" go through `requireCitizen()` (`lib/auth-flow.ts`); a guest is sent to sign-in and,
@@ -156,7 +163,8 @@ values are bundled into the app: never put a key there. Restart `expo start` aft
 - Expo SDK 58 (`expo@58.1.0`), Expo Router (headless `expo-router/ui` tabs), React Native 0.88, React 19.3, TS 6.
 - Installed, all work in Expo Go: `expo-image-picker`, `expo-location`, `react-native-maps`,
   `expo-image-manipulator`, `@react-native-async-storage/async-storage`, `react-native-sse`,
-  `expo-secure-store`, `react-native-svg`, `expo-notifications` (remote push: iOS only in Expo Go).
+  `expo-secure-store`, `react-native-svg`, `expo-notifications` (remote push: iOS only in Expo Go),
+  `expo-audio` (voice note; microphone permission text in `app.json`).
 - Add packages only with `npx expo install <pkg>` (SDK-compatible versions), never plain `npm install`.
 - `ios/` and `android/` are generated (Continuous Native Generation) and gitignored; configure native
   things in `app.json` only. iOS permission texts are already set there, in Turkish.

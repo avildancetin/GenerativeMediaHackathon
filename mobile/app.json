@@ -60,7 +60,13 @@
           "recordAudioAndroid": false
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Sorunu sesle anlatabilmeniz için mikrofonu yalnızca kayıt sırasında kullanıyoruz."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

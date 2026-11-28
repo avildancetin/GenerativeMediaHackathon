@@ -88,6 +88,18 @@ export const tr = {
     editPlace: 'Konumu değiştir',
   },
 
+  voice: {
+    start: 'Sesle anlat',
+    stop: 'Bitir',
+    recording: (time: string) => `Kaydediliyor · ${time}`,
+    working: 'Yazıya dökülüyor…',
+    denied: 'Sesle anlatmak için mikrofon izni gerekiyor.',
+    openSettings: 'Ayarları aç',
+    failed: 'Ses kaydı yazıya dökülemedi. Notu yazarak ekleyebilirsin.',
+    empty: 'Ses anlaşılamadı. Tekrar dene ya da yaz.',
+    hint: 'En fazla 1 dakika. Kayıt yazıya dökülür, ses saklanmaz.',
+  },
+
   report: {
     start: 'Sorun bildir: kamerayı aç',
     startShort: 'Bildir',

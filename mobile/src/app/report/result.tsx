@@ -36,6 +36,9 @@ export default function ResultScreen() {
   }
 
   const { verdict, report, issue } = res;
+  // The public photo is published only after the privacy checks (seconds later); meanwhile show the
+  // photo the citizen just took, which never leaves this phone in that form.
+  const photo = report.photoUrl || reportSession.draft()?.photoUri;
   const rejected = verdict === 'rejected';
   const a = report.analysis;
 
@@ -61,7 +64,7 @@ export default function ResultScreen() {
     <View style={[styles.root, { paddingTop: insets.top + Space[2] }]}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.photoWrap}>
-          <Image source={report.photoUrl} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+          <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
           <Glass style={styles.badge}>
             <View style={[styles.badgeMark, { backgroundColor: rejected ? Colors.red : Colors.action }]}>
               <Icon name={rejected ? 'close' : 'check'} size={12} color={Colors.onAction} />
