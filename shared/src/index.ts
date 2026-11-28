@@ -6,7 +6,7 @@
 export const CATEGORIES = [
   { id: 'pothole', en: 'Pothole', tr: 'Çukur', emoji: '🕳️', weight: 1.0 },
   { id: 'sidewalk', en: 'Broken sidewalk', tr: 'Bozuk kaldırım', emoji: '🧱', weight: 0.8 },
-  { id: 'drainage', en: 'Blocked drain', tr: 'Tıkalı rögar / su birikintisi', emoji: '💧', weight: 0.9 },
+  { id: 'drainage', en: 'Blocked drain', tr: 'Drenaj / su birikintisi', emoji: '💧', weight: 0.9 },
   { id: 'streetlight', en: 'Broken streetlight', tr: 'Arızalı sokak lambası', emoji: '💡', weight: 0.7 },
   { id: 'road_sign', en: 'Damaged road sign', tr: 'Hasarlı trafik levhası', emoji: '🪧', weight: 0.8 },
   { id: 'fallen_tree', en: 'Fallen tree', tr: 'Devrilmiş ağaç', emoji: '🌳', weight: 0.9 },
@@ -222,7 +222,7 @@ export interface PhoneStartResponse {
 export interface PhoneVerifyRequest {
   phone: string;
   code: string;
-  displayName: string;
+  displayName?: string; // optional; a new citizen without one is called "Vatandaş"
 }
 /** POST /api/auth/login: staff and admins only. */
 export interface LoginRequest {
