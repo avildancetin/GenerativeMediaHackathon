@@ -37,10 +37,10 @@ export const config = {
    */
   models: {
     visionEndpoint: env('FAL_VISION_ENDPOINT', 'openrouter/router/vision'),
-    analyze: env('ANALYZE_MODEL', 'google/gemini-2.5-flash'),
+    analyze: env('ANALYZE_MODEL', 'google/gemini-3.8-flash'),
     /** Used once if the primary analyze call times out or returns unparseable JSON twice. */
-    analyzeFallback: env('ANALYZE_FALLBACK_MODEL', 'google/gemini-3.8-flash'),
-    dedupe: env('DEDUPE_MODEL', 'google/gemini-2.5-flash'),
+    analyzeFallback: env('ANALYZE_FALLBACK_MODEL', 'google/gemini-2.5-flash'),
+    dedupe: env('DEDUPE_MODEL', 'google/gemini-3.8-flash'),
     fixPreview: env('FIX_PREVIEW_ENDPOINT', 'google/nano-banana-2.1/edit'),
     fixPreviewFallback: env('FIX_PREVIEW_FALLBACK_ENDPOINT', 'fal-ai/flux-2/klein/9b/edit'),
   },
@@ -61,8 +61,8 @@ export const config = {
     dedupeMinConfidence: num('DEDUPE_MIN_CONFIDENCE', 0.7),
     /** Valid photos below this category confidence are rejected as low_confidence. */
     minConfidence: num('MIN_CONFIDENCE', 0.5),
-    analyzeTimeoutMs: num('ANALYZE_TIMEOUT_MS', 6000),
-    dedupeTimeoutMs: num('DEDUPE_TIMEOUT_MS', 5000),
+    analyzeTimeoutMs: num('ANALYZE_TIMEOUT_MS', 20000),
+    dedupeTimeoutMs: num('DEDUPE_TIMEOUT_MS', 20000),
     enableFixPreview: bool('ENABLE_FIX_PREVIEW', false),
     /** Simulated latency of the mock pipeline, so the UIs can show their loading states. */
     mockLatencyMs: num('MOCK_LATENCY_MS', 600),
