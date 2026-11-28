@@ -114,6 +114,11 @@ EXPO_PUBLIC_API_URL=http://<laptop-LAN-IP>:8787   # or the backend's tunnel URL
 EXPO_PUBLIC_USE_MOCK=false
 ```
 
+Verified against Vildan's backend (`backend/api-mock-pipeline`, mock pipeline, JSON store): issues,
+issue detail, submit (multipart), `GET /api/reports?reporterId=` for Bildirimlerim, seed photos.
+Still missing on the backend: `POST /api/issues/:id/confirm` ("Ben de gördüm"); until it exists the
+join shows "Kaydedilemedi" against the real backend (works in mock mode).
+
 `localhost` on a phone is the phone itself, so always use a LAN IP or tunnel URL. `EXPO_PUBLIC_*`
 values are bundled into the app: never put a key there. Restart `expo start` after editing `.env`.
 

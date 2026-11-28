@@ -13,6 +13,8 @@ export const CATEGORY_IDS = [
   'garbage',
   'graffiti',
   'other',
+  // Added in the contract later; new categories go at the end.
+  'public_property',
 ] as const;
 export type CategoryId = (typeof CATEGORY_IDS)[number];
 
@@ -94,10 +96,20 @@ export interface Issue {
   description: string;
   coverPhotoUrl: string;
   fixPreviewUrl?: string;
+  /** Oldest first. Optional here so older payloads (mock, cached) still type-check. */
+  statusHistory?: StatusChange[];
   reportIds: string[];
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
+}
+
+export interface StatusChange {
+  from: IssueStatus | null;
+  to: IssueStatus;
+  at: string;
+  /** null = system (the AI pipeline opened it) */
+  by: { id: string; displayName: string } | null;
 }
 
 export interface SubmitReportResponse {
@@ -122,6 +134,7 @@ export interface Badge {
 
 export interface ReporterProfile {
   reporterId: string;
+  displayName?: string;
   points: number;
   reportsSubmitted: number;
   reportsAccepted: number;
@@ -161,6 +174,8 @@ export interface Api {
   health(): Promise<Health>;
   submitReport(input: NewReport): Promise<SubmitReportResponse>;
   getReport(id: string): Promise<Report>;
+  /** GET /api/reports?reporterId= : this reporter's reports, newest first. */
+  listReports(reporterId: string): Promise<Report[]>;
   getIssues(query?: IssueQuery): Promise<Issue[]>;
   getIssue(id: string): Promise<IssueDetailResponse>;
   getReporter(reporterId: string): Promise<ReporterProfile>;

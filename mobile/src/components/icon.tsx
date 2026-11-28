@@ -45,6 +45,7 @@ const CATEGORY_ICONS: Record<CategoryId, SymbolName> = {
   garbage: { ios: 'trash', android: 'delete', web: 'delete' },
   graffiti: { ios: 'paintbrush', android: 'brush', web: 'brush' },
   other: { ios: 'questionmark.circle', android: 'help', web: 'help' },
+  public_property: { ios: 'chair.lounge', android: 'chair', web: 'chair' },
 };
 
 export type IconName = keyof typeof ICONS;
@@ -56,5 +57,6 @@ export function Icon({ name, size = 20, color = Colors.ink }: Props & { name: Ic
 }
 
 export function CategoryIcon({ category, size = 22, color = Colors.ink }: Props & { category: CategoryId }) {
-  return <SymbolView name={CATEGORY_ICONS[category]} size={size} tintColor={color} />;
+  // A category added to the contract after this build falls back to the generic icon.
+  return <SymbolView name={CATEGORY_ICONS[category] ?? CATEGORY_ICONS.other} size={size} tintColor={color} />;
 }

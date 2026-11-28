@@ -10,6 +10,7 @@ const CATEGORY_WEIGHT: Record<CategoryId, number> = {
   streetlight: 0.7,
   garbage: 0.5,
   other: 0.4,
+  public_property: 0.6,
   graffiti: 0.3,
 };
 

@@ -253,6 +253,10 @@ export const mockApi: Api = {
     return report;
   },
 
+  async listReports(reporterId) {
+    return [...reports.values()].filter((r) => r.reporterId === reporterId).sort((x, y) => y.createdAt.localeCompare(x.createdAt));
+  },
+
   async getIssues(query = {}) {
     await sleep(200);
     let list = [...issues.values()];

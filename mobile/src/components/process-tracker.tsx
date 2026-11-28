@@ -7,6 +7,17 @@ import { formatShortDate } from '@/lib/format';
 
 import { AppText } from './app-text';
 
+/** When the issue reached a stage: creation, the status history's in_progress entry, resolution. */
+function stageDate(issue: Issue, i: number): string | null {
+  if (i === 0) return formatShortDate(issue.createdAt);
+  if (i === 2) {
+    const at = [...(issue.statusHistory ?? [])].reverse().find((c) => c.to === 'in_progress')?.at;
+    return at ? formatShortDate(at) : null;
+  }
+  if (i === 3 && issue.resolvedAt) return formatShortDate(issue.resolvedAt);
+  return null;
+}
+
 /** Index of the stage an issue is in: 0 reported, 1 reviewing, 2 crew on site, 3 resolved. */
 export function stageOf(issue: Issue): number {
   return { open: 1, in_progress: 2, resolved: 3, dismissed: 1 }[issue.status];
@@ -38,7 +49,7 @@ export function ProcessTracker({ issue, compact = false }: { issue: Issue; compa
           {tr.process.stages.map((s, i) => {
             const done = i < stage || resolved;
             const current = i === stage && !resolved;
-            const date = i === 0 ? formatShortDate(issue.createdAt) : i === 3 && issue.resolvedAt ? formatShortDate(issue.resolvedAt) : null;
+            const date = stageDate(issue, i);
             return (
               <View key={s.short} style={styles.step}>
                 <View

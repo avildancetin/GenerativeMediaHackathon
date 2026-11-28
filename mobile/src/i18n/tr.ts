@@ -191,6 +191,7 @@ export const tr = {
     garbage: 'Taşan çöp',
     graffiti: 'Grafiti',
     other: 'Diğer sorun',
+    public_property: 'Hasarlı kent mobilyası',
   } satisfies Record<CategoryId, string>,
 
   severity: {

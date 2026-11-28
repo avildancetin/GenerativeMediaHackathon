@@ -1,9 +1,11 @@
 /**
  * Real backend client. Endpoints and shapes: docs/API_CONTRACT.md.
  */
+import { Platform } from 'react-native';
+
 import { config } from '@/lib/config';
 
-import type { Api, IssueQuery, NewReport } from './types';
+import type { Api, IssueQuery, NewReport, Report } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -45,10 +47,15 @@ export const httpApi: Api = {
 
   health: () => request('/api/health'),
 
-  submitReport(input: NewReport) {
+  async submitReport(input: NewReport) {
     const form = new FormData();
-    // React Native's FormData accepts a { uri, name, type } file descriptor (iOS + Android).
-    form.append('photo', { uri: input.photoUri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+    if (Platform.OS === 'web') {
+      // Browser preview: FormData needs a real Blob.
+      form.append('photo', await (await fetch(input.photoUri)).blob(), 'photo.jpg');
+    } else {
+      // React Native's FormData accepts a { uri, name, type } file descriptor (iOS + Android).
+      form.append('photo', { uri: input.photoUri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+    }
     form.append('lat', String(input.location.lat));
     form.append('lng', String(input.location.lng));
     form.append('reporterId', input.reporterId);
@@ -57,6 +64,9 @@ export const httpApi: Api = {
   },
 
   getReport: (id) => request(`/api/reports/${encodeURIComponent(id)}`),
+
+  listReports: async (reporterId) =>
+    (await request<{ reports: Report[] }>(`/api/reports?reporterId=${encodeURIComponent(reporterId)}&limit=100`)).reports,
 
   getIssues: async (query) => (await request<{ issues: Awaited<ReturnType<Api['getIssues']>> }>(`/api/issues${issueQueryString(query)}`)).issues,
 
