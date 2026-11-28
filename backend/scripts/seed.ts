@@ -85,8 +85,8 @@ const STATUS_MIX: IssueStatus[] = [
 // Demo accounts. Local demo only: these passwords are printed below and must never be used in a real deployment.
 const DEMO_PASSWORD = process.env.SEED_PASSWORD ?? 'demo12345';
 const ACCOUNTS: { id: string; email: string; displayName: string; role: StoredUser['role'] }[] = [
-  { id: 'usr_demo_admin', email: 'admin@demo.city', displayName: 'Demo Admin', role: 'admin' },
-  { id: 'usr_demo_staff', email: 'staff@demo.city', displayName: 'Road Maintenance (demo)', role: 'staff' },
+  { id: 'usr_demo_admin', email: 'admin@demo.city', displayName: 'Demo Yönetici', role: 'admin' },
+  { id: 'usr_demo_staff', email: 'staff@demo.city', displayName: 'Yol Bakım Ekibi (demo)', role: 'staff' },
   ...['Ayşe', 'Mehmet', 'Zeynep', 'Can', 'Elif', 'Emre'].map((name) => ({
     id: `usr_demo_${name.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}`,
     email: `${name.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}@demo.city`,
@@ -94,7 +94,7 @@ const ACCOUNTS: { id: string; email: string; displayName: string; role: StoredUs
     role: 'citizen' as const,
   })),
 ];
-const STAFF = { id: 'usr_demo_staff', displayName: 'Road Maintenance (demo)' };
+const STAFF = { id: 'usr_demo_staff', displayName: 'Yol Bakım Ekibi (demo)' };
 const REPORTERS = ACCOUNTS.filter((a) => a.role === 'citizen').map((a) => a.id);
 
 function svg(category: CategoryId, variant: number): string {
