@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useRef } from 'react';
+import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
@@ -12,8 +13,7 @@ import { LocationPreview } from '@/components/map/location-preview';
 import { ProcessTracker } from '@/components/process-tracker';
 import { Section } from '@/components/section';
 import { SeverityDashes } from '@/components/severity-dashes';
-import { StatusLabel } from '@/components/status-label';
-import { Colors, Fonts, Gutter, Radius, Space, severityTier } from '@/constants/theme';
+import { Colors, Fonts, Gutter, Radius, Space, StatusColors, severityTier } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useJoinIssue } from '@/hooks/use-join-issue';
 import { usePlaceName } from '@/hooks/use-place-name';
@@ -37,27 +37,41 @@ export default function IssueScreen() {
   const { data, error } = useAsync(() => api.getIssue(id), [id]);
   const { state: joinState, join, added } = useJoinIssue(data?.issue ?? null);
   const place = usePlaceName(data?.issue.location ?? null);
+  const scrollY = useRef(new Animated.Value(0)).current;
 
-  const back = (
-    <Pressable
-      onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-      accessibilityRole="button"
-      hitSlop={6}
-      style={[styles.back, { top: insets.top + Space[1] }]}>
-      <Glass solid style={styles.capsule}>
-        <View style={styles.flip}>
-          <Icon name="chevron" size={14} />
-        </View>
-        <AppText variant="label">{tr.common.back}</AppText>
-      </Glass>
-    </Pressable>
+  // "Geri" and the status ride together at the top; once the hero has scrolled away, a ground-coloured
+  // bar fades in behind them so they never sit on top of text.
+  const barH = insets.top + Space[1] + 44 + Space[1];
+  const topBar = (fadeFrom: number) => (
+    <>
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.topFill, { height: barH, opacity: scrollY.interpolate({ inputRange: [fadeFrom - 40, fadeFrom], outputRange: [0, 1], extrapolate: 'clamp' }) }]}
+      />
+      <View style={[styles.topBar, { top: insets.top + Space[1] }]} pointerEvents="box-none">
+        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" hitSlop={6}>
+          <Glass solid style={styles.capsule}>
+            <View style={styles.flip}>
+              <Icon name="chevron" size={14} />
+            </View>
+            <AppText variant="label">{tr.common.back}</AppText>
+          </Glass>
+        </Pressable>
+        {data ? (
+          <Glass solid style={styles.capsule}>
+            <View style={[styles.statusDot, { backgroundColor: StatusColors[data.issue.status] }]} />
+            <AppText variant="label">{tr.status[data.issue.status]}</AppText>
+          </Glass>
+        ) : null}
+      </View>
+    </>
   );
 
   if (!data) {
     return (
       <View style={[styles.root, styles.center]}>
         <AppText muted>{error ? tr.common.errorGeneric : tr.common.loading}</AppText>
-        {back}
+        {topBar(0)}
       </View>
     );
   }
@@ -80,18 +94,17 @@ export default function IssueScreen() {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + (showFooter ? 150 : Space[6]) }} showsVerticalScrollIndicator={false}>
+      <Animated.ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + (showFooter ? 150 : Space[6]) }}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}>
         <View style={[styles.hero, { height: heroH }]}>
           {hasPhoto ? (
             <Image source={issue.coverPhotoUrl} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
           ) : (
             <LocationPreview point={issue.location} zoom={17} />
           )}
-          <View style={[styles.statusPill, { top: insets.top + Space[1] }]}>
-            <Glass solid style={styles.capsule}>
-              <StatusLabel status={issue.status} />
-            </Glass>
-          </View>
         </View>
 
         <View style={styles.page}>
@@ -150,9 +163,9 @@ export default function IssueScreen() {
             </View>
           ) : null}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
-      {back}
+      {topBar(heroH - OVERLAP - barH)}
 
       {showFooter ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + Space[2] }]}>
@@ -173,8 +186,9 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
 
   hero: { width: '100%', backgroundColor: Colors.sunken, overflow: 'hidden' },
-  back: { position: 'absolute', left: Gutter },
-  statusPill: { position: 'absolute', right: Gutter },
+  topFill: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: Colors.ground, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.hairline },
+  topBar: { position: 'absolute', left: Gutter, right: Gutter, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
   capsule: { flexDirection: 'row', alignItems: 'center', gap: Space[1], height: 44, paddingHorizontal: Space[2], borderRadius: Radius.pill, overflow: 'hidden' },
   flip: { transform: [{ rotate: '180deg' }] },
 

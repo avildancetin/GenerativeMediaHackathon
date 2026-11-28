@@ -1,9 +1,11 @@
-import { useImperativeHandle, useRef, type Ref } from 'react';
+import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import MapView from 'react-native-maps';
 
 import type { GeoPoint } from '@/api/types';
 import { distanceMeters } from '@/lib/format';
+
+import { streetCamera } from './location-preview';
 
 export type PinMapHandle = { recenter(point: GeoPoint): void };
 
@@ -18,8 +20,8 @@ export type PinMapProps = {
 
 /** Map nudges smaller than this (user-location updates, settling) are not the citizen moving the pin. */
 const JITTER_M = 3;
-/** Street-level span: close enough to put the pin on the right side of the road. */
-const DELTA = 0.0016;
+/** Street level: close enough to put the pin on the right side of the road. */
+const ZOOM = 17.5;
 
 /**
  * Map for placing the report: the pin is fixed in the middle of the screen (drawn by the screen)
@@ -29,10 +31,13 @@ export function PinMap({ ref, initial, onMoveStart, onSettle }: PinMapProps) {
   const map = useRef<MapView>(null);
   const moving = useRef(false);
   const settled = useRef<GeoPoint | null>(null);
+  // Fixed once: react-native-maps re-sends `initialRegion` on every render, which snapped the map
+  // back to the start whenever this screen re-rendered (the pin could not be moved).
+  const [start] = useState(() => streetCamera(initial, ZOOM));
 
   useImperativeHandle(ref, () => ({
     recenter(p) {
-      map.current?.animateToRegion({ latitude: p.lat, longitude: p.lng, latitudeDelta: DELTA, longitudeDelta: DELTA }, 350);
+      map.current?.animateCamera({ center: { latitude: p.lat, longitude: p.lng } }, { duration: 350 });
     },
   }));
 
@@ -40,7 +45,8 @@ export function PinMap({ ref, initial, onMoveStart, onSettle }: PinMapProps) {
     <MapView
       ref={map}
       style={StyleSheet.absoluteFill}
-      initialRegion={{ latitude: initial.lat, longitude: initial.lng, latitudeDelta: DELTA, longitudeDelta: DELTA }}
+      initialCamera={start}
+      onMapReady={() => map.current?.setCamera(start)}
       mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
       userInterfaceStyle="light"
       showsUserLocation

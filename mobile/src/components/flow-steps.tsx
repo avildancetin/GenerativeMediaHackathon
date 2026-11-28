@@ -32,7 +32,7 @@ export function FlowHeader({ step, top, left }: { step: 1 | 2 | 3; /** Floats at
 function StepText({ step }: { step: 1 | 2 | 3 }) {
   const labels = tr.flow.steps;
   return (
-    <AppText variant="label" color={Colors.muted} accessibilityLabel={tr.flow.a11y(step, labels.length, labels[step - 1])}>
+    <AppText variant="label" color={Colors.ink} accessibilityLabel={tr.flow.a11y(step, labels.length, labels[step - 1])}>
       {tr.flow.label(step, labels.length, labels[step - 1])}
     </AppText>
   );

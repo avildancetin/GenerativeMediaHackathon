@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
 import { AppText } from '@/components/app-text';
-import { Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
 import { PillButton } from '@/components/pill-button';
 import { Colors, Gutter, Radius, Space } from '@/constants/theme';
@@ -69,18 +68,11 @@ export default function AnalyzingScreen() {
     };
   }, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const stageLabel = failed ? tr.analyzing.failedShort : tr.analyzing.stages[Math.min(step, 3)];
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + Space[2], paddingBottom: insets.bottom + Space[2] }]}>
       <View style={styles.photoWrap}>
         {draft ? <Image source={draft.photoUri} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-        <Glass style={styles.status}>
-          {failed ? <Icon name="close" size={14} color={Colors.red} /> : <ActivityIndicator size="small" color={Colors.ink} />}
-          <AppText variant="label" numberOfLines={1}>
-            {stageLabel}
-          </AppText>
-        </Glass>
       </View>
 
       <View style={styles.text}>
@@ -127,7 +119,6 @@ export default function AnalyzingScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.ground, paddingHorizontal: Gutter, gap: Space[3] },
   photoWrap: { width: '100%', aspectRatio: 4 / 3, borderRadius: Radius.hero, overflow: 'hidden', backgroundColor: Colors.sunken, justifyContent: 'flex-end' },
-  status: { flexDirection: 'row', alignItems: 'center', gap: Space[1], alignSelf: 'flex-start', margin: Space[1.5], height: 40, paddingHorizontal: Space[1.5], borderRadius: Radius.pill, overflow: 'hidden' },
   text: { gap: Space[1] },
   stage: { flexDirection: 'row', alignItems: 'center', gap: Space[1.5], minHeight: 48 },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.hairline },

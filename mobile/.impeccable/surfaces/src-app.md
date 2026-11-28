@@ -54,6 +54,9 @@ Pinned look (user's reference, quoted: "soft off-white, thin geometric type, bla
 - Round 11: step indicator back to a top-right capsule, text only ("Adım 1/3 · Fotoğraf"); location
   address no longer flickers (jitter ignored, debounced geocoder, last address kept dimmed); sheet
   pages resolve their join action up front; map previews use a street-level camera instead of a region.
+- Round 12: step label in ink; analyzing drops the pill on the photo (the checklist says it);
+  issue detail keeps "Geri" and the status as two equal fixed capsules with a ground bar fading in
+  behind them on scroll; all maps use a stable initial camera (street level, pin can move again).
 
 ## Direction contract
 

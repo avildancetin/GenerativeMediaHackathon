@@ -69,7 +69,7 @@ The app should feel like a **trustworthy public service**, not a game.
 | `/report/camera` | `src/app/report/camera.tsx` | Step 1: our camera, then confirm the still ("Yeniden çek" / "Fotoğrafı kullan") |
 | `/report/location` | `src/app/report/location.tsx` | Step 2: fixed pin over a movable map, address, distance check |
 | `/report/details` | `src/app/report/details.tsx` | Step 3: optional note, photo + place summary, "Belediyeye bildir" |
-| `/report/analyzing` | `src/app/report/analyzing.tsx` | Submits; photo with a status pill and a four-step checklist |
+| `/report/analyzing` | `src/app/report/analyzing.tsx` | Submits; the photo and a four-step checklist |
 | `/report/result` | `src/app/report/result.tsx` | Photo with verdict badge, rows (issue, severity, tracking number), "Tamam" |
 | `/issue/[id]` | `src/app/issue/[id].tsx` | Issue detail: photo (or map of the spot) as hero, page slides over it; severity, three numbers, Süreç, Konum; "Ben de gördüm" footer (hidden on own issue) |
 
@@ -137,6 +137,9 @@ markdown) or the index at `https://docs.expo.dev/llms.txt`.
 - `react-native-maps` does not render on web. `components/map/issue-map.web.tsx` is a flat
   stand-in for layout checks only; judge the real map on a phone.
 - Custom marker views are snapshotted: keep `tracksViewChanges` on until they render (see `IssuePin`).
+- react-native-maps (Fabric) re-sends `initialRegion` / `region` / `camera` on every render and applies
+  them before the view has a size (city-wide zoom, maps snapping back). Use a stable `initialCamera`
+  (`streetCamera()` in `map/location-preview.tsx`) plus `setCamera` in `onMapReady`; move with `animateCamera`.
 
 ## Done when
 
