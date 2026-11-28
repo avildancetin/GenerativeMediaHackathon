@@ -72,6 +72,8 @@ if (process.env.NODE_ENV !== 'test') {
     console.log(`pipeline mode: ${config.mode}${config.mode === 'mock' ? ' (no FAL_KEY, zero cost)' : ''}`);
     console.log(`storage: ${store.describe}`);
     for (const [k, v] of Object.entries(modelSummary())) console.log(`  ${k.padEnd(16)} ${v}`);
+    if (config.sms.devFixedCode) console.warn('SMS: demo mode, every phone login code is the fixed SMS_DEV_CODE');
+    else if (process.env.SMS_DEV_CODE) console.warn('SMS: SMS_DEV_CODE ignored (needs exactly 6 digits and SMS_MODE=dev); codes are random');
     if (config.auth.disableStaffAuth) console.warn('WARNING: DISABLE_STAFF_AUTH=true, anyone can change issue status');
   });
 }
