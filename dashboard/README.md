@@ -29,21 +29,6 @@ The panel talks only to the backend (`docs/API_CONTRACT.md`), never to fal. Conf
 
 The pill in the top-right corner shows which source is active.
 
-## Against the real backend
-
-- **Staff login.** With a live backend the panel opens on a login screen (`POST /api/auth/login`); the
-  bearer token is kept in `localStorage` and sent on every request, so status changes are accepted.
-  Citizen accounts are refused. Log out from the avatar at the bottom of the side rail. After
-  `npm run seed` in `backend/`: `staff@demo.city` / `demo12345`. Fixture mode needs no login.
-- **Live updates.** The panel listens to `GET /api/events` (Server-Sent Events): new reports, merges,
-  status changes and stats arrive within a second. Polling drops to every 30 s as a safety net and
-  goes back to `VITE_POLL_MS` if the stream disconnects.
-- **Status history.** The issue card shows `issue.statusHistory` ("Durum geçmişi"): who moved it to
-  which status and when.
-- **Not used with the real backend (team decision):** staff severity override and dismiss reasons.
-  The backend keeps the AI's severity and stores only the status, so those controls only appear in
-  fixture mode. "Geçersiz say" is a plain status change.
-
 ## Layout
 
 | Path | What |
@@ -54,8 +39,24 @@ The pill in the top-right corner shows which source is active.
 | `src/hooks/useDashboard.ts` | Connection, polling, optimistic status updates, "new report" highlighting |
 | `src/components/` | Icon side rail (with system status and shortcut popovers), floating worklist card with status chips, filter panel, ranked table, Leaflet map, floating issue detail card |
 | `src/lib/ui.ts` | Shared class strings (card, buttons) |
-| `src/auth/session.ts`, `src/components/LoginScreen.tsx` | Staff login. **Backend up:** real login (`POST /api/auth/login`, staff and admins only); the token is kept by `src/api/client.ts` ("oturumumu açık tut" = localStorage, otherwise this tab only), re-checked at start, any 401 returns to the login screen, sign-out revokes it. **Fixture mode:** demo sign-in, any well-formed email and non-empty password. The password is never stored. |
-| `src/types/proposed.ts` | **Proposed, not in the contract yet:** (1) resolution notice: staff send a photo of the repaired spot to everyone who reported a resolved issue (`POST/GET /api/issues/:id/resolution-notice`); (2) staff overrides: change the AI's severity or revert to it (`PATCH { severity }`, with `aiSeverity` on `Issue`) and a required reason when dismissing (`PATCH { status: 'dismissed', dismissReason }`). All of it works in fixture mode. Against the real API, severity editing and notices are disabled, and dismissing sends only the status, until the contract adds them and `supportsResolutionNotice` / `supportsStaffOverrides` are switched on in `src/api/client.ts`. |
+| `src/auth/session.ts`, `src/components/LoginScreen.tsx` | **Real login against the backend** (`POST /api/auth/login`, bearer token in local or session storage, revoked on sign-out; a 401 sends you back to the login screen). The backend account decides the view: admin and Koordinatör accounts get the coordinator view, a staff account the view of its unit (`user.directorate`). Without a backend (fixtures) the same seven demo accounts sign in locally. The login screen's one-click buttons fill in the backend seed accounts (`koordinator@demo.city`, `staff@demo.city` = Fen İşleri, `iski@`, `destek@`, `trafik@`, `park@`, `temizlik@demo.city`, password `demo12345`). |
+| `src/lib/departments.ts` | Departments and the category → department suggestion: pothole and sidewalk → Fen İşleri, drainage → İSKİ, streetlight → Destek Hizmetleri, road sign → Trafik, fallen tree → Park ve Bahçeler, garbage and graffiti → Temizlik İşleri, other → no suggestion. No suggestion is shown when the suggested department already sent the issue back as not theirs. |
+| `src/types/proposed.ts` | Shapes the console works with. Assignment, department actions, notifications and the issue history are now in the contract ("Routing") and on against the real backend (`supportsAssignment`, `supportsDepartments` in `src/api/client.ts`); the client maps the backend's `directorate` / `assignmentHistory` to `assignedTo` / `assignedAt` / `returned`. Severity override and dismiss reasons stay fixture-only (`supportsStaffOverrides: false`: the backend keeps the AI's severity). |
+
+## Roles
+
+| | Coordinator (`koordinator@demo.city`, or the admin) | Department (e.g. `iski@demo.city`) |
+| --- | --- | --- |
+| Sees | Every issue, a "Birim" column and filter, "Geri gönderildi" / "Onarılamadı" tags | Only issues assigned to it (the backend also refuses changes to other units' issues) |
+| Assign / reassign | Yes, with the suggested department one click away, or "Önerileri uygula" in the worklist header to assign every open, unassigned issue in view to its suggestion (after a confirm that shows the count per department) | No |
+| Severity (fixtures only), dismiss, reopen | Yes | No |
+| Resolve | Yes | Yes |
+| Send back | | "Başka bir birimin sorumluluk alanı" (note optional) or "Onarılamadı" (note required); the issue returns to the coordinator as open |
+| Notifications (bell in the side rail) | Department resolved / sent back, with the note | New assignment, assignment taken back |
+
+A sent-back reason stays on the issue after reassignment ("Daha önce … geri gönderdi") and in the timeline.
+
+In fixture mode the data lives in memory, so sign out and sign in as another account in the same tab to see both sides; a page reload resets it.
 
 ## Design rules
 

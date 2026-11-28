@@ -1,13 +1,14 @@
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { MapContainer, TileLayer } from 'react-leaflet';
-import { ArrowRight, Eye, EyeOff, Layers, Loader2, Lock, Mail, MapPinned, ShieldCheck } from 'lucide-react';
-import { backendAvailable } from '../api/client';
-import { EMAIL_PATTERN, signIn, type Session } from '../auth/session';
+import { ArrowRight, Building2, Eye, EyeOff, Layers, Loader2, Lock, Mail, MapPinned, ShieldCheck } from 'lucide-react';
+import { ACCOUNTS, DEMO_PASSWORD, EMAIL_PATTERN, signIn, type Session } from '../auth/session';
+import { DEPARTMENT_SHORT } from '../lib/departments';
 import { card, primaryButton } from '../lib/ui';
 
 const FEATURES = [
   { icon: ShieldCheck, title: 'AI ile doğrulanmış ihbarlar', text: 'Her fotoğraf kontrol edilir, kategorisi ve önemi saniyeler içinde belirlenir.' },
   { icon: Layers, title: 'Kopyalar otomatik birleşir', text: 'Aynı sorunun on ihbarı tek bir iş kaydına dönüşür.' },
+  { icon: Building2, title: 'Doğru birime tek tıkla', text: 'Sistem sorumlu birimi önerir; iş, birimin listesine anında düşer.' },
 ];
 
 const field =
@@ -23,11 +24,6 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (s: Session) => void }
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forgotOpen, setForgotOpen] = useState(false);
-  // Real backend → real staff login; no backend (fixtures) → demo sign-in. Decides the note below.
-  const [backend, setBackend] = useState<boolean | null>(null);
-  useEffect(() => {
-    void backendAvailable().then(setBackend, () => setBackend(true));
-  }, []);
 
   const emailError = touched.email && !EMAIL_PATTERN.test(email.trim()) ? 'Geçerli bir e-posta adresi girin.' : null;
   const passwordError = touched.password && !password ? 'Şifrenizi girin.' : null;
@@ -44,6 +40,13 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (s: Session) => void }
       setError((err as Error).message);
       setSubmitting(false);
     }
+  };
+
+  const fillAccount = (accountEmail: string) => {
+    setEmail(accountEmail);
+    setPassword(DEMO_PASSWORD);
+    setTouched({ email: false, password: false });
+    setError(null);
   };
 
   const trackCaps = (e: KeyboardEvent<HTMLInputElement>) => setCapsLock(e.getModifierState?.('CapsLock') ?? false);
@@ -99,7 +102,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (s: Session) => void }
           <div className="flex flex-1 items-center">
             <form onSubmit={submit} noValidate className={`${card} pop-in w-full max-w-[420px] p-8`} aria-labelledby="login-title">
               <h1 id="login-title" className="m-0 text-[24px] font-semibold tracking-tight">Tekrar hoş geldiniz</h1>
-              <p className="m-0 mt-1.5 text-[13.5px] text-ink-2">Belediye hesabınızla giriş yaparak iş listesine ulaşın.</p>
+              <p className="m-0 mt-1.5 text-[13.5px] text-ink-2">Koordinatör ya da birim hesabınızla giriş yapın.</p>
 
               <div className="mt-7 flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
@@ -114,7 +117,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (s: Session) => void }
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       onBlur={() => setTouched((t) => ({ ...t, email: true }))}
-                      placeholder="ad.soyad@belediye.bel.tr"
+                      placeholder="birim@bel.tr"
                       aria-invalid={!!emailError}
                       aria-describedby={emailError ? 'email-error' : undefined}
                       className="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-ink-3"
@@ -185,11 +188,28 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (s: Session) => void }
                 </button>
               </div>
 
-              <p className="m-0 mt-6 border-t border-line pt-4 text-[11.5px] leading-relaxed text-ink-3">
-                {backend === false
-                  ? 'Demo sürümü (sunucu kapalı, test verisi): geçerli formatta herhangi bir e-posta ve şifreyle giriş yapabilirsiniz.'
-                  : 'Koordinatör ve personel hesapları yönetici tarafından açılır. Vatandaşlar mobil uygulamaya telefon numarasıyla girer.'}
-              </p>
+              <div className="mt-6 border-t border-line pt-4">
+                <p className="m-0 text-[11.5px] font-semibold text-ink-2">Demo hesapları</p>
+                <p className="m-0 mt-0.5 text-[11.5px] text-ink-3">Birine tıklayın, bilgiler otomatik dolsun.</p>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {ACCOUNTS.map((a) => {
+                    const on = email.trim().toLocaleLowerCase('tr') === a.email;
+                    return (
+                      <button
+                        key={a.email}
+                        type="button"
+                        onClick={() => fillAccount(a.email)}
+                        title={a.email}
+                        className={`rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                          on ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-ink-2 hover:bg-hover hover:text-ink'
+                        }`}
+                      >
+                        {a.role.kind === 'admin' ? 'Koordinatör (admin)' : DEPARTMENT_SHORT[a.role.department]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </form>
           </div>
 

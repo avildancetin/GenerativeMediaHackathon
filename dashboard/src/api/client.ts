@@ -1,5 +1,5 @@
 import type { AuthResponse, Health, Issue, IssueDetail, IssueStatus, Severity, Stats, User } from '../types/contract';
-import type { DismissReason, ResolutionNotice } from '../types/proposed';
+import type { Audience, DepartmentAction, DepartmentId, DismissReason, IssueEvent, Notification, ProposedIssueFields } from '../types/proposed';
 
 // Data source selection (env vars, see .env.example):
 //   VITE_DATA_SOURCE = auto (default) | api | fixtures
@@ -21,24 +21,34 @@ export interface Api {
   patchIssue(id: string, status: IssueStatus): Promise<Issue>;
   getStats(): Promise<Stats>;
 
-  /** Proposed resolution notice (see types/proposed.ts). False until the backend implements it. */
-  supportsResolutionNotice: boolean;
-  getResolutionNotice(id: string): Promise<ResolutionNotice | null>;
-  sendResolutionNotice(id: string, photo: File, message: string): Promise<ResolutionNotice>;
-
   /** Proposed staff overrides (see types/proposed.ts). */
   supportsStaffOverrides: boolean;
   /** Staff severity override; null reverts to the AI's value. */
   setSeverity(id: string, severity: Severity | null): Promise<Issue>;
   /** Dismiss with a reason. Without contract support only the status change is sent. */
   dismissIssue(id: string, reason: DismissReason): Promise<Issue>;
+
+  /** Department assignment (contract "Routing"). */
+  supportsAssignment: boolean;
+  /** Assign to a department (an open issue moves to in_progress); null unassigns. */
+  assignIssue(id: string, department: DepartmentId | null): Promise<Issue>;
+
+  /** Department workflow and notifications (contract "Routing"). */
+  supportsDepartments: boolean;
+  /** Department user: resolve, or send back ("başka birimin alanı" / "onarılamadı"). */
+  departmentAction(id: string, action: DepartmentAction, note?: string): Promise<Issue>;
+  /** The caller's notifications. The real backend takes the audience from the auth token. */
+  listNotifications(audience: Audience): Promise<Notification[]>;
+  markNotificationsRead(audience: Audience, ids?: string[]): Promise<void>;
+  /** Staff and department actions on one issue, oldest first. */
+  getIssueHistory(id: string): Promise<IssueEvent[]>;
 }
 
 const notInContract = () => Promise.reject(new Error('This action is not in the API contract yet'));
 
-// ---- Staff session (contract: "Accounts"). The bearer token is kept in localStorage ("Beni
-// hatırla": survives closing the browser) or sessionStorage (this tab only). Status changes,
-// analytics and export need it; reads do not.
+// ---------------------------------------------------------------- auth (contract "Accounts")
+// The bearer token from POST /api/auth/login lives in localStorage ("Beni hatırla": survives closing
+// the browser) or sessionStorage (this tab only). Everything a staff member changes needs it.
 
 const TOKEN_KEY = 'civiclens.staffToken';
 
@@ -122,7 +132,7 @@ async function request<T>(path: string, init?: RequestInit & { timeoutMs?: numbe
   }
 }
 
-/** Logs a staff member in. Citizens are refused here: the panel is for municipality staff. */
+/** Logs a dashboard account in. Citizens are refused here: the panel is for municipality staff. */
 export async function login(email: string, password: string, remember = true): Promise<User> {
   const res = await request<AuthResponse>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
   if (res.user.role === 'citizen') {
@@ -143,7 +153,7 @@ export async function logout(): Promise<void> {
   }
 }
 
-/** The logged-in staff member, or null when there is no valid staff session. */
+/** The logged-in dashboard account, or null when there is no valid session. */
 export async function currentUser(): Promise<User | null> {
   if (!session.token) return null;
   try {
@@ -158,25 +168,56 @@ export async function currentUser(): Promise<User | null> {
   }
 }
 
+// ---------------------------------------------------------------- issues
+
+/**
+ * The backend keeps routing as `directorate` + `assignmentHistory` (contract "Routing"); the
+ * console works with assignedTo / assignedAt / returned (types/proposed.ts). Same facts, mapped here.
+ */
+function withRouting(issue: Issue): Issue {
+  const history = issue.assignmentHistory ?? [];
+  const assignedTo = issue.directorate ?? undefined;
+  const lastAssign = [...history].reverse().find((h) => h.kind === 'assigned' && h.to === assignedTo);
+  const lastReturn = [...history].reverse().find((h) => h.kind === 'returned');
+  const proposed: ProposedIssueFields = {
+    ...(assignedTo ? { assignedTo, ...(lastAssign ? { assignedAt: lastAssign.at } : {}) } : {}),
+    ...(lastReturn?.from
+      ? { returned: { department: lastReturn.from, reason: lastReturn.reason ?? 'other_department', ...(lastReturn.note ? { note: lastReturn.note } : {}), at: lastReturn.at } }
+      : {}),
+  };
+  return { ...issue, ...proposed } as Issue;
+}
+
+const issuePath = (id: string) => `/api/issues/${encodeURIComponent(id)}`;
+
 const httpApi: Api = {
-  listIssues: () => request<{ issues: Issue[] }>('/api/issues?limit=500').then((r) => r.issues),
-  getIssue: (id) => request<IssueDetail>(`/api/issues/${encodeURIComponent(id)}`),
-  patchIssue: (id, status) =>
-    request<Issue>(`/api/issues/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  listIssues: () => request<{ issues: Issue[] }>('/api/issues?limit=500').then((r) => r.issues.map(withRouting)),
+  getIssue: (id) => request<IssueDetail>(issuePath(id)).then((d) => ({ ...d, issue: withRouting(d.issue) })),
+  patchIssue: (id, status) => request<Issue>(issuePath(id), { method: 'PATCH', body: JSON.stringify({ status }) }).then(withRouting),
   getStats: () => request<Stats>('/api/stats'),
-  // Switch on (and call the endpoints in types/proposed.ts) once the contract PR lands.
-  supportsResolutionNotice: false,
-  getResolutionNotice: async () => null,
-  sendResolutionNotice: notInContract,
+  // The backend keeps the AI's severity and stores no dismiss reason (team decision).
   supportsStaffOverrides: false,
   setSeverity: notInContract,
-  // Contract only accepts { status } today, so the reason is not sent (see types/proposed.ts).
   dismissIssue: (id) => httpApi.patchIssue(id, 'dismissed'),
+  supportsAssignment: true,
+  assignIssue: (id, department) =>
+    request<Issue>(`${issuePath(id)}/assign`, { method: 'POST', body: JSON.stringify({ directorate: department }) }).then(withRouting),
+  supportsDepartments: true,
+  departmentAction: (id, action, note) =>
+    action === 'resolve'
+      ? httpApi.patchIssue(id, 'resolved')
+      : request<Issue>(`${issuePath(id)}/return`, { method: 'POST', body: JSON.stringify({ reason: action, ...(note ? { note } : {}) }) }).then(withRouting),
+  // The audience comes from the token on the backend.
+  listNotifications: () => request<{ notifications: Notification[] }>('/api/notifications').then((r) => r.notifications),
+  markNotificationsRead: async (_audience, ids) => {
+    await request('/api/notifications/read', { method: 'POST', body: JSON.stringify(ids ? { ids } : {}) });
+  },
+  getIssueHistory: (id) => request<{ events: IssueEvent[] }>(`${issuePath(id)}/history`).then((r) => r.events),
 };
 
 /**
- * Whether the real backend answers (same rule as connect()): decides between a real staff login
- * and the fixture-mode demo login. VITE_DATA_SOURCE=api makes an unreachable backend an error.
+ * Whether the real backend answers (same rule as connect()): decides between a real login and the
+ * fixture-mode demo login. VITE_DATA_SOURCE=api makes an unreachable backend an error.
  */
 export async function backendAvailable(): Promise<boolean> {
   if (SOURCE === 'fixtures') return false;
@@ -189,6 +230,9 @@ export async function backendAvailable(): Promise<boolean> {
     return false;
   }
 }
+
+/** Live event payloads carry the backend issue shape; the console needs the mapped one. */
+export const mapIssue = withRouting;
 
 export async function connect(): Promise<{ api: Api; connection: Connection }> {
   if (SOURCE !== 'fixtures') {

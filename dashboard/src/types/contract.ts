@@ -1,3 +1,5 @@
+import type { DepartmentId, ReturnReason } from './proposed';
+
 // Mirror of docs/API_CONTRACT.md (v0).
 // Temporary copy: shared/ is still empty. Once shared/src/index.ts exists, delete this file and
 // import from '@shared' instead (see shared/AGENTS.md). Do not add fields here that are not in the contract.
@@ -94,6 +96,11 @@ export interface Issue {
   fixPreviewUrl?: string;
   /** Oldest first: the AI pipeline opened it (by: null), then every staff status change. */
   statusHistory: StatusChange[];
+  // Routing (contract "Routing"). The backend always sends these; fixtures use the proposed
+  // assignedTo / returned fields instead (types/proposed.ts), so they are optional here.
+  suggestedDirectorate?: DepartmentId | null;
+  directorate?: DepartmentId | null;
+  assignmentHistory?: AssignmentChange[];
   reportIds: string[];
   createdAt: string;
   updatedAt: string;
@@ -104,10 +111,20 @@ export interface StatusChange {
   from: IssueStatus | null; // null for the creation entry
   to: IssueStatus;
   at: string;
-  by: { id: string; displayName: string } | null; // null = system (AI pipeline)
+  by: { id: string; displayName: string; directorate?: DepartmentId } | null; // null = system (AI pipeline)
 }
 
 // ---- Accounts (staff login). Contract: "Accounts".
+
+export interface AssignmentChange {
+  kind: 'assigned' | 'unassigned' | 'returned';
+  from: DepartmentId | null;
+  to: DepartmentId | null;
+  at: string;
+  by: { id: string; displayName: string };
+  reason?: ReturnReason;
+  note?: string;
+}
 
 export type UserRole = 'citizen' | 'staff' | 'coordinator' | 'admin';
 
@@ -119,6 +136,8 @@ export interface User {
   email: string;
   displayName: string;
   role: UserRole;
+  /** Staff only: their unit (contract "Routing"). */
+  directorate?: DepartmentId;
   createdAt: string;
 }
 
@@ -130,7 +149,7 @@ export interface AuthResponse {
 
 // ---- Realtime (GET /api/events, Server-Sent Events). Contract: "Realtime events".
 
-export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview';
+export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview' | 'assigned';
 
 export type ServerEvent =
   | { type: 'hello'; pipelineMode: 'fal' | 'mock'; serverTime: string }

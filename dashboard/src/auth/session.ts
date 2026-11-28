@@ -1,21 +1,49 @@
-// Staff session for the console.
-// - Backend up: a real login (POST /api/auth/login, staff and admins only, contract "Accounts"). The
-//   backend returns a bearer token that api/client.ts keeps and sends on every request; status
-//   changes need it. Wrong credentials and citizen accounts get the backend's Turkish error.
-// - Fixture mode (no backend): the demo sign-in as before; any well-formed email and non-empty
-//   password signs in, nothing is verified.
+// Session for the console.
+// - Backend up: a real login (POST /api/auth/login, dashboard accounts only, contract "Accounts").
+//   The backend returns a bearer token that api/client.ts keeps and sends on every request. The
+//   account's role decides the view: admin and Koordinatör see everything and route issues
+//   (Role 'admin'); a staff account works in one unit (Role 'department').
+// - Fixture mode (no backend): the demo accounts below sign in locally with DEMO_PASSWORD.
 // The password is never stored.
 import { backendAvailable, currentUser, login, logout, session as apiSession } from '../api/client';
-import type { UserRole } from '../types/contract';
+import type { User, UserRole } from '../types/contract';
+import type { DepartmentId, Role } from '../types/proposed';
 
 export interface Session {
   email: string;
   name: string;
+  role: Role;
   signedInAt: string;
   /** 'api' = real backend login (a token exists); 'demo' = fixture mode. */
   mode: 'api' | 'demo';
-  role?: UserRole;
+  /** The backend account role (api mode), for the profile label. */
+  accountRole?: UserRole;
 }
+
+export interface Account {
+  email: string;
+  name: string;
+  role: Role;
+}
+
+/**
+ * Demo password: the backend's `npm run seed` accounts use it, and fixture mode accepts it for the
+ * same accounts, so the login picker works with and without the backend.
+ */
+export const DEMO_PASSWORD = 'demo12345';
+
+const dept = (email: string, name: string, department: DepartmentId): Account => ({ email, name, role: { kind: 'department', department } });
+
+/** Same emails as the backend seed (backend/scripts/seed.ts). */
+export const ACCOUNTS: Account[] = [
+  { email: 'koordinator@demo.city', name: 'Demo Koordinatör', role: { kind: 'admin' } },
+  dept('iski@demo.city', 'İSKİ Personeli (demo)', 'iski'),
+  dept('staff@demo.city', 'Fen İşleri Personeli (demo)', 'fen_isleri'),
+  dept('destek@demo.city', 'Destek Hizmetleri Personeli (demo)', 'destek_hizmetleri'),
+  dept('trafik@demo.city', 'Trafik Personeli (demo)', 'trafik'),
+  dept('park@demo.city', 'Park ve Bahçeler Personeli (demo)', 'park_bahce'),
+  dept('temizlik@demo.city', 'Temizlik İşleri Personeli (demo)', 'temizlik'),
+];
 
 const KEY = 'civiclens.session';
 
@@ -41,26 +69,17 @@ export function loadSession(): Session | null {
     try {
       const raw = s.getItem(KEY);
       if (!raw) continue;
-      const parsed = JSON.parse(raw) as Session;
-      // Older demo sessions have no mode; a real-login session without its token is not usable.
-      const session: Session = { ...parsed, mode: parsed.mode ?? 'demo' };
-      if (session.mode === 'api' && !apiSession.token) return null;
+      const session = JSON.parse(raw) as Session;
+      // Sessions from before roles existed must sign in again; a real login needs its token.
+      if (!session.role || !session.mode) continue;
+      if (session.mode === 'api' && !apiSession.token) continue;
+      if (session.mode === 'demo' && !ACCOUNTS.some((a) => a.email === session.email)) continue;
       return session;
     } catch {
       /* ignore corrupt or blocked storage */
     }
   }
   return null;
-}
-
-/** "ayse.yilmaz@kadikoy.bel.tr" → "Ayse Yilmaz" (demo mode only; real logins use the account name) */
-function nameFromEmail(email: string): string {
-  return email
-    .split('@')[0]
-    .split(/[._-]+/)
-    .filter(Boolean)
-    .map((p) => p.charAt(0).toLocaleUpperCase('tr') + p.slice(1))
-    .join(' ');
 }
 
 function save(session: Session, remember: boolean) {
@@ -71,8 +90,15 @@ function save(session: Session, remember: boolean) {
   }
 }
 
+/** Backend account → console view. A staff account without a unit cannot use the console. */
+function roleOf(user: User): Role {
+  if (user.role === 'admin' || user.role === 'coordinator') return { kind: 'admin' };
+  if (user.role === 'staff' && user.directorate) return { kind: 'department', department: user.directorate };
+  throw new Error('Bu hesaba bir birim atanmamış. Yöneticinize başvurun.');
+}
+
 export async function signIn(email: string, password: string, remember: boolean): Promise<Session> {
-  const trimmed = email.trim().toLowerCase();
+  const trimmed = email.trim().toLocaleLowerCase('tr');
   if (!EMAIL_PATTERN.test(trimmed)) throw new Error('Geçerli bir e-posta adresi girin.');
   if (!password) throw new Error('Şifrenizi girin.');
 
@@ -80,19 +106,23 @@ export async function signIn(email: string, password: string, remember: boolean)
     // Real login. Errors (wrong password, citizen account, too many attempts) come from the backend
     // in Turkish and are shown as they are.
     const user = await login(trimmed, password, remember);
-    const session: Session = {
-      email: user.email,
-      name: user.displayName,
-      signedInAt: new Date().toISOString(),
-      mode: 'api',
-      role: user.role,
-    };
+    let role: Role;
+    try {
+      role = roleOf(user);
+    } catch (e) {
+      await logout();
+      throw e;
+    }
+    const session: Session = { email: user.email, name: user.displayName, role, signedInAt: new Date().toISOString(), mode: 'api', accountRole: user.role };
     save(session, remember);
     return session;
   }
 
   await new Promise((r) => setTimeout(r, 450)); // demo: feels like a request; keeps the loading state visible
-  const session: Session = { email: trimmed, name: nameFromEmail(trimmed), signedInAt: new Date().toISOString(), mode: 'demo' };
+  const account = ACCOUNTS.find((a) => a.email === trimmed);
+  if (!account) throw new Error('Bu e-posta ile kayıtlı bir hesap yok.');
+  if (password !== DEMO_PASSWORD) throw new Error('Şifre hatalı.');
+  const session: Session = { email: account.email, name: account.name, role: account.role, signedInAt: new Date().toISOString(), mode: 'demo' };
   save(session, remember);
   return session;
 }
@@ -113,7 +143,11 @@ export async function signOut(): Promise<void> {
 export async function validateSession(session: Session): Promise<boolean> {
   if (session.mode !== 'api') return true;
   try {
-    return (await currentUser()) !== null;
+    const user = await currentUser();
+    if (!user) return false;
+    // Role or unit changed by the admin (the backend logs the account out then, but be safe).
+    const role = roleOf(user);
+    return role.kind === session.role.kind && (role.kind === 'admin' || (session.role.kind === 'department' && role.department === session.role.department));
   } catch {
     return true; // backend unreachable right now: keep the session, the next request decides
   }
@@ -123,3 +157,6 @@ export function initials(name: string): string {
   const parts = name.split(' ').filter(Boolean);
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toLocaleUpperCase('tr') || '?';
 }
+
+export const isAdmin = (s: Session) => s.role.kind === 'admin';
+export const departmentOf = (s: Session): DepartmentId | null => (s.role.kind === 'department' ? s.role.department : null);

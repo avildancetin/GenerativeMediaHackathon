@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Activity, Keyboard, LayoutList, LogOut, MapPinned, SlidersHorizontal, UserRound } from 'lucide-react';
+import { Activity, Bell, CircleCheck, Inbox, Keyboard, LayoutList, LogOut, MapPinned, SlidersHorizontal, Undo2, UserMinus, UserRound, Wrench } from 'lucide-react';
 import { API_URL, type Connection } from '../api/client';
-import { ROLE_TR, type Stats } from '../types/contract';
+import type { Stats } from '../types/contract';
 import { initials, type Session } from '../auth/session';
+import type { Notification, NotificationKind } from '../types/proposed';
+import { DEPARTMENT_LABELS, RETURN_REASON_LABELS } from '../lib/departments';
 import { formatAgo, formatDateTime, formatMs, formatNumber, formatUsd, percent } from '../lib/format';
 import { card, secondaryButton } from '../lib/ui';
 import { Kbd, SectionLabel } from './badges';
 
-type PopoverId = 'system' | 'keys' | 'profile';
+type PopoverId = 'notifications' | 'system' | 'keys' | 'profile';
 
 /** Slim icon rail on the left: panel toggles on top, system status, help and profile below. */
-export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, onToggleFilters, stats, connection, error, lastUpdated, session, onSignOut }: {
+export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, onToggleFilters, stats, connection, error, lastUpdated, session, onSignOut, notifications, onMarkRead, onOpenIssue }: {
   listOpen: boolean;
   filtersOpen: boolean;
   activeFilters: number;
@@ -22,6 +24,9 @@ export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, o
   lastUpdated: number | null;
   session: Session;
   onSignOut: () => void;
+  notifications: Notification[];
+  onMarkRead: (ids?: string[]) => void;
+  onOpenIssue: (id: string) => void;
 }) {
   const [popover, setPopover] = useState<PopoverId | null>(null);
   const root = useRef<HTMLElement>(null);
@@ -46,6 +51,8 @@ export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, o
   }, [popover]);
 
   const toggle = (id: PopoverId) => setPopover((p) => (p === id ? null : id));
+  const admin = session.role.kind === 'admin';
+  const unread = notifications.filter((n) => !n.read).length;
   const mode = connection?.mode ?? null;
   const statusDot = error ? 'var(--color-red)' : mode === 'api' ? 'var(--color-green)' : 'var(--color-amber)';
 
@@ -63,15 +70,37 @@ export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, o
       </RailButton>
 
       <div className="relative">
-        <RailButton label="Sistem durumu" active={popover === 'system'} onClick={() => toggle('system')} dot={statusDot}>
-          <Activity size={19} />
+        <RailButton label="Bildirimler" active={popover === 'notifications'} onClick={() => toggle('notifications')} badge={unread || undefined}>
+          <Bell size={19} />
         </RailButton>
-        {popover === 'system' && (
-          <Popover title="Sistem durumu">
-            <SystemStatus stats={stats} connection={connection} error={error} lastUpdated={lastUpdated} />
-          </Popover>
+        {popover === 'notifications' && (
+          <NotificationsPanel
+            notifications={notifications}
+            admin={admin}
+            onMarkAll={() => onMarkRead()}
+            onPick={(n) => {
+              if (!n.read) onMarkRead([n.id]);
+              if (n.kind !== 'unassigned') {
+                onOpenIssue(n.issueId);
+                setPopover(null);
+              }
+            }}
+          />
         )}
       </div>
+
+      {admin && (
+        <div className="relative">
+          <RailButton label="Sistem durumu" active={popover === 'system'} onClick={() => toggle('system')} dot={statusDot}>
+            <Activity size={19} />
+          </RailButton>
+          {popover === 'system' && (
+            <Popover title="Sistem durumu">
+              <SystemStatus stats={stats} connection={connection} error={error} lastUpdated={lastUpdated} />
+            </Popover>
+          )}
+        </div>
+      )}
 
       <div className="flex-1" />
 
@@ -110,7 +139,11 @@ export function SideRail({ listOpen, filtersOpen, activeFilters, onToggleList, o
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{session.name}</span>
                 <span className="block truncate text-[12px] text-ink-3">{session.email}</span>
-                {session.role && <span className="mt-1 inline-block rounded-full bg-hover px-2 py-0.5 text-[11px] font-semibold text-ink-2">{ROLE_TR[session.role]}</span>}
+                <span className="mt-1 inline-block rounded-full bg-hover px-2 py-px text-[11px] font-medium text-ink-2">
+                  {session.role.kind === 'admin'
+                    ? `${session.accountRole === 'admin' ? 'Yönetici' : 'Koordinatör'} · tüm birimler`
+                    : DEPARTMENT_LABELS[session.role.department]}
+                </span>
               </span>
             </div>
             <p className="m-0 mt-3 text-[11.5px] text-ink-3">Oturum açıldı: {formatDateTime(session.signedInAt)}</p>
@@ -229,6 +262,90 @@ function Metric({ label, value, sub }: { label: string; value: string; sub: stri
       <dt className="text-[11px] text-ink-3">{label}</dt>
       <dd className="m-0 text-[17px] font-semibold tabular">{value}</dd>
       <dd className="m-0 truncate text-[11px] text-ink-3">{sub || ' '}</dd>
+    </div>
+  );
+}
+
+const KIND_ICON: Record<NotificationKind, typeof Bell> = {
+  assigned: Inbox,
+  unassigned: UserMinus,
+  resolved: CircleCheck,
+  other_department: Undo2,
+  cannot_repair: Wrench,
+};
+const KIND_TONE: Record<NotificationKind, string> = {
+  assigned: 'bg-[#eef3ff] text-blue',
+  unassigned: 'bg-hover text-ink-2',
+  resolved: 'bg-[#e9f7ef] text-green',
+  other_department: 'bg-[#fff4e5] text-[#a65d0a]',
+  cannot_repair: 'bg-[#fdeced] text-[#c4343a]',
+};
+
+function notificationText(n: Notification, admin: boolean): string {
+  const dept = DEPARTMENT_LABELS[n.department];
+  switch (n.kind) {
+    case 'assigned':
+      return admin ? `${dept} birimine atandı` : 'Biriminize yeni iş atandı';
+    case 'unassigned':
+      return 'Koordinatör bu işi biriminizden aldı';
+    case 'resolved':
+      return `${dept} çözüldü olarak işaretledi`;
+    case 'other_department':
+    case 'cannot_repair':
+      return `${dept} geri gönderdi · ${RETURN_REASON_LABELS[n.kind]}`;
+  }
+}
+
+/** Assignments for departments; resolutions and send-backs for the coordinator. */
+function NotificationsPanel({ notifications, admin, onMarkAll, onPick }: {
+  notifications: Notification[];
+  admin: boolean;
+  onMarkAll: () => void;
+  onPick: (n: Notification) => void;
+}) {
+  const unread = notifications.some((n) => !n.read);
+  return (
+    <div role="dialog" aria-label="Bildirimler" className={`${card} pop-in absolute left-[calc(100%+14px)] top-0 flex max-h-[min(640px,80vh)] w-[380px] flex-col overflow-hidden`}>
+      <div className="flex items-center justify-between px-4 pb-2 pt-3">
+        <span className="text-[14px] font-semibold">Bildirimler</span>
+        {unread && (
+          <button type="button" onClick={onMarkAll} className="text-[12px] font-medium text-ink-2 hover:text-ink">
+            Tümünü okundu işaretle
+          </button>
+        )}
+      </div>
+      <p className="m-0 px-4 pb-2 text-[11.5px] text-ink-3">
+        {admin ? 'Birimlerden gelen geri gönderimler ve tamamlanan işler.' : 'Koordinatörün biriminize yönlendirdiği işler.'}
+      </p>
+      {notifications.length === 0 ? (
+        <p className="m-0 px-4 pb-6 pt-4 text-center text-[13px] text-ink-3">Henüz bildirim yok.</p>
+      ) : (
+        <ul className="soft-scroll m-0 min-h-0 flex-1 list-none overflow-y-auto px-2 pb-2">
+          {notifications.map((n) => {
+            const Icon = KIND_ICON[n.kind];
+            return (
+              <li key={n.id}>
+                <button
+                  type="button"
+                  onClick={() => onPick(n)}
+                  className={`flex w-full items-start gap-3 rounded-xl p-2 text-left hover:bg-hover ${n.read ? '' : 'bg-subtle'}`}
+                >
+                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${KIND_TONE[n.kind]}`}>
+                    <Icon size={16} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-[13px] ${n.read ? 'text-ink-2' : 'font-semibold'}`}>{notificationText(n, admin)}</span>
+                    <span className="block truncate text-[12px] text-ink-3">{n.issueTitle} · {n.issueId}</span>
+                    {n.note && <span className="mt-0.5 block text-[12px] text-ink-2">“{n.note}”</span>}
+                    <span className="block text-[11px] text-ink-3">{formatAgo(n.createdAt)}</span>
+                  </span>
+                  {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue" aria-label="Okunmadı" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

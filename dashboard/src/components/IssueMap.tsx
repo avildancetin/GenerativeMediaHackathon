@@ -24,6 +24,7 @@ function fitAll(map: L.Map, issues: Issue[], insets: MapInsets) {
   map.fitBounds(L.latLngBounds(issues.map((i) => [i.location.lat, i.location.lng])), {
     paddingTopLeft: [insets.left + 32, 40],
     paddingBottomRight: [insets.right + 32, 40],
+    maxZoom: 16, // a department may have a single issue; stay at street level
   });
 }
 
