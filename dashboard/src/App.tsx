@@ -8,7 +8,9 @@ import { DRAWER_WIDTH, IssueDrawer } from './components/IssueDrawer';
 import { applyFilters, DEFAULT_FILTERS, sortIssues, type FilterState, type Sort } from './lib/filters';
 import { CATEGORY_IDS, type Issue } from './types/contract';
 import { LoginScreen } from './components/LoginScreen';
-import { departmentOf, loadSession, signOut, type Session } from './auth/session';
+import { canManageAccounts, departmentOf, loadSession, signOut, type Session } from './auth/session';
+import { AccountsPanel } from './components/AccountsPanel';
+import { setUnauthorizedHandler } from './api/client';
 import { DEPARTMENT_LABELS, suggestFor } from './lib/departments';
 import type { DepartmentId, ProposedIssueFields } from './types/proposed';
 
@@ -24,28 +26,60 @@ function countActiveFilters(f: FilterState): number {
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(() => loadSession());
-  if (!session) return <LoginScreen onSignedIn={setSession} />;
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const end = (message: string | null) => {
+    signOut(session);
+    setSession(null);
+    setNotice(message);
+  };
+
+  // The backend rejected our token (expired, revoked, password reset): back to the login screen.
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      signOut();
+      setSession(null);
+      setNotice('Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.');
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
+  if (!session) {
+    return (
+      <LoginScreen
+        notice={notice}
+        onSignedIn={(s) => {
+          setNotice(null);
+          setSession(s);
+        }}
+      />
+    );
+  }
   return (
     <Console
       session={session}
-      onSignOut={() => {
-        signOut();
-        setSession(null);
-      }}
+      onSignOut={() => end(null)}
+      onNeedsBackendLogin={() => end('Sunucu bağlantısı kuruldu. Belediye hesabınızla tekrar giriş yapın.')}
     />
   );
 }
 
 /** The signed-in console. Data loading and polling start only once this mounts. */
-function Console({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
+function Console({ session, onSignOut, onNeedsBackendLogin }: { session: Session; onSignOut: () => void; onNeedsBackendLogin: () => void }) {
   const department = departmentOf(session);
   const admin = department === null;
   const listWidth = admin ? LIST_WIDTH : 640;
   const {
-    api, connection, issues, stats, error, lastUpdated, freshIds, notifications,
+    api, connection, live, actionError, clearActionError, issues, stats, error, lastUpdated, freshIds, notifications,
     setStatus, setSeverity, dismiss, assign, assignMany, departmentAction, markRead,
   } = useDashboard(department ?? 'admin');
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
+  const [accountsOpen, setAccountsOpen] = useState(false);
+
+  // A demo (fixture) session cannot act on the real backend: it has no token. Ask for a real login.
+  useEffect(() => {
+    if (connection?.mode === 'api' && !session.token) onNeedsBackendLogin();
+  }, [connection, session.token, onNeedsBackendLogin]);
   const [sort, setSort] = useState<Sort>({ key: 'priority', dir: -1 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -61,7 +95,9 @@ function Console({ session, onSignOut }: { session: Session; onSignOut: () => vo
   const suggestions = useMemo(() => {
     if (!admin || !api?.supportsAssignment) return [];
     return visible.flatMap((i) => {
-      const department = (i as Issue & ProposedIssueFields).assignedTo ? null : i.status === 'open' ? suggestFor(i) : null;
+      // Issues a department sent back need a person's decision, so bulk apply leaves them out.
+      const fields = i as Issue & ProposedIssueFields;
+      const department = fields.assignedTo || fields.returned ? null : i.status === 'open' ? suggestFor(i) : null;
       return department ? [{ id: i.id, department: department as DepartmentId }] : [];
     });
   }, [visible, admin, api]);
@@ -125,7 +161,16 @@ function Console({ session, onSignOut }: { session: Session; onSignOut: () => vo
         notifications={notifications}
         onMarkRead={markRead}
         onOpenIssue={open}
+        live={live}
+        onOpenAccounts={canManageAccounts(session) ? () => setAccountsOpen(true) : undefined}
       />
+      {actionError && (
+        <div role="alert" className="pop-in fixed bottom-6 left-1/2 z-[1300] flex max-w-[520px] -translate-x-1/2 items-start gap-3 rounded-xl bg-[#2a1214] px-4 py-3 text-[13px] text-white shadow-float">
+          <span className="min-w-0 flex-1"><b className="font-semibold">İşlem tamamlanamadı.</b> {actionError}</span>
+          <button type="button" onClick={clearActionError} className="shrink-0 text-white/70 hover:text-white" aria-label="Kapat">✕</button>
+        </div>
+      )}
+      {accountsOpen && api && <AccountsPanel api={api} currentEmail={session.email} onClose={() => setAccountsOpen(false)} />}
 
       <main className="relative min-w-0 flex-1">
         <IssueMap issues={visible} selectedId={selectedId} hoveredId={hoveredId} insets={insets} onSelect={open} />
@@ -165,7 +210,6 @@ function Console({ session, onSignOut }: { session: Session; onSignOut: () => vo
             key={selected.id}
             issue={selected}
             detail={detail}
-            history={detail?.history ?? []}
             error={detailError}
             onClose={() => setDrawerOpen(false)}
             onSetStatus={setStatus}
@@ -174,6 +218,7 @@ function Console({ session, onSignOut }: { session: Session; onSignOut: () => vo
             onAssign={assign}
             department={department}
             onDepartmentAction={departmentAction}
+            canOverrideSeverity={session.userRole !== 'staff'}
           />
         )}
       </main>

@@ -13,6 +13,7 @@ import { auth } from './routes/auth.ts';
 import { events } from './routes/events.ts';
 import { push } from './routes/push.ts';
 import { issues } from './routes/issues.ts';
+import { notifications } from './routes/notifications.ts';
 import { reporters } from './routes/reporters.ts';
 import { reports } from './routes/reports.ts';
 import { stats } from './routes/stats.ts';
@@ -26,7 +27,7 @@ app.use('*', cors()); // open to all origins (hackathon); auth is a bearer heade
 app.use('/api/*', attachUser);
 
 app.get('/api/health', (c) =>
-  c.json<Health>({ ok: true, pipelineMode: config.mode, models: modelSummary() }),
+  c.json<Health>({ ok: true, pipelineMode: config.mode, models: modelSummary(), features: ['departments'] }),
 );
 app.route('/api/reports', reports);
 app.route('/api/issues', issues);
@@ -35,6 +36,7 @@ app.route('/api/reporters', reporters);
 app.route('/api/events', events);
 app.route('/api/auth', auth);
 app.route('/api/admin', admin);
+app.route('/api/notifications', notifications);
 app.route('/api/push', push);
 app.route('/api/transcribe', transcribeRoute);
 app.route('/api', analytics); // /api/analytics, /api/export/issues.csv (staff)

@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ACTIVE_STATUSES } from '@/lib/format';
 
 import { api } from '@/api';
 import { AppText } from '@/components/app-text';
@@ -38,7 +39,7 @@ export default function HomeScreen() {
   const gpsPlace = usePlaceName(location);
   const chosen = useChosenPlace();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const issues = useAsync(() => api.getIssues({ status: 'open' }));
+  const issues = useAsync(() => api.getIssues({ status: ACTIVE_STATUSES }));
   useLiveRefresh(issues.reload, (e) => e.type === 'issue.updated');
 
   useFocusEffect(

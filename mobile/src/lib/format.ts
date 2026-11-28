@@ -38,3 +38,9 @@ export function trackingNumber(reportId: string): string {
   const up = hex.replace(/[a-f]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 32));
   return `BLD-${up.slice(0, 4)}-${up.slice(4, 8)}`;
 }
+
+/**
+ * Issues still on the street: open, or being worked on. Assigning a department moves an issue to
+ * in_progress at once, so the map and home must show both or they empty out as work starts.
+ */
+export const ACTIVE_STATUSES = ['open', 'in_progress'] as const satisfies readonly import('@/api/types').IssueStatus[];

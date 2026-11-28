@@ -8,10 +8,13 @@ import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Colors, Fonts } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
 import { authStore } from '@/lib/auth';
+import { config } from '@/lib/config';
 import { verifySession } from '@/lib/auth-flow';
 import { useLiveConnection } from '@/lib/live';
 import { usePushNotifications } from '@/lib/push';
@@ -74,6 +77,19 @@ export default function RootLayout() {
         <Stack.Screen name="report" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
         <Stack.Screen name="auth" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
       </Stack>
+      {config.mockReason && <MockBanner reason={config.mockReason} />}
     </ThemeProvider>
+  );
+}
+
+/** Always-visible strip while the app runs on offline mock data, so test reports are never mistaken for real ones. */
+function MockBanner({ reason }: { reason: 'forced' | 'no_backend_url' }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + 6, paddingTop: 6, paddingHorizontal: 16, backgroundColor: '#8A4B08' }}>
+      <Text style={{ color: '#FFFFFF', fontFamily: Fonts.semibold, fontSize: 12, textAlign: 'center' }}>{tr.mockBanner[reason]}</Text>
+    </View>
   );
 }

@@ -51,7 +51,8 @@ export function requireCitizen(reason: AuthReason): boolean {
  */
 export function authErrorText(e: unknown, generic: string, own: number[] = [400, 410, 422, 429]): string {
   if (e instanceof ApiError) return own.includes(e.status) ? e.message : generic;
-  return e instanceof Error && e.message ? e.message : generic; // mock mode
+  // Mock mode throws Turkish messages; real network errors are English ("Network request failed").
+  return config.useMock && e instanceof Error && e.message ? e.message : generic;
 }
 
 /**

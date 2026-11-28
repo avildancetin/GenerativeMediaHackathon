@@ -33,7 +33,7 @@ Owner: **Vildan**. Read the root `AGENTS.md` first. Only edit files inside `back
 | ------- | ---- |
 | `npm install` | install deps (never at the repo root) |
 | `npm run dev` | server on `0.0.0.0:8787`, reloads on change; mock mode when `FAL_KEY` is empty |
-| `npm run seed` | replace reports/issues with 33 demo issues within 1.3 km of Vadistanbul + demo accounts (on a non-empty database add `-- --yes`) |
+| `npm run seed` | replace reports/issues with 35 demo issues within 1.3 km of Vadistanbul + demo accounts (on a non-empty database add `-- --yes`) |
 | `npm run smoke` | in-process check of every endpoint against a temp data dir |
 | `npm run bench -- <folder> [m1,m2]` | compare vision models on our prompt + photos (needs `FAL_KEY`) |
 | `npm run consistency -- <folder> [runs]` | run each photo several times; how stable are category and severity (needs `FAL_KEY`) |
@@ -100,12 +100,21 @@ request) and `requireRole(...)`.
 | --- | --- |
 | anyone (no login) | read issues, issue details, map, stats, live events, reporter profiles |
 | citizen (name set) | the above + report, "Ben de gördüm", push registration; all credited to `user.id` |
-| staff | `PATCH /api/issues/:id`, `/api/analytics`, `/api/export/issues.csv` |
+| staff | `PATCH /api/issues/:id`, `/api/analytics`, `/api/export/issues.csv`, `/api/notifications` |
+| department account (staff + department) | staff rights, but `department-action` instead of `PATCH /api/issues/:id` |
 | coordinator | staff rights + `/api/admin/users` for staff accounts |
 | admin | staff rights + `/api/admin/users` for coordinator and staff accounts |
 
 Demo accounts from `npm run seed` (password `demo12345`): admin `admin@demo.city` (skipped when
-the database already has an admin), coordinator `koordinator@demo.city`, staff `staff@demo.city`; citizens `+905550000001` … `+905550000006` (code from `devCode`).
+the database already has an admin), coordinator `koordinator@demo.city`, staff `staff@demo.city`,
+department accounts `fen@`, `iski@`, `destek@`, `trafik@`, `park@`, `temizlik@demo.city`; citizens `+905550000001` … `+905550000006` (code from `devCode`).
+
+**Departments** (contract "Departments"): a department account is `staff` with `user.department`
+(`isDepartmentAccount()` in `src/auth.ts`). It cannot `PATCH /api/issues/:id` (403); it only uses
+`POST /api/issues/:id/department-action` (`resolve`, `other_department`, `cannot_repair` + note) on
+issues assigned to its department (else 409). Everyone else may `PATCH { status, dismissReason,
+severity, assignedTo }`; every action appends to `issue.activity`. `GET /api/notifications` is
+derived from that activity (ids = activity ids); only read state is stored (`notification_reads`).
 `DISABLE_STAFF_AUTH=true` lets the dashboard change statuses before its login screen exists.
 
 ## Status history and push notifications
@@ -121,7 +130,8 @@ sends an Expo push to every reporter of that issue whose app registered a token 
 Anything that changes data must `publish()` from `src/events.ts`: today that is the pipeline
 (`report.created`, `issue.updated` created/merged, `stats.updated`), the privacy gate
 (`issue.updated` photo_ready), the fix preview (`issue.updated` fix_preview) and
-`PATCH /api/issues/:id` (`issue.updated` status, `stats.updated`).
+`PATCH /api/issues/:id` and department actions (`issue.updated` status / assignment / severity,
+`stats.updated`).
 
 ## Photo privacy (fail closed)
 
@@ -165,7 +175,7 @@ backend/
     analytics.ts      # staff analytics + CSV export
     tr.ts             # ALL user-facing Turkish text (labels, messages, errors, badges)
     push.ts           # Expo push sender (status changes → reporters)
-    routes/           # reports, issues, stats, reporters, events (SSE), auth, admin, analytics, push, transcribe
+    routes/           # reports, issues, stats, reporters, events (SSE), auth, admin, analytics, push, transcribe, notifications
     pipeline/
       index.ts        # orchestrator, records per-stage ms + cost
       fal.ts          # the only file importing @fal-ai/client (timeouts, cost extraction)

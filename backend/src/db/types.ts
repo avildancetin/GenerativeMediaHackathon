@@ -80,6 +80,11 @@ export interface Store {
   upsertPushToken(reg: PushRegistration): Promise<void>;
   deletePushToken(expoPushToken: string): Promise<void>;
 
+  // notification read state (notifications are built from issue activity, ids are stable)
+  listNotificationReads(userId: string): Promise<string[]>;
+  /** Idempotent: ids already read stay read. */
+  addNotificationReads(userId: string, ids: string[]): Promise<void>;
+
   /** Seed: replaces reports and issues; replaces accounts (and their sessions) only when given. */
   replaceAll(next: { reports: Report[]; issues: Issue[]; users?: StoredUser[] }): Promise<void>;
 }

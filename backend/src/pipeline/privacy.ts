@@ -151,6 +151,10 @@ async function boxesFrom(out: SegmentOutput): Promise<NormBox[]> {
     if (typeof score === 'number' && score < config.pipeline.blurMinScore) continue;
     const box = out.boxes?.[i] ?? out.metadata?.[i]?.box;
     if (isBox(box)) {
+      // Boxes must be normalised [cx, cy, w, h] in 0..1. Anything else (pixels, xyxy) would be skipped
+      // by the blur step and the face left visible, so treat it as unreadable: the photo is withheld.
+      const [cx, cy, w, h] = box;
+      if (![cx, cy, w, h].every((v) => v >= 0 && v <= 1) || w <= 0 || h <= 0) throw new Error('segmentasyon kutusu beklenen biçimde değil');
       result.push(box);
       continue;
     }

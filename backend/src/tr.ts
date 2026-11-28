@@ -165,4 +165,18 @@ export const ERR = {
   roleNotYours: (allowed: readonly string[]) =>
     allowed.length ? `Bu rolü atayamazsınız. İzin verilen: ${allowed.map((r) => ROLE_TR[r as keyof typeof ROLE_TR] ?? r).join(', ')}.` : 'Rol değiştirme yetkiniz yok.',
   citizenRoleNotAllowed: 'Vatandaş hesapları telefonla girişte otomatik açılır; buradan yalnızca personel veya yönetici eklenir.',
+  // departments
+  badDepartment: (allowed: readonly string[]) => `department şunlardan biri olmalıdır: ${allowed.join(', ')} (veya null).`,
+  departmentOnlyForStaff: 'Birim yalnızca Personel rolündeki hesaplara atanabilir.',
+  departmentAccountNoPatch: 'Birim hesapları işleri yalnızca birim işlemleriyle güncelleyebilir.',
+  emptyIssuePatch: 'İstek gövdesi status, dismissReason, severity veya assignedTo alanlarından en az birini içermelidir.',
+  badSeverity: 'severity 1 ile 5 arasında bir tam sayı (veya null) olmalıdır.',
+  badAssignedTo: (allowed: readonly string[]) => `assignedTo şunlardan biri olmalıdır: ${allowed.join(', ')} (veya null).`,
+  dismissReasonNeedsDismissed: 'dismissReason yalnızca "dismissed" (Geçersiz) durumundaki işler için gönderilebilir.',
+  departmentAccountRequired: 'Bu işlem yalnızca birim hesaplarına açıktır.',
+  notYourDepartment: 'Bu iş sizin biriminize atanmamış.',
+  issueClosedForDepartment: 'Bu iş kapatılmış (çözüldü ya da geçersiz). Yeniden açmak koordinatörün kararı.',
+  severityCoordinatorOnly: 'Önem derecesini yalnızca koordinatör ve yönetici değiştirebilir.',
+  noteRequired: '"Onarılamadı" seçeneği için bir açıklama (note) yazın.',
+  badNotificationIds: 'ids bir metin dizisi olmalıdır.',
 };

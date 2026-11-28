@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { requireCitizen, type AuthVars } from '../auth.ts';
 import { config } from '../config.ts';
 import { transcribe } from '../pipeline/transcribe.ts';
@@ -26,7 +27,8 @@ const BY_EXT: Record<string, string> = { m4a: 'audio/mp4', aac: 'audio/aac', mp3
 const tooLarge = () => ERR.audioTooLarge(config.transcribe.maxAudioBytes / 1024 / 1024);
 
 // Same gate as reporting: only a citizen with a name records a note for a report.
-transcribeRoute.post('/', requireCitizen({ needsName: true }), async (c) => {
+// bodyLimit also stops chunked uploads (no Content-Length) while streaming, before formData() buffers them.
+transcribeRoute.post('/', requireCitizen({ needsName: true }), bodyLimit({ maxSize: config.transcribe.maxAudioBytes + 64 * 1024, onError: (c) => c.json({ error: tooLarge() }, 413) }), async (c) => {
   const len = Number(c.req.header('content-length') ?? 0);
   if (len > config.transcribe.maxAudioBytes + 64 * 1024) return c.json({ error: tooLarge() }, 413);
 

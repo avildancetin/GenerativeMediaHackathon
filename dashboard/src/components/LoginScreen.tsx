@@ -1,20 +1,18 @@
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { MapContainer, TileLayer } from 'react-leaflet';
-import { ArrowRight, Building2, Eye, EyeOff, Layers, Loader2, Lock, Mail, MapPinned, ShieldCheck } from 'lucide-react';
-import { ACCOUNTS, DEMO_PASSWORD, EMAIL_PATTERN, signIn, type Session } from '../auth/session';
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, MapPinned } from 'lucide-react';
+import { BACKEND_DEMO_ACCOUNTS, BACKEND_DEMO_PASSWORD, EMAIL_PATTERN, signIn, type Session } from '../auth/session';
+import { DEMO_PASSWORD, SEED_ACCOUNTS } from '../fixtures/accounts';
+import { ROLE_TR } from '../types/contract';
+import { detectDataMode, type DataMode } from '../api/client';
 import { DEPARTMENT_SHORT } from '../lib/departments';
 import { card, primaryButton } from '../lib/ui';
 
-const FEATURES = [
-  { icon: ShieldCheck, title: 'AI ile doğrulanmış ihbarlar', text: 'Her fotoğraf kontrol edilir, kategorisi ve önemi saniyeler içinde belirlenir.' },
-  { icon: Layers, title: 'Kopyalar otomatik birleşir', text: 'Aynı sorunun on ihbarı tek bir iş kaydına dönüşür.' },
-  { icon: Building2, title: 'Doğru birime tek tıkla', text: 'Sistem sorumlu birimi önerir; iş, birimin listesine anında düşer.' },
-];
 
 const field =
   'flex h-11 items-center gap-2.5 rounded-xl border bg-subtle px-3 transition-colors focus-within:bg-surface';
 
-export function LoginScreen({ onSignedIn }: { onSignedIn: (s: Session) => void }) {
+export function LoginScreen({ onSignedIn, notice }: { onSignedIn: (s: Session) => void; notice?: string | null }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
@@ -24,6 +22,24 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (s: Session) => void }
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forgotOpen, setForgotOpen] = useState(false);
+  const [mode, setMode] = useState<DataMode | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    detectDataMode()
+      .then((d) => !cancelled && setMode(d.mode))
+      .catch(() => !cancelled && setMode('api'));
+    return () => { cancelled = true; };
+  }, []);
+
+  const quickAccounts =
+    mode === 'api'
+      ? BACKEND_DEMO_ACCOUNTS.map((a) => ({ email: a.email, label: a.label, password: a.password ?? BACKEND_DEMO_PASSWORD }))
+      : SEED_ACCOUNTS.map((a) => ({
+          email: a.email,
+          label: a.department ? DEPARTMENT_SHORT[a.department] : ROLE_TR[a.role],
+          password: DEMO_PASSWORD,
+        }));
 
   const emailError = touched.email && !EMAIL_PATTERN.test(email.trim()) ? 'Geçerli bir e-posta adresi girin.' : null;
   const passwordError = touched.password && !password ? 'Şifrenizi girin.' : null;
@@ -42,9 +58,9 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (s: Session) => void }
     }
   };
 
-  const fillAccount = (accountEmail: string) => {
+  const fillAccount = (accountEmail: string, accountPassword: string) => {
     setEmail(accountEmail);
-    setPassword(DEMO_PASSWORD);
+    setPassword(accountPassword);
     setTouched({ email: false, password: false });
     setError(null);
   };
@@ -103,6 +119,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (s: Session) => void }
             <form onSubmit={submit} noValidate className={`${card} pop-in w-full max-w-[420px] p-8`} aria-labelledby="login-title">
               <h1 id="login-title" className="m-0 text-[24px] font-semibold tracking-tight">Tekrar hoş geldiniz</h1>
               <p className="m-0 mt-1.5 text-[13.5px] text-ink-2">Koordinatör ya da birim hesabınızla giriş yapın.</p>
+              {notice && <p className="m-0 mt-3 rounded-xl bg-[#fff4e5] px-3 py-2.5 text-[12.5px] text-[#8a4b08]" role="status">{notice}</p>}
 
               <div className="mt-7 flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
@@ -188,46 +205,40 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (s: Session) => void }
                 </button>
               </div>
 
-              <div className="mt-6 border-t border-line pt-4">
-                <p className="m-0 text-[11.5px] font-semibold text-ink-2">Demo hesapları</p>
-                <p className="m-0 mt-0.5 text-[11.5px] text-ink-3">Birine tıklayın, bilgiler otomatik dolsun.</p>
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {ACCOUNTS.map((a) => {
-                    const on = email.trim().toLocaleLowerCase('tr') === a.email;
-                    return (
-                      <button
-                        key={a.email}
-                        type="button"
-                        onClick={() => fillAccount(a.email)}
-                        title={a.email}
-                        className={`rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors ${
-                          on ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-ink-2 hover:bg-hover hover:text-ink'
-                        }`}
-                      >
-                        {a.role.kind === 'admin' ? 'Koordinatör (admin)' : DEPARTMENT_SHORT[a.role.department]}
-                      </button>
-                    );
-                  })}
+              {mode && (
+                <div className="mt-6 border-t border-line pt-4">
+                  <p className="m-0 text-[11.5px] font-semibold text-ink-2">
+                    {mode === 'api' ? 'Demo hesapları (sunucu)' : 'Demo hesapları (çevrimdışı demo)'}
+                  </p>
+                  <p className="m-0 mt-0.5 text-[11.5px] text-ink-3">
+                    {mode === 'api'
+                      ? 'Sunucuya bağlı. Birine tıklayın, bilgiler otomatik dolsun.'
+                      : 'Sunucu kapalı; panel test verisiyle açılır. Birim hesapları burada çalışır.'}
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {quickAccounts.map((a) => {
+                      const on = email.trim().toLocaleLowerCase('tr') === a.email;
+                      return (
+                        <button
+                          key={a.email}
+                          type="button"
+                          onClick={() => fillAccount(a.email, a.password)}
+                          title={a.email}
+                          className={`rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                            on ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-ink-2 hover:bg-hover hover:text-ink'
+                          }`}
+                        >
+                          {a.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
             </form>
           </div>
 
           <p className="m-0 text-[11.5px] text-ink-3">CivicLens · Belediye personeli içindir</p>
-        </div>
-
-        <div className="flex flex-col items-end justify-end gap-3 pb-6">
-          {FEATURES.map(({ icon: Icon, title, text }) => (
-            <div key={title} className={`${card} flex w-[340px] items-start gap-3 p-4`}>
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-hover text-ink">
-                <Icon size={17} />
-              </span>
-              <span>
-                <span className="block text-[13.5px] font-semibold">{title}</span>
-                <span className="block text-[12.5px] text-ink-2">{text}</span>
-              </span>
-            </div>
-          ))}
         </div>
       </div>
     </div>

@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { hashPassword, isValidEmail, normalizeEmail, PASSWORD_MIN, publicUser, requireRole, type AuthVars } from '../auth.ts';
 import { store, type StoredUser } from '../store.ts';
 import { ERR } from '../tr.ts';
-import type { UserRole } from '../types.ts';
+import { DEPARTMENT_IDS, type DepartmentId, type UserRole } from '../types.ts';
 
 /**
  * Dashboard account management (contract "Accounts"). Three levels:
@@ -23,6 +23,7 @@ function manageableRoles(actor: StoredUser): readonly UserRole[] {
   if (actor.role === 'coordinator') return ['staff'];
   return [];
 }
+const isDepartmentId = (v: unknown): v is DepartmentId => typeof v === 'string' && (DEPARTMENT_IDS as readonly string[]).includes(v);
 const canManage = (actor: StoredUser, target: StoredUser) => manageableRoles(actor).includes(target.role);
 
 /** GET /api/admin/users?role= → { users }. Admin: all dashboard accounts; coordinator: staff only. */
@@ -38,7 +39,7 @@ admin.get('/users', async (c) => {
   return c.json({ users });
 });
 
-/** POST /api/admin/users { email, password, displayName, role } → { user } (201). */
+/** POST /api/admin/users { email, password, displayName, role, department? } → { user } (201). department: staff only. */
 admin.post('/users', async (c) => {
   const actor = c.get('user')!;
   const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
@@ -49,6 +50,11 @@ admin.post('/users', async (c) => {
   if (role === 'admin') return c.json({ error: ERR.singleAdmin }, 400);
   if (role === 'citizen') return c.json({ error: ERR.citizenRoleNotAllowed }, 400);
   if (!manageableRoles(actor).includes(role)) return c.json({ error: ERR.roleNotYours(manageableRoles(actor)) }, 403);
+  const department = body.department ?? undefined;
+  if (department !== undefined) {
+    if (!isDepartmentId(department)) return c.json({ error: ERR.badDepartment(DEPARTMENT_IDS) }, 400);
+    if (role !== 'staff') return c.json({ error: ERR.departmentOnlyForStaff }, 400);
+  }
   if (await store.getUserByEmail(email)) return c.json({ error: ERR.emailTaken }, 409);
   const user: StoredUser = {
     id: `usr_${randomBytes(5).toString('hex')}`,
@@ -57,12 +63,16 @@ admin.post('/users', async (c) => {
     role,
     passwordHash: await hashPassword(str(body.password)),
     createdAt: new Date().toISOString(),
+    ...(department ? { department } : {}),
   };
   await store.addUser(user);
   return c.json({ user: publicUser(user) }, 201);
 });
 
-/** PATCH /api/admin/users/:id { role?, displayName? } → { user }. A role change logs the user out. */
+/**
+ * PATCH /api/admin/users/:id { role?, displayName?, department? } → { user }.
+ * department: DepartmentId (staff only) or null (plain staff). A role or department change logs the user out.
+ */
 admin.patch('/users/:id', async (c) => {
   const actor = c.get('user')!;
   const target = await store.getUser(c.req.param('id'));
@@ -84,8 +94,15 @@ admin.patch('/users/:id', async (c) => {
     if (name.length < 2) return c.json({ error: ERR.emptyDisplayName }, 400);
     next.displayName = name;
   }
+  if (body.department !== undefined) {
+    if (body.department === null) delete next.department;
+    else if (!isDepartmentId(body.department)) return c.json({ error: ERR.badDepartment(DEPARTMENT_IDS) }, 400);
+    else if (next.role !== 'staff') return c.json({ error: ERR.departmentOnlyForStaff }, 400);
+    else next.department = body.department;
+  }
+  if (next.role !== 'staff') delete next.department; // a coordinator is never a department account
   await store.updateUser(next);
-  if (next.role !== target.role) await store.deleteSessionsForUser(target.id);
+  if (next.role !== target.role || next.department !== target.department) await store.deleteSessionsForUser(target.id);
   return c.json({ user: publicUser(next) });
 });
 

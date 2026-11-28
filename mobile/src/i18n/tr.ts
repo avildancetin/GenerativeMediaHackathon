@@ -257,6 +257,7 @@ export const tr = {
     privacy: 'Numaran yalnızca giriş ve durum bildirimleri için kullanılır, kimseyle paylaşılmaz.',
     codeTitle: 'Kodu gir',
     codeBody: (phone: string) => `${phone} numarasına gönderdiğimiz 6 haneli kodu yaz.`,
+    devCode: (code: string) => `Demo: SMS servisi henüz bağlı değil, kodun ${code}.`,
     verifying: 'Doğrulanıyor…',
     resendIn: (s: number) => `Yeni kod ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} sonra istenebilir`,
     resend: 'Kodu tekrar gönder',
@@ -301,6 +302,10 @@ export const tr = {
     accountLine: (phone: string) => `${phone} · telefonla giriş`,
   },
 
+  mockBanner: {
+    forced: 'Çevrimdışı demo: bildirimler sunucuya gönderilmiyor (EXPO_PUBLIC_USE_MOCK=true).',
+    no_backend_url: 'Sunucu adresi bulunamadı: bildirimler gönderilmiyor. mobile/.env içinde EXPO_PUBLIC_API_URL ayarlayın.',
+  },
   common: {
     loading: 'Yükleniyor…',
     retry: 'Tekrar dene',

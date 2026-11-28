@@ -43,6 +43,53 @@ export const REJECT_REASONS = [
 ] as const;
 export type RejectReason = (typeof REJECT_REASONS)[number];
 
+// ---- Departments ("birim"). Additive, see contract "Departments".
+
+export const DEPARTMENTS = [
+  { id: 'fen_isleri', tr: 'Fen İşleri Müdürlüğü', short: 'Fen İşleri' },
+  { id: 'iski', tr: 'İSKİ', short: 'İSKİ' },
+  { id: 'destek_hizmetleri', tr: 'Destek Hizmetleri Müdürlüğü', short: 'Destek Hiz.' },
+  { id: 'trafik', tr: 'Trafik Müdürlüğü', short: 'Trafik' },
+  { id: 'park_bahce', tr: 'Park ve Bahçeler Müdürlüğü', short: 'Park Bahçe' },
+  { id: 'temizlik', tr: 'Temizlik İşleri Müdürlüğü', short: 'Temizlik' },
+] as const;
+export type DepartmentId = (typeof DEPARTMENTS)[number]['id'];
+export const DEPARTMENT_IDS = DEPARTMENTS.map((d) => d.id) as readonly DepartmentId[];
+export const departmentLabelTr = (id: DepartmentId) => DEPARTMENTS.find((d) => d.id === id)!.tr;
+
+/** Which department usually handles a category; null = no suggestion, staff decide. */
+export const CATEGORY_DEPARTMENT: Record<CategoryId, DepartmentId | null> = {
+  pothole: 'fen_isleri',
+  sidewalk: 'fen_isleri',
+  public_property: 'fen_isleri',
+  drainage: 'iski',
+  streetlight: 'destek_hizmetleri',
+  road_sign: 'trafik',
+  fallen_tree: 'park_bahce',
+  garbage: 'temizlik',
+  other: null,
+};
+
+/** Why staff dismissed an issue (PATCH { status: 'dismissed', dismissReason }). */
+export const DISMISS_REASONS = ['private_property', 'already_fixed', 'not_municipal', 'invalid_report'] as const;
+export type DismissReason = (typeof DISMISS_REASONS)[number];
+export const DISMISS_REASON_TR: Record<DismissReason, string> = {
+  private_property: 'Özel mülk',
+  already_fixed: 'Zaten onarılmış',
+  not_municipal: 'Belediye sorumluluğunda değil',
+  invalid_report: 'Geçersiz ihbar',
+};
+
+/** What a department can do with an issue assigned to it (POST /api/issues/:id/department-action). */
+export const DEPARTMENT_ACTIONS = ['resolve', 'other_department', 'cannot_repair'] as const;
+export type DepartmentAction = (typeof DEPARTMENT_ACTIONS)[number];
+/** The two ways to send an issue back to the coordinators. */
+export type ReturnReason = Exclude<DepartmentAction, 'resolve'>;
+export const RETURN_REASON_TR: Record<ReturnReason, string> = {
+  other_department: 'Başka bir birimin sorumluluk alanı',
+  cannot_repair: 'Onarılamadı',
+};
+
 export interface GeoPoint {
   lat: number;
   lng: number;
@@ -124,6 +171,45 @@ export interface Issue {
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
+  // Added with departments (all optional; absent on older data):
+  assignedTo?: DepartmentId; // the department working on it
+  assignedAt?: string;
+  returned?: IssueReturn; // last time a department sent it back; kept after reassignment
+  dismissReason?: DismissReason; // set while status is "dismissed"
+  aiSeverity?: Severity; // set when staff overrode `severity`: what the AI said
+  activity?: IssueActivity[]; // staff and department actions, oldest first
+}
+
+export interface IssueReturn {
+  department: DepartmentId;
+  reason: ReturnReason;
+  note?: string;
+  at: string;
+}
+
+export type IssueActivityKind =
+  | 'assigned' //          to `department`; `fromDepartment` when moved from another one
+  | 'unassigned' //        `department` was taken off
+  | 'started' //           status → in_progress without an assignment
+  | 'resolved'
+  | 'reopened'
+  | 'dismissed' //         `dismissReason`
+  | 'severity_changed' //  `severityFrom` → `severityTo`
+  | 'other_department' //  a department sent it back, `note` optional
+  | 'cannot_repair'; //    a department sent it back, `note` required
+
+export interface IssueActivity {
+  id: string; // "act_…"
+  at: string;
+  kind: IssueActivityKind;
+  by: { id: string; displayName: string } | null; // null = system
+  actorDepartment?: DepartmentId; // set when a department account did it
+  department?: DepartmentId;
+  fromDepartment?: DepartmentId;
+  note?: string;
+  dismissReason?: DismissReason;
+  severityFrom?: Severity;
+  severityTo?: Severity;
 }
 
 export interface StatusChange {
@@ -171,6 +257,7 @@ export interface Health {
   ok: true;
   pipelineMode: PipelineMode;
   models: Record<string, string>;
+  features?: string[]; // optional capabilities, e.g. "departments"
 }
 
 // ---- Accounts (/api/auth/*, /api/admin/users). Additive, see contract "Accounts".
@@ -188,6 +275,14 @@ export interface User {
   displayName: string;
   role: UserRole;
   createdAt: string;
+  department?: DepartmentId; // staff only: a department account ("birim hesabı")
+}
+
+/** PATCH /api/admin/users/:id. `department: null` turns a department account into plain staff. */
+export interface UpdateUserRequest {
+  role?: 'coordinator' | 'staff';
+  displayName?: string;
+  department?: DepartmentId | null;
 }
 
 export interface PhoneStartResponse {
@@ -243,9 +338,47 @@ export interface Analytics {
   cellM: number;
 }
 
+// ---- Departments: requests, notifications
+
+/** PATCH /api/issues/:id. Send any subset. Department accounts use department-action instead. */
+export interface PatchIssueRequest {
+  status?: IssueStatus;
+  dismissReason?: DismissReason; // with status "dismissed"
+  severity?: Severity | null; // coordinator+: override; null = back to the AI's value
+  assignedTo?: DepartmentId | null; // coordinator+: assign (open → in_progress) or unassign
+}
+
+/** POST /api/issues/:id/department-action (department accounts, on issues assigned to them). */
+export interface DepartmentActionRequest {
+  action: DepartmentAction;
+  note?: string; // required for "cannot_repair"
+}
+
+export type NotificationKind =
+  | 'assigned' //          department: new work
+  | 'unassigned' //        department: taken back or moved elsewhere
+  | 'resolved' //          coordinators: a department resolved it
+  | 'other_department' //  coordinators: sent back, not their area
+  | 'cannot_repair'; //    coordinators: sent back, could not repair
+
+/** Built from issue activity for the caller: a department sees its own, coordinators the rest. */
+export interface Notification {
+  id: string;
+  createdAt: string;
+  kind: NotificationKind;
+  issueId: string;
+  issueTitle: string;
+  department: DepartmentId;
+  note?: string;
+  read: boolean;
+}
+export interface NotificationsResponse {
+  notifications: Notification[]; // newest first, at most 100
+}
+
 // ---- Realtime (GET /api/events, Server-Sent Events). Additive, see contract "Realtime events".
 
-export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview' | 'photo_ready';
+export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview' | 'photo_ready' | 'assignment' | 'severity';
 
 export type ServerEvent =
   /** First event on every connection. */

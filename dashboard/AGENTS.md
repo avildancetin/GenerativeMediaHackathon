@@ -18,8 +18,8 @@ landing page.
   (`in_progress`, `resolved`, `dismissed`) via `PATCH /api/issues/:id`.
 - **Stats strip**: open / in progress / resolved counts, reports today, average pipeline latency and
   cost (from `GET /api/stats`). Latency and cost numbers support our judging story.
-- **Live feel**: poll the list every few seconds so a report sent from the phone appears during the
-  demo without a reload.
+- **Live feel**: listen to `GET /api/events` (Server-Sent Events) so a report sent from the phone
+  appears during the demo without a reload; polling is only the fallback.
 - Optional: a read-only public map route (`/public`) for residents.
 
 ## Design guidelines
@@ -35,8 +35,8 @@ landing page.
 - Tailwind CSS 4 via `@tailwindcss/vite`; design tokens in `src/index.css` (`@theme`).
 - Map: Leaflet + `react-leaflet`, OpenStreetMap tiles (no API key).
 - Data: plain `fetch` in `src/api/client.ts` against `VITE_API_URL` (default `http://localhost:8787`).
-- Shared types: `shared/` is still empty, so `src/types/contract.ts` is a copy of the contract
-  (allowed fallback, see `shared/AGENTS.md`). Switch to the `@shared` alias once it exists.
+- Shared types: imported from `shared/` through the `@shared` alias (`vite.config.ts`,
+  `tsconfig.app.json`); `src/types/contract.ts` only re-exports them.
 - Lint: `npm run lint` (oxlint). Build check: `npm run build`.
 
 Run: `npm install && npm run dev` (port 5173). Details and env vars: `dashboard/README.md`.

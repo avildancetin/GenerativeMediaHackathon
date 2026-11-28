@@ -135,14 +135,18 @@ laptop that runs `expo start` (its LAN address from Expo, port 8787), so a backe
 same laptop needs no config. Photo URLs the backend builds with `localhost` are rewritten to that
 address (`api/http.ts`). The chosen address is logged at start: `[api] backend http://…`.
 
-Run Vildan's backend next to the app (its code is on `backend/api-mock-pipeline`):
+Run the backend from this repo's `backend/` (it is on `main`). For the shared demo data, put the
+team's `DATABASE_URL` in `backend/.env` so the phone and the dashboard read the same database;
+without it the backend uses a local JSON file only this laptop sees.
 
 ```bash
-git fetch origin backend/api-mock-pipeline && git worktree add ../civic-backend FETCH_HEAD
+cd backend && cp .env.example .env && npm install && npm run dev
 ```
-```bash
-cd ../civic-backend/backend && cp .env.example .env && npm install && npm run seed && npm run dev
-```
+
+Only run `npm run seed` on an empty or throwaway database: it replaces all reports and issues.
+With `expo start --tunnel` or `--localhost` the backend address cannot be guessed: set
+`EXPO_PUBLIC_API_URL`. When the app runs on mock data it shows an orange strip at the bottom of every
+screen saying so.
 
 In the backend's dev SMS mode the login code is random: it is printed in the backend console.
 A backend elsewhere (another laptop, a tunnel): set `EXPO_PUBLIC_API_URL` in `mobile/.env`.
@@ -160,7 +164,7 @@ issue detail, submit (multipart), `GET /api/reports?reporterId=` for Bildirimler
 Live updates (SSE) verified too: a staff status change shows on an open issue page without reload.
 Phone login (start → verify → PATCH me) and `POST /api/issues/:id/confirm` verified against the
 backend too. Mock mode accepts SMS code `123456`; the backend's dev mode makes a random code (sent as
-`devCode`, not shown in the app, and logged by the backend).
+`devCode`; the code screen shows it under the instructions, and the backend logs it).
 
 `localhost` on a phone is the phone itself, so always use a LAN IP or tunnel URL. `EXPO_PUBLIC_*`
 values are bundled into the app: never put a key there. Restart `expo start` after editing `.env`.

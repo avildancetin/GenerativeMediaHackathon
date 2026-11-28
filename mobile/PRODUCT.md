@@ -32,16 +32,17 @@ the issue's priority.
 
 Outdoors, often in sunlight, one-handed, short attention. Main flow: open app → photo → confirm
 location → optional note → send → result in ~2–4 s. Secondary: a public map of open issues nearby,
-issue detail with status, and the citizen's own reports with their status. No login; an
-anonymous device id. Data comes from `backend/` (API contract in `docs/API_CONTRACT.md`); an on-device
-mock is used until the backend is reachable.
+issue detail with status, and the citizen's own reports with their status. Citizens sign in with
+their phone number (SMS code) before reporting. Data comes from `backend/` (API contract in
+`docs/API_CONTRACT.md`); an on-device mock is used only when asked for or when no backend address is
+known, and the app then says so on screen.
 
 ## Capabilities and Constraints
 
 - Expo SDK 58, React Native, Expo Router, runs in Expo Go on iOS and Android. One codebase.
 - Native modules available: camera/gallery (expo-image-picker), location (expo-location), maps
   (react-native-maps: Apple Maps on iOS, Google Maps on Android), image resize, AsyncStorage.
-- Categories: pothole, sidewalk, drainage, streetlight, road_sign, fallen_tree, garbage, graffiti, other.
+- Categories: pothole, sidewalk, drainage, streetlight, road_sign, fallen_tree, garbage, other, public_property (damaged street furniture; replaced graffiti).
 - Issue statuses: open, in_progress, resolved, dismissed. Verdicts: accepted, merged, rejected.
 - No gamification: no points, badges, levels or leaderboards in the UI (user decision; the API's
   `pointsEarned` / `ReporterProfile` fields are ignored).

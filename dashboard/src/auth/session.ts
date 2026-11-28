@@ -1,38 +1,45 @@
-// DEMO ACCOUNTS ONLY. docs/API_CONTRACT.md has no authentication yet, so the accounts below live in
-// the client and the password is a shared demo value. This is not access control: the backend has
-// to check credentials and scope data by role (see types/proposed.ts). The password is never stored.
+// Sign-in, picked by whether the backend answers (api/client.ts detectDataMode):
+// - Backend up: POST /api/auth/login → bearer token (docs/API_CONTRACT.md "Accounts").
+// - Backend down (fixture mode): the in-memory demo accounts in fixtures/accounts.ts.
+// Either way the account's role decides the view: a staff account with a `department` gets that
+// department's worklist; everyone else gets the coordinator console, and the admin (Yönetici)
+// also gets account management. The password is never stored.
 
+import { apiLogin, apiLogout, detectDataMode, setAuthToken } from '../api/client';
+import { checkLogin } from '../fixtures/accounts';
+import type { User, UserRole } from '../types/contract';
 import type { DepartmentId, Role } from '../types/proposed';
 
 export interface Session {
   email: string;
   name: string;
   role: Role;
+  userRole: UserRole;
   signedInAt: string;
+  /** Backend sessions only. */
+  token?: string;
 }
 
-export interface Account {
-  email: string;
-  name: string;
-  role: Role;
-}
-
-/** Shared demo password for every account below. */
-export const DEMO_PASSWORD = 'demo1234';
-
-const dept = (email: string, name: string, department: DepartmentId): Account => ({ email, name, role: { kind: 'department', department } });
-
-export const ACCOUNTS: Account[] = [
-  { email: 'admin@bel.tr', name: 'Belediye Koordinatörü', role: { kind: 'admin' } },
-  dept('iski@bel.tr', 'İSKİ', 'iski'),
-  dept('fen@bel.tr', 'Fen İşleri Müdürlüğü', 'fen_isleri'),
-  dept('destek@bel.tr', 'Destek Hizmetleri Müdürlüğü', 'destek_hizmetleri'),
-  dept('trafik@bel.tr', 'Trafik Müdürlüğü', 'trafik'),
-  dept('park@bel.tr', 'Park ve Bahçeler Müdürlüğü', 'park_bahce'),
-  dept('temizlik@bel.tr', 'Temizlik İşleri Müdürlüğü', 'temizlik'),
+/** Accounts created by the backend's `npm run seed` (docs/API_CONTRACT.md), for one-click fill. */
+export const BACKEND_DEMO_PASSWORD = 'demo12345';
+/**
+ * The admin's password is not a demo value (it comes from backend/.env), so it is never in the
+ * code: put it in dashboard/.env.local (gitignored) as VITE_DEMO_ADMIN_PASSWORD for one-click
+ * login on a demo machine. Without it the button only fills the email.
+ */
+const ADMIN_PASSWORD: string = import.meta.env.VITE_DEMO_ADMIN_PASSWORD ?? '';
+export const BACKEND_DEMO_ACCOUNTS: { email: string; label: string; password?: string }[] = [
+  { email: 'admin@demo.city', label: 'Yönetici', password: ADMIN_PASSWORD },
+  { email: 'koordinator@demo.city', label: 'Koordinatör' },
+  { email: 'iski@demo.city', label: 'İSKİ' },
+  { email: 'fen@demo.city', label: 'Fen İşleri' },
+  { email: 'destek@demo.city', label: 'Destek Hiz.' },
+  { email: 'trafik@demo.city', label: 'Trafik' },
+  { email: 'park@demo.city', label: 'Park Bahçe' },
+  { email: 'temizlik@demo.city', label: 'Temizlik' },
 ];
 
-const KEY = 'civiclens.session';
+const KEY = 'civiclens.session.v2';
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -51,14 +58,29 @@ function storages(): Storage[] {
   return list;
 }
 
+const roleOf = (user: User): Role =>
+  user.role === 'staff' && user.department ? { kind: 'department', department: user.department } : { kind: 'admin' };
+
+function toSession(user: User, token?: string): Session {
+  return {
+    email: user.email,
+    name: user.displayName,
+    role: roleOf(user),
+    userRole: user.role,
+    signedInAt: new Date().toISOString(),
+    ...(token ? { token } : {}),
+  };
+}
+
 export function loadSession(): Session | null {
   for (const s of storages()) {
     try {
       const raw = s.getItem(KEY);
       if (!raw) continue;
       const session = JSON.parse(raw) as Session;
-      // Sessions from before roles existed (or for removed accounts) must sign in again.
-      if (session.role && ACCOUNTS.some((a) => a.email === session.email)) return session;
+      if (!session.role || !session.userRole) continue;
+      if (session.token) setAuthToken(session.token);
+      return session;
     } catch {
       /* ignore corrupt or blocked storage */
     }
@@ -67,15 +89,22 @@ export function loadSession(): Session | null {
 }
 
 export async function signIn(email: string, password: string, remember: boolean): Promise<Session> {
-  await new Promise((r) => setTimeout(r, 450)); // feels like a request; keeps the loading state visible
   const trimmed = email.trim().toLocaleLowerCase('tr');
   if (!EMAIL_PATTERN.test(trimmed)) throw new Error('Geçerli bir e-posta adresi girin.');
   if (!password) throw new Error('Şifrenizi girin.');
-  const account = ACCOUNTS.find((a) => a.email === trimmed);
-  if (!account) throw new Error('Bu e-posta ile kayıtlı bir hesap yok.');
-  if (password !== DEMO_PASSWORD) throw new Error('Şifre hatalı.');
 
-  const session: Session = { email: account.email, name: account.name, role: account.role, signedInAt: new Date().toISOString() };
+  let session: Session;
+  const { mode } = await detectDataMode().catch(() => ({ mode: 'api' as const }));
+  if (mode === 'api') {
+    const res = await apiLogin(trimmed, password).catch((e: Error) => {
+      throw new Error(e.message.startsWith('Sunucu') ? 'Sunucuya ulaşılamadı. Biraz sonra tekrar deneyin.' : e.message);
+    });
+    setAuthToken(res.token);
+    session = toSession(res.user, res.token);
+  } else {
+    await new Promise((r) => setTimeout(r, 450)); // feels like a request; keeps the loading state visible
+    session = toSession(checkLogin(trimmed, password));
+  }
   try {
     (remember ? window.localStorage : window.sessionStorage).setItem(KEY, JSON.stringify(session));
   } catch {
@@ -84,7 +113,9 @@ export async function signIn(email: string, password: string, remember: boolean)
   return session;
 }
 
-export function signOut() {
+export function signOut(session?: Session | null) {
+  if (session?.token) void apiLogout().catch(() => {}); // best effort; the token is dropped either way
+  setAuthToken(null);
   for (const s of storages()) {
     try {
       s.removeItem(KEY);
@@ -99,5 +130,6 @@ export function initials(name: string): string {
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toLocaleUpperCase('tr') || '?';
 }
 
-export const isAdmin = (s: Session) => s.role.kind === 'admin';
 export const departmentOf = (s: Session): DepartmentId | null => (s.role.kind === 'department' ? s.role.department : null);
+/** Only the admin (Yönetici) gets account management in the panel; coordinators keep the console. */
+export const canManageAccounts = (s: Session) => s.userRole === 'admin';
