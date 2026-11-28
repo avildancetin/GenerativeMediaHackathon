@@ -17,6 +17,7 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | GET    | `/api/events`                | dashboard, mobile| query: `types`, `reporterId`; header `Last-Event-ID` | `text/event-stream` of `ServerEvent`, see **Realtime events** |
 | GET    | `/api/issues`                | dashboard, mobile| query: `status`, `category`, `limit`, `near=lat,lng`, `radius` (m) | `{ issues: Issue[] }` sorted by `priorityScore` desc |
 | GET    | `/api/issues/:id`            | dashboard, mobile| –                                | `{ issue: Issue, reports: Report[] }` |
+| POST   | `/api/issues/:id/confirm`    | mobile           | `{ reporterId }` (no login needed; logged in ⇒ the account id is used) | `Issue` (current). See **"Ben de gördüm"** |
 | PATCH  | `/api/issues/:id`            | dashboard (**staff**) | `{ "status": IssueStatus }`      | `Issue`; 401 without login, 403 for citizens |
 | GET    | `/api/stats`                 | dashboard        | –                                | `Stats`                |
 | GET    | `/api/reporters/:reporterId` | mobile           | –                                | `ReporterProfile`      |
@@ -123,7 +124,8 @@ interface Issue {
   status: IssueStatus;
   location: GeoPoint;          // mean of merged reports
   severity: Severity;          // max over merged reports
-  reportCount: number;
+  reportCount: number;        // photo reports + "Ben de gördüm" confirmations
+  confirmCount?: number;       // of which confirmations (0 when absent)
   priorityScore: number;       // 0..100, see below
   priorityBreakdown: { severity: number; reports: number; category: number; age: number };
   title: string;
@@ -219,6 +221,21 @@ send `Authorization: Bearer <token>` on every request. Store it in `SecureStore`
 The CSV export is a file download, so fetch it with the token and save the blob (a plain link
 cannot send the header).
 
+## "Ben de gördüm" (confirm without a photo)
+
+`POST /api/issues/:id/confirm` with `{ "reporterId": "dev_4b1e" }` lets a citizen confirm an issue
+they also saw, without taking a photo. No login is needed; when the request carries a bearer token,
+the account id is used instead of the body's `reporterId`.
+
+- The first confirmation from a `reporterId` adds 1 to `reportCount` and `confirmCount`, recomputes
+  `priorityScore`, and sends `issue.updated` with `change: "confirmed"`.
+- Confirming again, or confirming an issue you already reported with a photo, changes nothing and
+  still returns 200 with the current issue (safe to retry).
+- Only `open` and `in_progress` issues can be confirmed: `409` for `resolved` / `dismissed`,
+  `404` for an unknown id, `400` without a usable `reporterId`.
+- Confirmers are treated like reporters for push: they get the status notifications.
+- Confirmations earn no points (points stay tied to photo reports).
+
 ## Status history and push notifications
 
 Staff move an issue with `PATCH /api/issues/:id`: `open` → `in_progress` (İşlemde) → `resolved`
@@ -245,7 +262,7 @@ JSON below. The objects are exactly the ones the REST endpoints return, so the s
 works for both.
 
 ```ts
-type IssueChange = 'created' | 'merged' | 'status' | 'fix_preview';
+type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview';
 
 type ServerEvent =
   | { type: 'hello'; pipelineMode: 'fal' | 'mock'; serverTime: string }      // first message
@@ -257,7 +274,7 @@ type ServerEvent =
 | Event | When | Dashboard uses it for | Mobile uses it for |
 | ----- | ---- | --------------------- | ------------------ |
 | `report.created` | a report finished the pipeline | live feed; per-stage ms, model and cost (`report.pipeline`) | own report history (filter with `reporterId`) |
-| `issue.updated` `created` / `merged` | new issue, or a duplicate raised `reportCount` / `priorityScore` | re-rank the worklist, add or move map pins | public map pins |
+| `issue.updated` `created` / `merged` / `confirmed` | new issue, or a duplicate report or a "Ben de gördüm" raised `reportCount` / `priorityScore` | re-rank the worklist, add or move map pins | public map pins |
 | `issue.updated` `status` | staff `PATCH`ed the status | keep several open panels in sync | "your pothole is being fixed / was fixed" (+20 bonus via `/api/reporters/:id`) |
 | `issue.updated` `fix_preview` | the async "after repair" image is ready | show `fixPreviewUrl` | show `fixPreviewUrl` on the result card |
 | `stats.updated` | after any of the above | KPI tiles (avg latency, cost per report) | – |

@@ -127,7 +127,8 @@ export interface Issue {
   status: IssueStatus;
   location: GeoPoint; // mean of merged reports
   severity: Severity; // max over merged reports
-  reportCount: number;
+  reportCount: number; // photo reports + "Ben de gördüm" confirmations
+  confirmCount?: number; // of which confirmations (0 when absent)
   priorityScore: number; // 0..100
   priorityBreakdown: PriorityBreakdown;
   title: string;
@@ -234,6 +235,10 @@ export interface PushRegistration {
   expoPushToken: string; // "ExponentPushToken[…]"
   reporterId: string; // user id when logged in, otherwise the device reporterId
 }
+export interface ConfirmIssueRequest {
+  reporterId: string; // ignored when logged in (the account id is used)
+}
+
 export interface PushRegisterRequest {
   expoPushToken: string;
   reporterId?: string; // required when not logged in
@@ -301,7 +306,7 @@ export interface UsersResponse {
 export const SERVER_EVENT_TYPES = ['hello', 'report.created', 'issue.updated', 'stats.updated'] as const;
 export type ServerEventType = (typeof SERVER_EVENT_TYPES)[number];
 
-export type IssueChange = 'created' | 'merged' | 'status' | 'fix_preview';
+export type IssueChange = 'created' | 'merged' | 'confirmed' | 'status' | 'fix_preview';
 
 export type ServerEvent =
   | { type: 'hello'; pipelineMode: PipelineMode; serverTime: string }
