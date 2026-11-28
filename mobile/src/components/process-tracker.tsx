@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { Issue } from '@/api/types';
-import { Colors, Radius, Space } from '@/constants/theme';
+import { Colors, Space } from '@/constants/theme';
 import { tr } from '@/i18n/tr';
 import { formatShortDate } from '@/lib/format';
 
@@ -13,7 +13,7 @@ function stageOf(issue: Issue): number {
 }
 
 /**
- * Süreç: where the issue stands, across the full width. The current stage is written out with what it
+ * Süreç: where the issue stands, across the full width, flush with the page (no card). The current stage is written out with what it
  * means, and the four stages run as one road line underneath: travelled segments in ink, the current
  * one in emerald, the road ahead pale.
  */
@@ -24,9 +24,9 @@ export function ProcessTracker({ issue, compact = false }: { issue: Issue; compa
   const now = dismissed ? tr.process.dismissed : tr.process.stages[stage];
 
   return (
-    <View style={compact ? styles.flat : styles.panel}>
+    <View style={compact ? styles.flatCompact : styles.flat}>
       <View style={styles.now}>
-        <AppText variant={compact ? 'label' : 'headline'} color={resolved ? Colors.action : Colors.ink}>
+        <AppText variant={compact ? 'label' : 'title'} color={resolved ? Colors.action : Colors.ink}>
           {now.title}
         </AppText>
         <AppText variant={compact ? 'meta' : 'sub'} muted numberOfLines={compact ? 1 : undefined}>
@@ -66,9 +66,9 @@ export function ProcessTracker({ issue, compact = false }: { issue: Issue; compa
 }
 
 const styles = StyleSheet.create({
-  panel: { backgroundColor: Colors.surface, borderRadius: Radius.panel, padding: Space[2.5], gap: Space[2.5] },
-  // Inside a sheet (already a surface): no second box.
-  flat: { gap: Space[1.5] },
+  // No box: the tracker sits on the page's left edge like every other block.
+  flat: { gap: Space[2] },
+  flatCompact: { gap: Space[1.5] },
   now: { gap: Space[0.5] },
   track: { flexDirection: 'row', gap: Space[0.5] },
   step: { flex: 1, gap: 6 },

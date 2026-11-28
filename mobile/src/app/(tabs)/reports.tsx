@@ -3,20 +3,15 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { api } from '@/api';
 import { AppText } from '@/components/app-text';
 import { IssueRow } from '@/components/issue-row';
-import { ReportButton } from '@/components/report-button';
-import { Section } from '@/components/section';
+import { ShutterButton } from '@/components/report-button';
 import { Segmented } from '@/components/segmented';
-import { SeverityDashes } from '@/components/severity-dashes';
 import { StatusLabel } from '@/components/status-label';
-import { Colors, Gutter, Space } from '@/constants/theme';
-import { useAsync } from '@/hooks/use-async';
+import { Colors, Gutter, Radius, Space } from '@/constants/theme';
 import { useMyReports } from '@/hooks/use-my-reports';
-import { useUserLocation } from '@/hooks/use-user-location';
 import { categoryLabel, tr } from '@/i18n/tr';
-import { distanceMeters, formatDistance, formatShortDate, trackingNumber } from '@/lib/format';
+import { formatShortDate, trackingNumber } from '@/lib/format';
 
 type Filter = 'all' | 'open' | 'resolved';
 
@@ -41,7 +36,7 @@ export default function ReportsScreen() {
           <AppText variant="display" style={styles.headerTitle}>
             {tr.reports.title}
           </AppText>
-          <ReportButton />
+          <ShutterButton />
         </View>
 
         {none ? (
@@ -79,56 +74,45 @@ export default function ReportsScreen() {
 }
 
 /**
- * First visit: say plainly that nothing is here yet, then show what is already reported nearby, so
- * the first step can be "I saw that too" rather than a lecture on how reporting works.
+ * First visit: a faint outline of the ticket a report becomes (the same ticket the result screen
+ * hands out), so the empty page shows what will live here instead of describing it.
  */
 function EmptyReports() {
-  const { location } = useUserLocation();
-  const nearby = useAsync(() => api.getIssues({ status: 'open' }));
-  const list = useMemo(() => {
-    const all = nearby.data ?? [];
-    const sorted = location ? [...all].sort((a, b) => distanceMeters(location, a.location) - distanceMeters(location, b.location)) : all;
-    return sorted.slice(0, 4);
-  }, [nearby.data, location]);
-
   return (
     <View style={styles.empty}>
+      <View style={styles.ghost} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {[0, 1].map((i) => (
+          <View key={i} style={[styles.ghostRow, i === 0 && styles.ghostDivider]}>
+            <View style={styles.ghostThumb} />
+            <View style={styles.ghostLines}>
+              <View style={[styles.ghostLine, { width: i === 0 ? '58%' : '44%' }]} />
+              <View style={[styles.ghostLine, styles.ghostLineThin, { width: i === 0 ? '36%' : '30%' }]} />
+            </View>
+            <View style={styles.ghostDot} />
+          </View>
+        ))}
+      </View>
       <View style={styles.emptyText}>
-        <AppText variant="title">{tr.reports.emptyTitle}</AppText>
-        <AppText variant="body" muted>
+        <AppText variant="bodyMedium">{tr.reports.emptyTitle}</AppText>
+        <AppText variant="sub" muted>
           {tr.reports.emptyBody}
         </AppText>
       </View>
-
-      {list.length > 0 ? (
-        <Section title={tr.reports.nearbyTitle}>
-          <AppText variant="sub" muted style={styles.nearbyHint}>
-            {tr.reports.nearbyHint}
-          </AppText>
-          {list.map((issue, i) => (
-            <IssueRow
-              key={issue.id}
-              category={issue.category}
-              photoUrl={issue.coverPhotoUrl || undefined}
-              title={categoryLabel(issue.category)}
-              meta={[location ? formatDistance(distanceMeters(location, issue.location)) : null, tr.common.reports(issue.reportCount)]
-                .filter(Boolean)
-                .join(' · ')}
-              trailing={<SeverityDashes severity={issue.severity} />}
-              divider={i < list.length - 1}
-              onPress={() => router.push({ pathname: '/issue/[id]', params: { id: issue.id } })}
-            />
-          ))}
-        </Section>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  empty: { gap: Space[4], paddingTop: Space[1] },
-  emptyText: { gap: Space[1] },
-  nearbyHint: { marginTop: -Space[0.5], marginBottom: Space[0.5] },
+  empty: { gap: Space[2.5], paddingTop: Space[1] },
+  ghost: { borderRadius: Radius.panel, borderWidth: 1.5, borderStyle: 'dashed', borderColor: Colors.hairline, paddingHorizontal: Space[2] },
+  ghostRow: { flexDirection: 'row', alignItems: 'center', gap: Space[2], paddingVertical: Space[2] },
+  ghostDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.hairline },
+  ghostThumb: { width: 52, height: 52, borderRadius: Radius.tile, backgroundColor: Colors.sunken },
+  ghostLines: { flex: 1, gap: Space[1] },
+  ghostLine: { height: 10, borderRadius: 5, backgroundColor: Colors.sunken },
+  ghostLineThin: { height: 8 },
+  ghostDot: { width: 44, height: 8, borderRadius: 4, backgroundColor: Colors.sunken },
+  emptyText: { gap: Space[0.5] },
   headerTitle: { flex: 1 },
   root: { flex: 1, backgroundColor: Colors.ground },
   content: { paddingHorizontal: Gutter, paddingTop: Space[2], paddingBottom: Space[6] * 2, gap: Space[3] },

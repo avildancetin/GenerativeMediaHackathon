@@ -23,13 +23,18 @@ import { categoryLabel, tr } from '@/i18n/tr';
 import { distanceMeters, formatAge, formatDistance } from '@/lib/format';
 import { mapSelection, useMapSelection } from '@/lib/map-selection';
 
+/** Must match `sheetAllowedDetents` for `issue-sheet` in app/_layout.tsx. */
+export const SHEET_DETENT = 0.5;
+
 /**
  * The issue a map pin points at, in a native bottom sheet that rises to the middle of the screen
  * (presented from the root stack, see app/_layout.tsx). Swipe sideways for the next issue: the map
  * behind follows. Swipe the sheet down to close it.
  */
 export default function IssueSheetScreen() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // A formSheet sizes to its content: `flex: 1` collapses to zero on iOS, so give it a real height.
+  const sheetHeight = Math.round(height * SHEET_DETENT);
   const { location } = useUserLocation();
   const { issues, selectedId } = useMapSelection();
   const listRef = useRef<FlatList<Issue>>(null);
@@ -54,11 +59,12 @@ export default function IssueSheetScreen() {
     router.push({ pathname: '/issue/[id]', params: { id } });
   };
 
-  if (issues.length === 0) return <View style={styles.root} />;
+  if (issues.length === 0) return <View style={[styles.root, { height: sheetHeight }]} />;
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { height: sheetHeight }]}>
       <FlatList
+        style={{ height: sheetHeight }}
         ref={listRef}
         data={issues}
         keyExtractor={(i) => i.id}
@@ -139,7 +145,7 @@ function SheetPage({ issue, position, meta, active, onDetails }: { issue: Issue;
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.surface },
+  root: { backgroundColor: Colors.surface },
   page: { paddingHorizontal: Gutter, paddingTop: Space[3], gap: Space[2] },
   head: { flexDirection: 'row', gap: Space[1.5] },
   headText: { flex: 1, gap: 4 },

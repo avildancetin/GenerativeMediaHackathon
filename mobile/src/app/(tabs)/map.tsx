@@ -8,7 +8,7 @@ import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
 import { IssueMap } from '@/components/map/issue-map';
 import type { IssueMapHandle } from '@/components/map/types';
-import { ReportButton } from '@/components/report-button';
+import { ShutterButton } from '@/components/report-button';
 import { Colors, Float, Gutter, Radius, Space, TabBarOverlap } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useUserLocation } from '@/hooks/use-user-location';
@@ -84,9 +84,7 @@ export default function MapScreen() {
           <View style={styles.chipDot} />
           <AppText variant="label">{data ? tr.map.openCount(data.length) : tr.common.loading}</AppText>
         </View>
-        <View style={[styles.pillShadow, Float]}>
-          <ReportButton />
-        </View>
+        <ShutterButton floating />
       </View>
 
       <Pressable
@@ -112,7 +110,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     backgroundColor: Colors.surface,
   },
-  pillShadow: { borderRadius: Radius.pill },
   chipDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.ink },
   control: {
     position: 'absolute',

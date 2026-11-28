@@ -83,9 +83,12 @@ export const Fonts = {
 } as const;
 
 export const Type = {
-  display: { fontFamily: Fonts.regular, fontSize: 28, lineHeight: 34, letterSpacing: -0.5 },
+  // Screen title: the only heavy, large text on a screen.
+  display: { fontFamily: Fonts.semibold, fontSize: 30, lineHeight: 36, letterSpacing: -0.6 },
+  // Big statements inside a screen (verdicts, issue names): large but light, never competing with display.
   title: { fontFamily: Fonts.light, fontSize: 26, lineHeight: 32, letterSpacing: -0.4 },
-  headline: { fontFamily: Fonts.regular, fontSize: 21, lineHeight: 26, letterSpacing: -0.3 },
+  // Section titles and list-level names.
+  headline: { fontFamily: Fonts.semibold, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
   body: { fontFamily: Fonts.regular, fontSize: 17, lineHeight: 23 },
   bodyMedium: { fontFamily: Fonts.medium, fontSize: 17, lineHeight: 23 },
   label: { fontFamily: Fonts.semibold, fontSize: 16, lineHeight: 20 },

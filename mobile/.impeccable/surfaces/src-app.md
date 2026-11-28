@@ -27,6 +27,10 @@ Pinned look (user's reference, quoted: "soft off-white, thin geometric type, bla
   compose spot), camera opens directly, no gallery; map issue view is a native half-height bottom
   sheet with "Ben de gördüm" instead of directions; reports empty state shows nearby issues.
 
+- Round 5 (user feedback): report entry redrawn as a camera shutter (Home viewfinder + top-right
+  shutter); stronger title hierarchy; process tracker flush with the page (no card); reports empty
+  state is a ghost ticket; native sheet given an explicit height (formSheet collapsed `flex: 1`).
+
 ## Direction contract
 
 THESIS: Reporting a street problem should feel like putting up a roadworks sign: one bright, unmistakable action on a calm, quiet street. Refuses the category default of a grey municipal form wizard with a blue header and a card grid.
