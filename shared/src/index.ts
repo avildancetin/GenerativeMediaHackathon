@@ -1,0 +1,200 @@
+// The API contract in code. Mirrors docs/API_CONTRACT.md exactly; when they disagree, fix this file.
+// Zero dependencies, no enums (works with the backend's tsx, Vite and Metro). Import as `@shared`.
+
+// ---------------------------------------------------------------- enumerations
+
+export const CATEGORIES = [
+  { id: 'pothole', en: 'Pothole', tr: 'Çukur', emoji: '🕳️', weight: 1.0 },
+  { id: 'sidewalk', en: 'Broken sidewalk', tr: 'Bozuk kaldırım', emoji: '🧱', weight: 0.8 },
+  { id: 'drainage', en: 'Blocked drain', tr: 'Tıkalı rögar', emoji: '💧', weight: 0.9 },
+  { id: 'streetlight', en: 'Broken streetlight', tr: 'Arızalı sokak lambası', emoji: '💡', weight: 0.7 },
+  { id: 'road_sign', en: 'Damaged road sign', tr: 'Hasarlı trafik levhası', emoji: '🪧', weight: 0.8 },
+  { id: 'fallen_tree', en: 'Fallen tree', tr: 'Devrilmiş ağaç', emoji: '🌳', weight: 0.9 },
+  { id: 'garbage', en: 'Illegal dumping', tr: 'Kaçak çöp', emoji: '🗑️', weight: 0.5 },
+  { id: 'graffiti', en: 'Graffiti', tr: 'Grafiti', emoji: '🎨', weight: 0.3 },
+  { id: 'other', en: 'Other problem', tr: 'Diğer sorun', emoji: '❓', weight: 0.4 },
+] as const;
+
+export type CategoryId = (typeof CATEGORIES)[number]['id'];
+export const CATEGORY_IDS = CATEGORIES.map((c) => c.id) as readonly CategoryId[];
+export const categoryById = (id: CategoryId) => CATEGORIES.find((c) => c.id === id)!;
+
+export type Severity = 1 | 2 | 3 | 4 | 5; // 1 cosmetic … 5 dangerous to people/vehicles
+
+export const ISSUE_STATUSES = ['open', 'in_progress', 'resolved', 'dismissed'] as const;
+export type IssueStatus = (typeof ISSUE_STATUSES)[number];
+
+export const REPORT_VERDICTS = ['accepted', 'merged', 'rejected'] as const;
+export type ReportVerdict = (typeof REPORT_VERDICTS)[number];
+
+export const REJECT_REASONS = [
+  'not_infrastructure',
+  'blurry',
+  'unsafe_content',
+  'not_a_real_photo',
+  'low_confidence',
+] as const;
+export type RejectReason = (typeof REJECT_REASONS)[number];
+
+export type PipelineMode = 'fal' | 'mock';
+
+// ---------------------------------------------------------------- objects
+
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
+export interface Analysis {
+  isValid: boolean;
+  rejectReason?: RejectReason;
+  imageQuality: number; // 0..1
+  category: CategoryId;
+  categoryConfidence: number; // 0..1
+  severity: Severity;
+  severityRationale: string; // one sentence, shown to staff
+  description: string; // one line, shown to everyone
+}
+
+export interface PipelineStage {
+  stage: 'upload' | 'analyze' | 'dedupe' | 'priority' | 'fix_preview' | (string & {});
+  ms: number;
+  model?: string; // fal endpoint / model id used
+  costUsd?: number;
+  note?: string; // e.g. "pothole, severity 4" / "matched iss_ab12"
+}
+
+export interface Report {
+  id: string; // "rep_…"
+  createdAt: string;
+  reporterId: string;
+  photoUrl: string;
+  location: GeoPoint;
+  note?: string;
+  verdict: ReportVerdict;
+  analysis: Analysis;
+  issueId: string | null; // null when rejected
+  pipeline: { mode: PipelineMode; totalMs: number; totalCostUsd: number; stages: PipelineStage[] };
+}
+
+export interface PriorityBreakdown {
+  severity: number;
+  reports: number;
+  category: number;
+  age: number;
+}
+
+export interface Issue {
+  id: string; // "iss_…"
+  category: CategoryId;
+  status: IssueStatus;
+  location: GeoPoint; // mean of merged reports
+  severity: Severity; // max over merged reports
+  reportCount: number;
+  priorityScore: number; // 0..100
+  priorityBreakdown: PriorityBreakdown;
+  title: string;
+  description: string;
+  coverPhotoUrl: string;
+  fixPreviewUrl?: string; // optional generated "after repair" image
+  reportIds: string[];
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt?: string;
+}
+
+export interface SubmitReportResponse {
+  verdict: ReportVerdict;
+  report: Report;
+  issue: Issue | null;
+  message: string; // friendly sentence for the citizen
+  pointsEarned: number;
+}
+
+export interface Stats {
+  issues: Record<IssueStatus, number>;
+  reports: { total: number; accepted: number; merged: number; rejected: number };
+  byCategory: Partial<Record<CategoryId, number>>;
+  pipeline: { avgMs: number; p95Ms: number; totalCostUsd: number; avgCostUsd: number };
+}
+
+export interface Badge {
+  id: string;
+  label: string;
+  emoji: string;
+  description: string;
+}
+
+export interface ReporterProfile {
+  reporterId: string;
+  points: number;
+  reportsSubmitted: number;
+  reportsAccepted: number;
+  reportsMerged: number;
+  issuesResolved: number;
+  badges: Badge[];
+}
+
+export interface Health {
+  ok: true;
+  pipelineMode: PipelineMode;
+  models: Record<string, string>;
+}
+
+// ---------------------------------------------------------------- responses
+
+export interface IssuesResponse {
+  issues: Issue[];
+}
+export interface IssueDetailResponse {
+  issue: Issue;
+  reports: Report[];
+}
+export interface ReportsResponse {
+  reports: Report[];
+}
+export interface ApiError {
+  error: string;
+}
+
+// ---------------------------------------------------------------- realtime (GET /api/events)
+
+export const SERVER_EVENT_TYPES = ['hello', 'report.created', 'issue.updated', 'stats.updated'] as const;
+export type ServerEventType = (typeof SERVER_EVENT_TYPES)[number];
+
+export type IssueChange = 'created' | 'merged' | 'status' | 'fix_preview';
+
+export type ServerEvent =
+  | { type: 'hello'; pipelineMode: PipelineMode; serverTime: string }
+  | { type: 'report.created'; report: Report; issue: Issue | null }
+  | { type: 'issue.updated'; change: IssueChange; issue: Issue }
+  | { type: 'stats.updated'; stats: Stats };
+
+/** Parse one SSE message's `data` into a typed event. */
+export const parseServerEvent = (data: string): ServerEvent => JSON.parse(data) as ServerEvent;
+
+// ---------------------------------------------------------------- rules
+
+/** Priority score 0–100, as stored by the backend; the dashboard uses it to explain the score. */
+export function computePriority(input: {
+  severity: Severity;
+  reportCount: number;
+  category: CategoryId;
+  createdAt: string;
+  until?: string; // age stops at close time
+  now?: Date;
+}): { priorityScore: number; priorityBreakdown: PriorityBreakdown } {
+  const round1 = (n: number) => Math.round(n * 10) / 10;
+  const end = input.until ? new Date(input.until) : (input.now ?? new Date());
+  const daysOpen = Math.max(0, (end.getTime() - new Date(input.createdAt).getTime()) / 86_400_000);
+  const priorityBreakdown: PriorityBreakdown = {
+    severity: round1(((input.severity - 1) / 4) * 50),
+    reports: round1(Math.min(25, Math.log10(Math.max(1, input.reportCount)) * 25)),
+    category: round1(categoryById(input.category).weight * 15),
+    age: round1(Math.min(10, daysOpen)),
+  };
+  const total = priorityBreakdown.severity + priorityBreakdown.reports + priorityBreakdown.category + priorityBreakdown.age;
+  return { priorityScore: Math.round(Math.min(100, total)), priorityBreakdown };
+}
+
+export const POINTS = { accepted: 10, merged: 5, rejected: 0, resolvedBonus: 20 } as const;

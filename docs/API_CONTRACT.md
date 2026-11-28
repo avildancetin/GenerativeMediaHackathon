@@ -12,7 +12,9 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | ------ | ---------------------------- | ---------------- | -------------------------------- | ---------------------- |
 | GET    | `/api/health`                | all              | –                                | `Health`               |
 | POST   | `/api/reports`               | mobile           | multipart, see below             | `SubmitReportResponse` |
+| GET    | `/api/reports`               | mobile, dashboard| query: `reporterId`, `verdict`, `issueId`, `limit` (default 50) | `{ reports: Report[] }` newest first |
 | GET    | `/api/reports/:id`           | mobile           | –                                | `Report`               |
+| GET    | `/api/events`                | dashboard, mobile| query: `types`, `reporterId`; header `Last-Event-ID` | `text/event-stream` of `ServerEvent`, see **Realtime events** |
 | GET    | `/api/issues`                | dashboard, mobile| query: `status`, `category`, `limit`, `near=lat,lng`, `radius` (m) | `{ issues: Issue[] }` sorted by `priorityScore` desc |
 | GET    | `/api/issues/:id`            | dashboard, mobile| –                                | `{ issue: Issue, reports: Report[] }` |
 | PATCH  | `/api/issues/:id`            | dashboard        | `{ "status": IssueStatus }`      | `Issue`                |
@@ -135,6 +137,63 @@ interface ReporterProfile {
 
 interface Health { ok: true; pipelineMode: 'fal' | 'mock'; models: Record<string, string> }
 ```
+
+## Realtime events
+
+The fal pipeline result reaches both apps **live**, without polling. `GET /api/events` is a
+[Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events) stream.
+Every message has `event:` set to the event `type`, an increasing `id:`, and `data:` holding the
+JSON below. The objects are exactly the ones the REST endpoints return, so the same rendering code
+works for both.
+
+```ts
+type IssueChange = 'created' | 'merged' | 'status' | 'fix_preview';
+
+type ServerEvent =
+  | { type: 'hello'; pipelineMode: 'fal' | 'mock'; serverTime: string }      // first message
+  | { type: 'report.created'; report: Report; issue: Issue | null }          // any verdict
+  | { type: 'issue.updated'; change: IssueChange; issue: Issue }             // full current issue
+  | { type: 'stats.updated'; stats: Stats };                                 // after every change
+```
+
+| Event | When | Dashboard uses it for | Mobile uses it for |
+| ----- | ---- | --------------------- | ------------------ |
+| `report.created` | a report finished the pipeline | live feed; per-stage ms, model and cost (`report.pipeline`) | own report history (filter with `reporterId`) |
+| `issue.updated` `created` / `merged` | new issue, or a duplicate raised `reportCount` / `priorityScore` | re-rank the worklist, add or move map pins | public map pins |
+| `issue.updated` `status` | staff `PATCH`ed the status | keep several open panels in sync | "your pothole is being fixed / was fixed" (+20 bonus via `/api/reporters/:id`) |
+| `issue.updated` `fix_preview` | the async "after repair" image is ready | show `fixPreviewUrl` | show `fixPreviewUrl` on the result card |
+| `stats.updated` | after any of the above | KPI tiles (avg latency, cost per report) | – |
+
+Query parameters (all optional):
+
+- `types=issue.updated,stats.updated`: only these event types (default: all).
+- `reporterId=dev_4b1e`: `report.created` only for this reporter's reports. Issue and stats events
+  stay public, because they power the public map.
+- `Last-Event-ID` header (browsers send it automatically on reconnect) or `?lastEventId=`: replays
+  missed events from a short in-memory buffer (last 200). After a server restart, refetch over REST.
+
+A `: ping` comment line arrives every 20 s to keep the connection open. Reconnect delay: 3 s.
+
+**Dashboard (browser):**
+
+```ts
+const es = new EventSource(`${API}/api/events`);
+es.addEventListener('report.created', (e) => onReport(JSON.parse(e.data).report));
+es.addEventListener('issue.updated', (e) => upsertIssue(JSON.parse(e.data).issue));
+es.addEventListener('stats.updated', (e) => setStats(JSON.parse(e.data).stats));
+```
+
+**Mobile (Expo):** React Native has no built-in `EventSource`; use `react-native-sse`
+(`npx expo install react-native-sse`), same events:
+
+```ts
+import EventSource from 'react-native-sse';
+const es = new EventSource(`${API}/api/events?reporterId=${deviceId}&types=report.created,issue.updated`);
+es.addEventListener('issue.updated' as any, (e: any) => upsertIssue(JSON.parse(e.data).issue));
+```
+
+If streaming is not possible (some tunnels buffer it), polling `GET /api/issues` and
+`GET /api/reports?reporterId=` every few seconds gives the same data.
 
 ## Rules both sides rely on
 
