@@ -36,11 +36,11 @@ const AREAS: [number, number][] = [
 
 const CATEGORY_MIX: [CategoryId, number][] = [
   ['pothole', 28], ['sidewalk', 18], ['streetlight', 12], ['drainage', 9], ['garbage', 11],
-  ['road_sign', 8], ['fallen_tree', 4], ['graffiti', 7], ['public_property', 8], ['other', 3],
+  ['road_sign', 8], ['fallen_tree', 4], ['public_property', 12], ['other', 3],
 ];
 const SEVERITY_BIAS: Record<CategoryId, number> = {
   pothole: 3.4, sidewalk: 2.9, drainage: 3.5, streetlight: 2.8, road_sign: 2.6,
-  fallen_tree: 4.2, garbage: 2.2, graffiti: 1.3, other: 2, public_property: 3,
+  fallen_tree: 4.2, garbage: 2.2, other: 2, public_property: 3,
 };
 const DESCRIPTIONS: Record<CategoryId, [string, string][]> = {
   pothole: [
@@ -71,12 +71,12 @@ const DESCRIPTIONS: Record<CategoryId, [string, string][]> = {
     ['Kaldırıma inşaat molozu dökülmüş.', 'Kaldırımın yarısını kapatıyor.'],
     ['Köşede taşan konteynerler ve açık poşetler.', 'Hijyen sorunu, acil tehlike yok.'],
   ],
-  graffiti: [['Kamu duvarında grafiti.', 'Sadece görsel.']],
   other: [['Yol kenarında hasarlı babası (bollard).', 'Babası sallanıyor ama ayakta.']],
   public_property: [
     ['Parkta arkalığı kırık, çivileri açıkta bir bank.', 'Açıktaki çiviler ve kıymıklı tahta oturanları yaralayabilir.'],
     ['Çocuk parkında zinciri kopmuş salıncak.', 'Çocukların kullanımına açık; düşme riski var.'],
     ['Otobüs durağının kırık cam paneli.', 'Cam parçaları bekleme alanına dağılmış.'],
+    ['Alt geçit duvarına sprey boyayla grafiti yapılmış.', 'Görsel hasar, güvenliğe etkisi yok.'],
   ],
 };
 const NOTES = [undefined, undefined, undefined, 'Haftalardır böyle', 'Geceleri çok tehlikeli', 'Okul kapısının hemen önünde', 'Her yağmurda daha da kötüleşiyor'];

@@ -10,7 +10,6 @@ export const CATEGORY_IDS = [
   'road_sign',
   'fallen_tree',
   'garbage',
-  'graffiti',
   'other',
   // Added later; new categories always go at the end.
   'public_property',
@@ -162,7 +161,6 @@ export const CATEGORY_WEIGHTS: Record<CategoryId, number> = {
   streetlight: 0.7,
   garbage: 0.5,
   other: 0.4,
-  graffiti: 0.3,
   public_property: 0.6,
 };
 

@@ -13,7 +13,6 @@ export const CATEGORY_LABELS: Record<CategoryId, string> = {
   road_sign: 'Hasarlı trafik levhası',
   fallen_tree: 'Devrilmiş ağaç',
   garbage: 'Çöp ve kaçak döküm',
-  graffiti: 'Grafiti',
   other: 'Diğer sorun',
   public_property: 'Hasarlı kent mobilyası',
 };
@@ -26,7 +25,6 @@ export const CATEGORY_CODES: Record<CategoryId, string> = {
   road_sign: 'LV',
   fallen_tree: 'AĞ',
   garbage: 'ÇP',
-  graffiti: 'GR',
   other: 'DĞ',
   public_property: 'KM',
 };
