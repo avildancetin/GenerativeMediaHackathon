@@ -189,8 +189,8 @@ markdown) or the index at `https://docs.expo.dev/llms.txt`.
   update per region change (count chip, pin lift) used to reach the native map mid-gesture.
 - Do one-time map work in `onMapReady` behind a ref. The report pin step has no swipe-back gesture
   (iOS 26 content swipe competes with horizontal drags on the map). On iOS the native map stops
-  receiving pan and pinch in the report flow's modal stack, and the Harita tab's map broke the same way
-  after the report modal had been open. So `PinMap` and `IssueMap` take no gestures themselves:
+  receiving pan and pinch in the report flow's modal stack, and later the Harita tab's map stopped
+  moving too (cause not pinned down; no map code had changed). So `PinMap` and `IssueMap` take no gestures themselves:
   `map/use-map-gestures.ts` is a PanResponder layer on top that reads one-finger drags and two-finger
   pinches and moves the camera with `setCamera` (Web Mercator: 360 / (256 · 2^zoom) degrees per point).
   A short touch is a tap: `IssueMap` matches it to the nearest pin on screen (`pointForCoordinate`,

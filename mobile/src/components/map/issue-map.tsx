@@ -18,8 +18,8 @@ const SCREEN_LAT_SPAN = 0.0062;
 
 /**
  * Native map. iOS: Apple Maps "muted standard" (desaturated), flat.
- * The map takes no gestures itself: on iOS its native pan and pinch stopped working after the report
- * flow's modal, so `useMapGestures` reads drags, pinches and taps on a layer above it, and a tap is
+ * The map takes no gestures itself: on iOS its native pan and pinch stopped working (as in the report
+ * flow's pin map), so `useMapGestures` reads drags, pinches and taps on a layer above it, and a tap is
  * matched to the nearest pin on screen.
  * Android: Google Maps with a light grey style. Points of interest are hidden on both so the only
  * coloured things on the map are our issues.
