@@ -19,9 +19,12 @@ Base URL: `http://<host>:8787`. JSON everywhere except the photo upload. Errors:
 | GET    | `/api/issues/:id`            | dashboard, mobile| –                                | `{ issue: Issue, reports: Report[] }` |
 | POST   | `/api/issues/:id/confirm`    | mobile (**citizen login**) | – (empty body)          | `Issue` (current); 401 not logged in. See **"Ben de gördüm"** |
 | PATCH  | `/api/issues/:id`            | dashboard (**staff+**) | `{ "status": IssueStatus }`      | `Issue`; 401 without login, 403 for citizens. Staff: only issues assigned to their unit, never `dismissed` (403) |
-| POST   | `/api/issues/:id/assign`     | dashboard (**coordinator, admin**) | `{ directorate: DirectorateId }` | `Issue`; 400 unknown unit, 409 closed issue. See **Routing** |
+| POST   | `/api/issues/:id/assign`     | dashboard (**coordinator, admin**) | `{ directorate: DirectorateId \| null }` | `Issue`; an open issue becomes `in_progress`; `null` takes it back to the inbox. 400 unknown unit, 409 closed issue. See **Routing** |
 | POST   | `/api/issues/assign-suggested` | dashboard (**coordinator, admin**) | – | `AssignSuggestedResponse`: every unassigned open issue to its suggested unit |
-| POST   | `/api/issues/:id/return`     | dashboard (**staff** of the assigned unit) | `{ note? }` | `Issue` back in the inbox ("Birime ait değil"); 403 other unit, 409 not assigned |
+| POST   | `/api/issues/:id/return`     | dashboard (**staff** of the assigned unit) | `{ reason?: ReturnReason, note? }` | `Issue` back in the inbox as `open`; 403 other unit, 409 not assigned or closed |
+| GET    | `/api/issues/:id/history`    | dashboard        | –                                | `{ events: IssueEvent[] }` oldest first |
+| GET    | `/api/notifications`         | dashboard (**staff+**) | –                          | `{ notifications: Notification[] }` newest first (100), for the caller's desk or unit |
+| POST   | `/api/notifications/read`    | dashboard (**staff+**) | `{ ids? }` (omit = all)    | `{ ok: true }` |
 | GET    | `/api/directorates`          | dashboard        | –                                | `{ directorates: Directorate[] }` (public) |
 | GET    | `/api/stats`                 | dashboard        | –                                | `Stats`                |
 | GET    | `/api/reporters/:reporterId` | mobile           | –                                | `ReporterProfile`      |
@@ -76,8 +79,11 @@ type DirectorateId =
   | 'iski'                // İSKİ
   | 'destek_hizmetleri'   // Destek Hizmetleri Müdürlüğü
   | 'trafik'              // Trafik Müdürlüğü
-  | 'park_bahceler'       // Park ve Bahçeler Müdürlüğü
-  | 'temizlik_isleri';    // Temizlik İşleri Müdürlüğü
+  | 'park_bahce'       // Park ve Bahçeler Müdürlüğü
+  | 'temizlik';           // Temizlik İşleri Müdürlüğü
+
+type ReturnReason = 'other_department'   // "Başka bir birimin sorumluluk alanı"
+                  | 'cannot_repair';     // "Onarılamadı"
 
 type Severity = 1 | 2 | 3 | 4 | 5;          // 1 cosmetic … 5 dangerous to people/vehicles
 type IssueStatus = 'open' | 'in_progress' | 'resolved' | 'dismissed';
@@ -160,16 +166,44 @@ interface StatusChange {
   from: IssueStatus | null;    // null for the creation entry
   to: IssueStatus;
   at: string;
-  by: { id: string; displayName: string } | null;   // null = system (the AI pipeline opened it)
+  by: { id: string; displayName: string; directorate?: DirectorateId } | null;
+  // null = system (the AI pipeline opened it); directorate (added) = a unit's staff member did it
 }
 
 interface AssignmentChange {     // added
-  kind: 'assigned' | 'returned';   // assigned by a Koordinatör/admin, or returned by the unit's staff
+  kind: 'assigned' | 'unassigned' | 'returned';  // by a Koordinatör/admin, or returned by the unit
   from: DirectorateId | null;
-  to: DirectorateId | null;        // null when returned to the inbox
+  to: DirectorateId | null;        // null when unassigned or returned to the inbox
   at: string;
   by: { id: string; displayName: string };
-  note?: string;                   // optional reason when returned
+  reason?: ReturnReason;           // returned only
+  note?: string;                   // optional, when returned
+}
+
+type NotificationAudience = 'admin' | DirectorateId;   // 'admin' = the Koordinatör desk (coordinators + admin)
+interface Notification {         // added
+  id: string;                      // "ntf_…"
+  createdAt: string;
+  audience: NotificationAudience;
+  kind: 'assigned' | 'unassigned'  // to a unit
+      | 'resolved' | ReturnReason; // to the Koordinatör desk
+  issueId: string;
+  issueTitle: string;
+  department: DirectorateId;
+  note?: string;
+  read: boolean;                   // shared by the audience
+}
+
+interface IssueEvent {           // added: GET /api/issues/:id/history
+  id: string;
+  issueId: string;
+  at: string;
+  kind: 'assigned' | 'unassigned' | 'started' | 'resolved' | 'reopened' | 'dismissed' | ReturnReason;
+  actor: NotificationAudience;     // the Koordinatör desk or the unit that did it
+  by?: { id: string; displayName: string };
+  department?: DirectorateId;
+  fromDepartment?: DirectorateId;
+  note?: string;
 }
 
 interface Directorate {          // added: GET /api/directorates
@@ -334,8 +368,8 @@ Added. Every issue goes through the Koordinatör to one municipal unit.
 | `drainage` | `iski` (İSKİ) |
 | `streetlight` | `destek_hizmetleri` (Destek Hizmetleri Müdürlüğü) |
 | `road_sign` | `trafik` (Trafik Müdürlüğü) |
-| `fallen_tree`, `public_property` | `park_bahceler` (Park ve Bahçeler Müdürlüğü) |
-| `garbage` | `temizlik_isleri` (Temizlik İşleri Müdürlüğü) |
+| `fallen_tree`, `public_property` | `park_bahce` (Park ve Bahçeler Müdürlüğü) |
+| `garbage` | `temizlik` (Temizlik İşleri Müdürlüğü) |
 | `other` | `null`: no suggestion, the Koordinatör picks |
 
 1. **Inbox.** A new issue has `directorate: null`. The Koordinatör's inbox is
@@ -344,13 +378,25 @@ Added. Every issue goes through the Koordinatör to one municipal unit.
    `POST /api/issues/:id/assign { directorate }`, or presses **"Tümünü önerilene gönder"**:
    `POST /api/issues/assign-suggested` sends every unassigned, not closed issue to its
    `suggestedDirectorate` (issues without one stay in the inbox). Closed issues cannot be assigned.
+   **Assigning starts the work:** an `open` issue becomes `in_progress` at once (no acceptance step),
+   so its reporters get the "işleme alındı" push. `{ directorate: null }` takes it back to the inbox.
 3. **Work.** Staff load their unit's list with `GET /api/issues?directorate=<their unit>`. All staff
-   of a unit see the same issues. They move them to `in_progress` / `resolved`.
-4. **Send back.** If it is not theirs, staff press **"Birime ait değil"**:
-   `POST /api/issues/:id/return { note? }` puts it back in the inbox.
+   of a unit see the same issues. They mark them `resolved`.
+4. **Send back.** If they cannot do it, staff send it back with
+   `POST /api/issues/:id/return { reason, note? }`: `other_department` ("Başka bir birimin
+   sorumluluk alanı", default) or `cannot_repair` ("Onarılamadı"). It returns to the inbox as `open`.
 
 Each step is appended to `issue.assignmentHistory` and sent live as `issue.updated` with
-`change: "assigned"`. Citizens are not notified about routing, only about status changes.
+`change: "assigned"` (plus `change: "status"` when the status moved).
+
+**Notifications.** The Koordinatör desk (all coordinators and the admin share it) and each unit
+have a notification list: `GET /api/notifications` (audience from the token),
+`POST /api/notifications/read { ids? }`. A unit gets `assigned` / `unassigned`; the desk gets
+`resolved` (a unit resolved it) and `other_department` / `cannot_repair` with the note.
+
+**History.** `GET /api/issues/:id/history` returns the staff and unit actions as `IssueEvent[]`
+(oldest first), derived from `statusHistory` and `assignmentHistory`. A status change made by a
+routing step (assigning starts the work, returning reopens) is folded into that step.
 
 ## Status history and push notifications
 
