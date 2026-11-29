@@ -1,4 +1,4 @@
-# Mahal
+ # Mahal
 
 **Crowdsourced infrastructure reports, cleaned up by a fal vision pipeline.**
 
